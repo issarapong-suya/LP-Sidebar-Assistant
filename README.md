@@ -111,6 +111,10 @@ install-windows.bat
 
 ## 📚 เอกสารคู่มือฉบับเต็ม (Documentation)
 
+* 👤 **[คู่มือการใช้งานสำหรับผู้ใช้งาน (USER_MANUAL.md)](USER_MANUAL.md):**  
+  คู่มือสำหรับแพทย์ พยาบาล และบุคลากรห้องตรวจ ครอบคลุมการใช้งานไอคอนพี่หมอ, การอ่านค่าไต/ผลแล็บ/Care Gap/แจ้งเตือนยา และคำถามที่พบบ่อย
+* 🛠️ **[คู่มือการติดตั้งและส่งมอบให้ผู้ใช้งาน สำหรับฝ่าย IT รพ. (IT_INSTALL_GUIDE.md)](IT_INSTALL_GUIDE.md):**  
+  ขั้นตอนสำหรับฝ่าย IT ตั้งแต่เตรียมบัญชี MySQL Read-Only, ติดตั้ง Server, ตั้งค่า Setup Wizard, การกระจาย Companion ให้เครื่องตรวจ (ทั้งแบบ `/install/` และ Bulk Rollout) จนถึงการดูแลระบบและแก้ปัญหา
 * 📖 **[คู่มือการติดตั้งระดับ Production (PRODUCTION_DEPLOYMENT_GUIDE.md)](PRODUCTION_DEPLOYMENT_GUIDE.md):**  
   ครอบคลุมการประเมินผลกระทบต่อระบบเดิม, การตั้งค่า Reverse Proxy (Nginx/IIS), คำสั่ง SQL สร้าง User สำหรับ DBA, และรายการตรวจสอบก่อนเปิดใช้งานจริง (Readiness Checklist)
 * 🩺 **[คู่มือเกณฑ์และการตัดสินใจทางคลินิก (CLINICAL_DECISION_SUPPORT_SPEC.md)](CLINICAL_DECISION_SUPPORT_SPEC.md):**  

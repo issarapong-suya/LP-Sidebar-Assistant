@@ -630,7 +630,16 @@ router.get('/visit-data/:vn', async (req, res) => {
           JOIN lab_order lo ON lh.lab_order_number = lo.lab_order_number
           JOIN lab_items li ON lo.lab_items_code = li.lab_items_code
           WHERE lh.hn = ?
-            AND (lo.lab_items_code IN (${uacrCodes.map(() => '?').join(',')}) OR li.lab_items_name LIKE '%uacr%' OR li.lab_items_name LIKE '%microalbumin%')
+            AND (
+              lo.lab_items_code IN (${uacrCodes.map(() => '?').join(',')})
+              OR li.lab_items_name LIKE '%uacr%'
+              OR li.lab_items_name LIKE '%u-acr%'
+              OR li.lab_items_name LIKE '%microalbumin%'
+              OR li.lab_items_name LIKE '%micro albumin%'
+              OR li.lab_items_name LIKE '%albumin/cr%'
+              OR li.lab_items_name LIKE '%alb/cr%'
+              OR li.lab_items_name LIKE '%urine acr%'
+            )
             AND lo.lab_order_result IS NOT NULL AND lo.lab_order_result != ''
           ORDER BY lh.order_date DESC
           LIMIT 1
@@ -1063,13 +1072,13 @@ router.get('/patient-lab-history/:hn', async (req, res) => {
   };
   const type = typeAliases[rawType] || rawType;
   const matches = {
-    cr: "(li.lab_items_name LIKE '%Creatinine%' OR li.lab_items_name LIKE '%eGFR%' OR li.lab_items_name LIKE '%ClCr%')",
-    creatinine: "(li.lab_items_name LIKE '%Creatinine%' OR li.lab_items_name LIKE '%eGFR%' OR li.lab_items_name LIKE '%ClCr%')",
+    cr: "((li.lab_items_name LIKE '%Creatinine%' OR li.lab_items_name LIKE '%eGFR%' OR li.lab_items_name LIKE '%ClCr%') AND li.lab_items_name NOT LIKE '%Ratio%' AND li.lab_items_name NOT LIKE '%Albumin%' AND li.lab_items_name NOT LIKE '%Urine%' AND li.lab_items_name NOT LIKE '%UACR%')",
+    creatinine: "((li.lab_items_name LIKE '%Creatinine%' OR li.lab_items_name LIKE '%eGFR%' OR li.lab_items_name LIKE '%ClCr%') AND li.lab_items_name NOT LIKE '%Ratio%' AND li.lab_items_name NOT LIKE '%Albumin%' AND li.lab_items_name NOT LIKE '%Urine%' AND li.lab_items_name NOT LIKE '%UACR%')",
     hba1c: "(li.lab_items_name LIKE '%HbA1c%' OR li.lab_items_name LIKE '%A1C%')",
     fbs: "(li.lab_items_name LIKE '%FBS%' OR li.lab_items_name LIKE '%Glucose%' OR li.lab_items_name LIKE '%FPG%')",
     ldl: "(li.lab_items_name LIKE '%LDL%' OR li.lab_items_name LIKE '%Low density%')",
     hct: "(li.lab_items_name LIKE '%Hematocrit%' OR li.lab_items_name LIKE '%Hct%')",
-    uacr: "(li.lab_items_name LIKE '%UACR%' OR li.lab_items_name LIKE '%Albumin Creatinine Ratio%' OR li.lab_items_name LIKE '%Urine ACR%' OR li.lab_items_name LIKE '%Microalbumin%')",
+    uacr: "(li.lab_items_name LIKE '%UACR%' OR li.lab_items_name LIKE '%U-ACR%' OR li.lab_items_name LIKE '%Albumin Creatinine Ratio%' OR li.lab_items_name LIKE '%Albumin/Creatinine%' OR li.lab_items_name LIKE '%Albumin:Creatinine%' OR li.lab_items_name LIKE '%Albumin/Cr%' OR li.lab_items_name LIKE '%Alb/Cr%' OR li.lab_items_name LIKE '%Urine ACR%' OR li.lab_items_name LIKE '%Microalbumin%' OR li.lab_items_name LIKE '%Micro Albumin%' OR li.lab_items_name LIKE '%Microalb%' OR li.lab_items_name LIKE '%Urine Albumin%')",
     k: "((li.lab_items_name LIKE '%Potassium%' OR li.lab_items_name='K' OR li.lab_items_name LIKE 'K (%') AND li.lab_items_name NOT LIKE '%gap%')",
     potassium: "((li.lab_items_name LIKE '%Potassium%' OR li.lab_items_name='K' OR li.lab_items_name LIKE 'K (%') AND li.lab_items_name NOT LIKE '%gap%')",
     na: "(li.lab_items_name LIKE '%Sodium%' OR li.lab_items_name='Na' OR li.lab_items_name LIKE 'Na (%')",
@@ -1084,19 +1093,49 @@ router.get('/patient-lab-history/:hn', async (req, res) => {
   const typeKey = (type === 'potassium' ? 'k' : (type === 'sodium' ? 'na' : type));
   const configuredCodes = getConfig()?.schema?.labTrendCodes?.[typeKey] || getConfig()?.schema?.labTrendCodes?.[type];
   const codeList = Array.isArray(configuredCodes) ? configuredCodes.map(code => String(code).trim()).filter(code => /^[A-Za-z0-9._-]{1,30}$/.test(code)).slice(0, 20) : [];
-  const where = codeList.length ? `lo.lab_items_code IN (${codeList.map(() => '?').join(',')})` : (matches[type] || 'li.lab_items_name LIKE ?');
+  let where;
+  if (codeList.length) {
+    // For uACR, combine configured codes with name matching so alternate uACR items are never missed
+    where = (type === 'uacr' && matches.uacr)
+      ? `(lo.lab_items_code IN (${codeList.map(() => '?').join(',')}) OR ${matches.uacr})`
+      : `lo.lab_items_code IN (${codeList.map(() => '?').join(',')})`;
+  } else {
+    where = matches[type] || 'li.lab_items_name LIKE ?';
+  }
   const params = [hn];
   if (codeList.length) params.push(...codeList);
   else if (!matches[type]) params.push(`%${type}%`);
   try {
-    const [rows] = await getPool().execute(`SELECT DATE_FORMAT(lh.order_date,'%Y-%m-%d') AS order_date,lh.order_time,lo.lab_items_code,
+    let [rows] = await getPool().execute(`SELECT DATE_FORMAT(lh.order_date,'%Y-%m-%d') AS order_date,lh.order_time,lo.lab_items_code,
       li.lab_items_name,li.lab_items_unit,lo.lab_order_result,lo.abnormal_result,lo.critical_result,
       IFNULL(lo.lab_items_normal_value_ref,li.lab_items_normal_value) AS lab_items_normal_value
       FROM lab_order lo JOIN lab_head lh ON lo.lab_order_number=lh.lab_order_number
       LEFT JOIN lab_items li ON li.lab_items_code=lo.lab_items_code WHERE lh.hn=? AND ${where}
+      AND lo.lab_order_result IS NOT NULL AND lo.lab_order_result != ''
       ORDER BY lh.order_date DESC,lh.order_time DESC LIMIT ${capLimit(req.query.limit)}`, params);
+    let fallbackSource = '';
+    if (type === 'uacr' && rows.length === 0) {
+      // Fallback: show Urine Albumin / Protein (UA) history when quantitative uACR has never been ordered
+      const [uaRows] = await getPool().execute(`SELECT DATE_FORMAT(lh.order_date,'%Y-%m-%d') AS order_date,lh.order_time,lo.lab_items_code,
+        li.lab_items_name,li.lab_items_unit,lo.lab_order_result,lo.abnormal_result,lo.critical_result,
+        IFNULL(lo.lab_items_normal_value_ref,li.lab_items_normal_value) AS lab_items_normal_value
+        FROM lab_order lo JOIN lab_head lh ON lo.lab_order_number=lh.lab_order_number
+        LEFT JOIN lab_items li ON li.lab_items_code=lo.lab_items_code
+        WHERE lh.hn=?
+          AND (
+            lo.lab_items_code = 100
+            OR ((li.lab_items_name LIKE '%Albumin%' OR li.lab_items_name LIKE '%Protein%')
+                AND (li.lab_items_name LIKE '%UA%' OR li.lab_items_name LIKE '%Urine%' OR lh.form_name LIKE '%UA%' OR lh.form_name LIKE '%Urine%'))
+          )
+          AND lo.lab_order_result IS NOT NULL AND lo.lab_order_result != ''
+        ORDER BY lh.order_date DESC,lh.order_time DESC LIMIT ${capLimit(req.query.limit)}`, [hn]);
+      if (uaRows.length > 0) {
+        rows = uaRows;
+        fallbackSource = 'ua_protein';
+      }
+    }
     if (!audit(req, 'PATIENT_LAB_HISTORY', { hn })) return res.status(503).json({ success: false, error: 'ระบบบันทึก audit ไม่พร้อม', data: [] });
-    res.json({ success: true, hn, itemType: type, count: rows.length, data: rows.map(row => ({ ...row, order_date_thai: thaiDate(row.order_date) })) });
+    res.json({ success: true, hn, itemType: type, fallbackSource, count: rows.length, data: rows.map(row => ({ ...row, order_date_thai: thaiDate(row.order_date) })) });
   } catch (error) { auditLog.record({ requestId: req.requestId, action: 'PATIENT_LAB_HISTORY', actor: req.assistantSession?.user, workstation: req.assistantSession?.computer, clientIp: clientIp(req), resourceType: 'patient', resourceRef: hn, outcome: 'error' }); res.status(500).json({ success: false, error: 'อ่านประวัติผลแล็บไม่สำเร็จ', data: [] }); }
 });
 

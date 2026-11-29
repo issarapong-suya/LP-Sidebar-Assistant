@@ -50,7 +50,6 @@
           <span class="sync-dot"></span>
           <span id="syncStatusText">ซิงค์อัตโนมัติ</span>
         </div>
-        <button type="button" class="btn-feedback-trigger" id="btnOpenFeedbackHeader" title="ส่งข้อเสนอแนะหรือแจ้งปัญหาถึงผู้พัฒนาระบบ">💬 แจ้งปัญหา</button>
         <button type="button" class="btn-session-logout" id="btnSessionLogout" hidden>ออกจากระบบ</button>
       </div>
     </div>
@@ -65,7 +64,6 @@
           <div class="patient-sub">
             <div class="patient-sub-left">
               <span id="patientAge">อายุ: -</span>
-              <span id="patientQueueWrap" style="display: none;"> · <span id="patientQueueText">Q: -</span></span>
             </div>
             <!-- dep-pill มาอยู่บรรทัดเดียวกับอายุ แต่อยู่ชิดขวา แสดงชื่อแผนกเต็มๆ -->
             <div class="dep-pill" id="patientDepPill" title="แผนกที่รับบริการ">-</div>
@@ -202,7 +200,6 @@
       <div class="metrics-grid">
         <!-- eGFR -->
         <div class="metric-box clickable-metric" id="boxEgfr" title="คลิกเพื่อดูประวัติ eGFR & Creatinine 10 ครั้ง">
-          <div class="metric-click-hint">📈 10 ครั้ง</div>
           <div class="metric-label">eGFR</div>
           <div class="metric-val" id="valEgfr">-</div>
           <div class="metric-unit">ml/min/1.73m²</div>
@@ -211,7 +208,6 @@
 
         <!-- CrCl -->
         <div class="metric-box clickable-metric" id="boxCrcl" title="คลิกเพื่อดูประวัติ CrCl และการปรับขนาดยา">
-          <div class="metric-click-hint">💊 ขนาดยา</div>
           <div class="metric-label">CrCl</div>
           <div class="metric-val" id="valCrcl">-</div>
           <div class="metric-unit">ml/min</div>
@@ -220,7 +216,6 @@
 
         <!-- BP -->
         <div class="metric-box clickable-metric" id="boxBp" title="คลิกเพื่อดูประวัติความดันโลหิต & ชีพจร 10 ครั้ง">
-          <div class="metric-click-hint">📈 10 ครั้ง</div>
           <div class="metric-label">ความดันโลหิต</div>
           <div class="metric-val" id="valBp">-/-</div>
           <div class="metric-unit">mmHg</div>
@@ -229,7 +224,6 @@
 
         <!-- Sugar / HbA1c -->
         <div class="metric-box clickable-metric" id="boxSugar" title="คลิกเพื่อดูประวัติระดับน้ำตาล & HbA1c 10 ครั้ง">
-          <div class="metric-click-hint">📈 10 ครั้ง</div>
           <div class="metric-label">ระดับน้ำตาล</div>
           <div class="metric-val" id="valFbs">-</div>
           <div class="metric-unit">mg/dL</div>
@@ -245,33 +239,32 @@
       </div>
     </section>
 
-    <!-- 2. แจ้งเตือนผลแล็บผิดปกติ -->
+    <!-- 2. ผลตรวจทางห้องปฏิบัติการ (Lab) — แสดงทุกรายการพร้อมไฮไลท์ผิดปกติ/เฝ้าระวัง และขอบกระพริบเมื่อวิกฤต -->
     <section class="card-section" id="secLabs">
       <div class="section-title" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
         <div style="display: flex; align-items: center; gap: 6px;">
           <span class="title-icon">🧪</span>
-          <span>แจ้งเตือนผลแล็บ</span>
+          <span>ผลตรวจแล็บ (Lab)</span>
           <span class="badge-count" id="labCountBadge">0</span>
         </div>
         <div class="card-actions-group" style="display: flex; align-items: center; gap: 6px;">
-          <button type="button" class="btn-toggle-all-labs" id="btnToggleAllLabs" style="display: none;" onclick="toggleAllLabOrders()" title="ย่อ/ขยายทุกใบสั่งตรวจ">📂 ย่อ/ขยายทั้งหมด</button>
-          <button type="button" class="btn-lab-header-trend" id="btnLabTrendHeader" title="คลิกเพื่อดูกราฟแนวโน้มผลแล็บย้อนหลัง">📈 ดูกราฟแนวโน้มแล็บ</button>
+          <button type="button" class="btn-toggle-all-labs" id="btnToggleAllLabs" style="display: none;" onclick="toggleAllLabOrders()" title="ย่อ/ขยายทุกใบสั่งตรวจ" aria-label="ย่อ/ขยายทุกใบสั่งตรวจ">📂</button>
+          <button type="button" class="btn-lab-header-trend" id="btnLabTrendHeader" title="คลิกเพื่อดูกราฟแนวโน้มผลแล็บย้อนหลัง">📈 ดูกราฟแลป</button>
         </div>
       </div>
       <div class="lab-list" id="labAlertList">
-        <div class="empty-state">ไม่มีผลแล็บผิดปกติใน Visit นี้</div>
+        <div class="empty-state">ยังไม่มีผลแล็บใน Visit นี้</div>
       </div>
     </section>
 
-    <!-- 3. คำเตือนยา & เสนอยาสมุนไพรทางเลือก -->
-    <section class="card-section" id="secHerbs">
+    <!-- 3. ความปลอดภัยด้านยา & ยาเดิมในรอบ 30 วัน (แยกจากสมุนไพรอย่างชัดเจน) -->
+    <section class="card-section" id="secDrugs">
       <div class="section-title">
-        <span class="title-icon">🌿</span>
-        <span>แนะนำยาสมุนไพรตามวินิจฉัย</span>
-        <span class="live-pulse-dot" id="herbRealtimeTag" data-tooltip="ตรวจจับวินิจฉัยสด Real-time (ovstdiag)"></span>
+        <span class="title-icon">💊</span>
+        <span>ความปลอดภัยด้านยา & ยาเดิม 30 วัน</span>
       </div>
-      
-      <!-- กล่องเตือนยาตามการทำงานของไต / Warfarin -->
+
+      <!-- กล่องเตือนยาตามการทำงานของไต / Warfarin / DDI -->
       <div class="alert-box alert-warning" id="boxDrugAlert" style="display: none;">
         <div class="alert-icon">⚠️</div>
         <div class="alert-content">
@@ -280,18 +273,29 @@
         </div>
       </div>
 
-      <!-- ประวัติยาเดิมที่ได้รับในรอบ 30 วัน (Drug Overlap Check) -->
+      <!-- ประวัติยาเดิมที่ได้รับในรอบ 30 วัน (ขยายแสดงไว้เลยเป็นค่าเริ่มต้น) -->
       <div class="recent-meds-card" id="recentMedsCard" style="display: none;">
         <div class="recent-meds-header" id="btnToggleRecentMeds">
           <div class="recent-meds-title">
             <span>💊 ยาเดิมที่ได้รับในรอบ 30 วัน</span>
             <span class="badge-count" id="recentMedsCount">0</span>
           </div>
-          <span class="toggle-arrow" id="recentMedsArrow">▼</span>
+          <span class="toggle-arrow open" id="recentMedsArrow">▼</span>
         </div>
-        <div class="recent-meds-body" id="recentMedsBody" style="display: none;">
+        <div class="recent-meds-body" id="recentMedsBody" style="display: block;">
           <div class="recent-meds-list" id="recentMedsList"></div>
         </div>
+      </div>
+
+      <div class="empty-state" id="drugSectionEmpty">ไม่มีข้อควรระวังด้านยา และไม่พบประวัติรับยาในรอบ 30 วัน</div>
+    </section>
+
+    <!-- 4. แนะนำยาสมุนไพร & ตรวจร่างกาย (PE) -->
+    <section class="card-section" id="secHerbs">
+      <div class="section-title">
+        <span class="title-icon">🌿</span>
+        <span>แนะนำยาสมุนไพร & ตรวจร่างกาย (PE)</span>
+        <span class="live-pulse-dot" id="herbRealtimeTag" data-tooltip="ตรวจจับวินิจฉัยสด Real-time (ovstdiag)"></span>
       </div>
 
       <!-- รายการเสนอยาสมุนไพรทางเลือก (ตามโมเดล รพ.บ้านด่านลานหอย) -->
@@ -549,17 +553,53 @@
   <div id="appFloatingTooltip" class="app-floating-tooltip"></div>
 
   <footer class="privacy-footer">
-    <button type="button" id="openPrivacyPolicy">นโยบายข้อมูลผู้ป่วย · PDPA</button>
-    <button type="button" id="openFeedbackFooter" class="btn-footer-feedback">💬 ส่งข้อเสนอแนะ</button>
+    <button type="button" id="openPrivacyPolicy">นโยบาย PDPA</button>
+    <button type="button" id="openFeedbackFooter" class="btn-footer-feedback">💬 แจ้งปัญหา</button>
     <span id="footerBuild">Sidebar Doctor Assistant v1</span>
   </footer>
   <div class="privacy-modal" id="privacyPolicyModal" role="dialog" aria-modal="true" aria-labelledby="privacyPolicyTitle" hidden>
-    <div class="privacy-modal-card"><button type="button" id="closePrivacyPolicy" class="privacy-close" aria-label="ปิด">×</button>
-      <h2 id="privacyPolicyTitle">การใช้และดูแลข้อมูลในระบบนี้</h2>
-      <p>Sidebar Doctor Assistant อ่านข้อมูลจากฐาน HOSxP ด้วยบัญชีฐานข้อมูลที่กำหนดสิทธิ์อ่านอย่างเดียว เพื่อแสดงข้อมูลของผู้ป่วยที่เลือก เช่น ประวัติแพ้ยา ผลตรวจทางห้องปฏิบัติการ สัญญาณชีพ ยาที่ได้รับ และประวัติการรักษา รวมถึงคำนวณค่าประกอบการดูแล เช่น eGFR และ CrCl ข้อมูลนี้มีไว้ช่วยประกอบการพิจารณาของบุคลากรทางการแพทย์ ไม่ใช้แทนดุลยพินิจของผู้รักษา</p>
-      <p>เมื่อเข้าสู่ระบบโดยไม่เปิด HOSxP ระบบตรวจบัญชีผู้ใช้กับตาราง opduser ผ่าน passweb ข้อมูลรหัสผ่านที่กรอกใช้เพื่อตรวจสอบและไม่ถูกบันทึกเป็นข้อมูลบัญชีใน Sidebar เมื่อระบบพบ session จาก HOSxP/Companion จะออกจาก manual session และเปลี่ยนไปใช้ผู้ใช้กับคนไข้ที่เลือกใน HOSxP ผู้ใช้ควรออกจากระบบเมื่อเลิกใช้งาน และไม่ใช้บัญชีร่วมกัน</p>
-      <p>ระบบบันทึกเหตุการณ์เข้าใช้ ค้นหา เปิดดูข้อมูล และออกจากระบบ พร้อมบัญชีผู้ใช้ เครื่อง และ IP โดยแทน HN/VN ใน audit log ด้วยรหัสอ้างอิงที่ผ่าน HMAC ไฟล์ audit จัดเก็บใน SQLite บนเครื่อง Server และมี JSONL สำรองเมื่อ SQLite เขียนไม่ได้ ข้อมูลผู้ป่วยที่กำลังแสดงใช้ในหน่วยความจำระหว่างทำงาน ระบบนี้ไม่ส่งข้อมูลให้ AI หรือบริการภายนอก</p>
-      <p>การเชื่อมต่อจากเครื่องอื่นต้องใช้ HTTPS ผู้ดูแลระบบโรงพยาบาลเป็นผู้กำหนดสิทธิ์เข้าถึงระบบ การสำรอง และระยะเวลาเก็บ audit log ให้สอดคล้องกับนโยบายของโรงพยาบาล หากพบการใช้ข้อมูลผิดวัตถุประสงค์ โปรดแจ้งผู้ดูแลระบบหรือเจ้าหน้าที่คุ้มครองข้อมูลของโรงพยาบาล</p>
+    <div class="privacy-modal-card">
+      <div class="privacy-modal-head">
+        <div>
+          <span class="pdpa-eyebrow">DATA PRIVACY &amp; COMPLIANCE</span>
+          <h2 id="privacyPolicyTitle">🛡️ นโยบาย PDPA</h2>
+        </div>
+        <button type="button" id="closePrivacyPolicy" class="privacy-close" aria-label="ปิด">×</button>
+      </div>
+
+      <div class="pdpa-sections">
+        <div class="pdpa-section">
+          <h3>🔒 การเข้าถึงข้อมูล (Read-Only 100%)</h3>
+          <ul>
+            <li>อ่านข้อมูลจากฐาน HOSxP ด้วยบัญชีสิทธิ์อ่านอย่างเดียว เพื่อแสดงประวัติแพ้ยา ผลแล็บ สัญญาณชีพ ยา และคำนวณค่าประกอบการดูแล (เช่น eGFR, CrCl)</li>
+            <li>ใช้ช่วยประกอบการพิจารณาของบุคลากรทางการแพทย์เท่านั้น ไม่ใช้แทนดุลยพินิจของผู้รักษา</li>
+          </ul>
+        </div>
+
+        <div class="pdpa-section">
+          <h3>👤 การยืนยันตัวตนและบัญชีผู้ใช้</h3>
+          <ul>
+            <li>เมื่อล็อกอินโดยไม่เปิด HOSxP ระบบตรวจสอบกับตาราง <code>opduser</code> (<code>passweb</code>) โดยไม่บันทึกรหัสผ่าน</li>
+            <li>เมื่อพบการใช้งานจาก HOSxP/Companion ระบบจะสลับไปซิงค์ตามผู้ใช้ใน HOSxP อัตโนมัติ ควรออกจากระบบเมื่อเลิกใช้งานและไม่ใช้บัญชีร่วมกัน</li>
+          </ul>
+        </div>
+
+        <div class="pdpa-section">
+          <h3>📋 ประวัติการใช้งาน (Audit Log) และความปลอดภัย</h3>
+          <ul>
+            <li>บันทึกเหตุการณ์เข้าใช้ ค้นหา เปิดดู และออกจากระบบลงใน SQLite บนเครื่อง Server (พร้อมไฟล์ JSONL สำรอง) โดยแปลง HN/VN เป็นรหัสอ้างอิงแบบ HMAC</li>
+            <li>ข้อมูลผู้ป่วยประมวลผลในหน่วยความจำระหว่างทำงานเท่านั้น และ<strong>ไม่ส่งข้อมูลให้ AI หรือบริการภายนอก</strong></li>
+          </ul>
+        </div>
+
+        <div class="pdpa-section">
+          <h3>🏥 การกำกับดูแลของโรงพยาบาล</h3>
+          <ul>
+            <li>ผู้ดูแลระบบโรงพยาบาลเป็นผู้กำหนดสิทธิ์เครือข่าย การสำรองข้อมูล และระยะเวลาเก็บ Audit Log ตามนโยบายของโรงพยาบาล</li>
+            <li>หากพบการใช้งานผิดวัตถุประสงค์ โปรดแจ้งผู้ดูแลระบบ IT หรือเจ้าหน้าที่คุ้มครองข้อมูล (DPO) ของโรงพยาบาล</li>
+          </ul>
+        </div>
+      </div>
     </div>
   </div>
 

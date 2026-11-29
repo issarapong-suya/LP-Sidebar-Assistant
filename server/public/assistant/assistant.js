@@ -701,6 +701,26 @@ async function checkActiveSessionOnce() {
   }
 }
 
+// ปิด Modal และ Dropdown ของคนไข้เดิมอัตโนมัติเมื่อเลือกคนไข้ใหม่
+function closePatientModals() {
+  if (typeof window.closeHistoryModal === 'function') {
+    window.closeHistoryModal();
+  } else {
+    const histModal = document.getElementById('historyModal');
+    if (histModal) histModal.style.display = 'none';
+  }
+  if (typeof closeHerbModal === 'function') {
+    closeHerbModal();
+  } else {
+    const herbModal = document.getElementById('herbModal');
+    if (herbModal) herbModal.style.display = 'none';
+  }
+  const visitDropdown = document.getElementById('visitDropdownList');
+  if (visitDropdown) visitDropdown.style.display = 'none';
+  const searchDropdown = document.getElementById('searchDropdownList');
+  if (searchDropdown) searchDropdown.style.display = 'none';
+}
+
 // ─── 3. โหลดข้อมูลคลินิกและผลแล็บจาก Server ───
 async function loadPatientData(vn, hn) {
   if (!vn) return;
@@ -709,14 +729,13 @@ async function loadPatientData(vn, hn) {
   const isChanged = (currentVn !== vn);
   if (isChanged) {
     currentLiveDiag = '';
+    // เคลียร์ Modal ประวัติ/สมุนไพรของคนไข้เดิมไม่ให้ค้างบังหน้าจอเมื่อเปลี่ยนคนไข้
+    closePatientModals();
   }
   currentVn = vn;
   currentHn = hn || null;
 
   setSyncState(true, isManualSearchActive ? 'ค้นหาเอง' : 'กำลังโหลด...');
-  currentHn = hn || null;
-
-  setSyncState(true, 'กำลังโหลด...');
 
   try {
     const res = await fetch(`/api/assistant/visit-data/${encodeURIComponent(vn)}`);
@@ -805,15 +824,6 @@ function renderAssistant(d, isChanged = false) {
   if (depPill) depPill.textContent = depName;
 
   document.getElementById('patientAge').textContent = `อายุ: ${patient.age_text || (patient.age ? patient.age + ' ปี' : '-')}`;
-  
-  const qWrap = document.getElementById('patientQueueWrap');
-  const qText = document.getElementById('patientQueueText');
-  if (visit.oqueue) {
-    if (qWrap) qWrap.style.display = 'inline';
-    if (qText) qText.textContent = `คิว: ${visit.oqueue}`;
-  } else {
-    if (qWrap) qWrap.style.display = 'none';
-  }
 
   document.getElementById('patientVn').textContent = visit.vn || currentVn;
   const vnDtEl = document.getElementById('patientVnDatetime');
@@ -991,14 +1001,18 @@ function renderAssistant(d, isChanged = false) {
     }
   }
 
-  // 3. แสดงรายการยาเดิมที่ได้รับในรอบ 30 วัน (Drug Overlap Check)
+  // 3. แสดงรายการยาเดิมที่ได้รับในรอบ 30 วัน (ขยายแสดงไว้เลยเป็นค่าเริ่มต้น)
   const recentMedsCard = document.getElementById('recentMedsCard');
   const recentMedsCount = document.getElementById('recentMedsCount');
   const recentMedsList = document.getElementById('recentMedsList');
+  const recentMedsBody = document.getElementById('recentMedsBody');
+  const recentMedsArrow = document.getElementById('recentMedsArrow');
   if (recentMedsCard && recentMedsCount && recentMedsList) {
     const list = d.recentMeds30d || [];
     if (list.length > 0) {
       recentMedsCard.style.display = 'block';
+      if (recentMedsBody) recentMedsBody.style.display = 'block';
+      recentMedsArrow?.classList.add('open');
       recentMedsCount.textContent = list.length;
       recentMedsList.innerHTML = list.map(m => `
         <div class="recent-med-item">
@@ -1209,6 +1223,7 @@ function evaluateLabResult(l) {
 
   let isAbnormal = false;
   let isCritical = !!l.critical;
+  let isWatch = false;
   let direction = ''; // 'high', 'low', 'critical', 'abnormal'
 
   // 1. ตรวจสอบสถานะโดยตรงจาก HOSxP (lab_order.abnormal_result หรือ critical_result)
@@ -1234,6 +1249,11 @@ function evaluateLabResult(l) {
       } else if (!isNaN(max) && val > max) {
         isAbnormal = true;
         direction = 'high';
+      } else if (!isNaN(min) && !isNaN(max) && max > min) {
+        const margin = (max - min) * 0.05;
+        if (val <= min + margin || val >= max - margin) {
+          isWatch = true;
+        }
       }
     } else {
       // รูปแบบ < X หรือ <= X
@@ -1243,6 +1263,8 @@ function evaluateLabResult(l) {
         if (!isNaN(max) && val > max) {
           isAbnormal = true;
           direction = 'high';
+        } else if (!isNaN(max) && max > 0 && val >= max * 0.9) {
+          isWatch = true;
         }
       }
       // รูปแบบ > X หรือ >= X
@@ -1252,6 +1274,8 @@ function evaluateLabResult(l) {
         if (!isNaN(min) && val < min) {
           isAbnormal = true;
           direction = 'low';
+        } else if (!isNaN(min) && min > 0 && val <= min * 1.1) {
+          isWatch = true;
         }
       }
     }
@@ -1259,9 +1283,11 @@ function evaluateLabResult(l) {
 
   // 3. ตรวจสอบผลเชิงคุณภาพ (Qualitative / Text Results)
   if (!hasNum || isNaN(val)) {
-    if (/positive|reactive|detected|พบเชื้อ|trace|[1-4]\+/i.test(resultStr)) {
+    if (/positive|reactive|detected|พบเชื้อ|[1-4]\+/i.test(resultStr)) {
       isAbnormal = true;
       direction = 'abnormal';
+    } else if (/trace|borderline|equivocal|weakly/i.test(resultStr)) {
+      isWatch = true;
     }
   }
 
@@ -1271,30 +1297,35 @@ function evaluateLabResult(l) {
     if (!/gap/i.test(name) && (/potassium/i.test(name) || /^\s*k(\+)?\s*$/i.test(name) || /^\s*k\s*\(/i.test(name))) {
       if (val < 3.5) { isAbnormal = true; direction = 'low'; if (val < 2.8) isCritical = true; }
       else if (val > 5.1) { isAbnormal = true; direction = 'high'; if (val > 6.0) isCritical = true; }
+      else if (val <= 3.6 || val >= 4.9) { isWatch = true; }
     } else if (/gap with k|anion gap/i.test(name)) {
-      // Anion Gap with K+ เป็นดัชนีคำนวณ ไม่ใช่ Potassium (K)
-      // ไม่เตือนค่าต่ำเพราะไม่ใช่ K และไม่มีนัยสำคัญทางคลินิก เตือนเฉพาะ High Anion Gap Metabolic Acidosis (>= 28)
       if (val >= 28) { isAbnormal = true; direction = 'high'; isCritical = true; }
     } else if (!/gap/i.test(name) && (/sodium/i.test(name) || /^\s*na(\+)?\s*$/i.test(name) || /^\s*na\s*\(/i.test(name))) {
       if (val < 135) { isAbnormal = true; direction = 'low'; if (val < 125) isCritical = true; }
       else if (val > 145) { isAbnormal = true; direction = 'high'; if (val > 155) isCritical = true; }
-    } else if (/creatinine|\bcr\b/i.test(name) && !/crp|clearance/i.test(name)) {
+      else if (val <= 136 || val >= 144) { isWatch = true; }
+    } else if (/creatinine|\bcr\b/i.test(name) && !/crp|clearance|ratio|albumin|uacr/i.test(name)) {
       if (val > 1.2) { isAbnormal = true; direction = 'high'; if (val >= 2.5) isCritical = true; }
+      else if (val >= 1.05) { isWatch = true; }
     } else if (/bun\b/i.test(name)) {
       if (val > 20) { isAbnormal = true; direction = 'high'; }
+      else if (val >= 18) { isWatch = true; }
     } else if (/fbs|glucose|fpg\b/i.test(name)) {
       if (val < 70) { isAbnormal = true; direction = 'low'; if (val < 50) isCritical = true; }
       else if (val >= 126) { isAbnormal = true; direction = 'high'; if (val >= 300) isCritical = true; }
+      else if (val >= 100) { isWatch = true; }
     } else if (/hba1c/i.test(name)) {
       if (val > 7.0) { isAbnormal = true; direction = 'high'; }
+      else if (val >= 6.5) { isWatch = true; }
     } else if (/uric/i.test(name)) {
       if (val > 7.0) { isAbnormal = true; direction = 'high'; }
+      else if (val >= 6.5) { isWatch = true; }
     } else if (/sgot|ast\b/i.test(name)) {
       if (val > 40) { isAbnormal = true; direction = 'high'; if (val > 200) isCritical = true; }
     } else if (/sgpt|alt\b/i.test(name)) {
       if (val > 40) { isAbnormal = true; direction = 'high'; if (val > 200) isCritical = true; }
     } else if (/wbc/i.test(name) && !/ua|urine/i.test(name)) {
-      const isScaled = (val < 100); // หากเป็นหน่วย x10^3/uL เช่น 3.62
+      const isScaled = (val < 100);
       const minWbc = isScaled ? 4.0 : 4000;
       const maxWbc = isScaled ? 11.0 : 11000;
       if (val < minWbc) { isAbnormal = true; direction = 'low'; }
@@ -1302,58 +1333,73 @@ function evaluateLabResult(l) {
     } else if (/platelet/i.test(name)) {
       if (val < 140000) { isAbnormal = true; direction = 'low'; if (val < 50000) isCritical = true; }
       else if (val > 450000) { isAbnormal = true; direction = 'high'; }
+      else if (val <= 160000) { isWatch = true; }
     } else if (/\bhb\b|hemoglobin/i.test(name)) {
       if (val < 12.0) { isAbnormal = true; direction = 'low'; if (val < 8.0) isCritical = true; }
       else if (val > 17.5) { isAbnormal = true; direction = 'high'; }
     } else if (/hct|hematocrit/i.test(name)) {
       if (val < 36.0) { isAbnormal = true; direction = 'low'; if (val < 25.0) isCritical = true; }
       else if (val > 52.0) { isAbnormal = true; direction = 'high'; }
+      else if (val <= 37.5) { isWatch = true; }
     } else if (/cholesterol|chol\b/i.test(name) && !/hdl|ldl/i.test(name)) {
       if (val > 200) { isAbnormal = true; direction = 'high'; }
     } else if (/triglyceride|tg\b/i.test(name)) {
       if (val > 150) { isAbnormal = true; direction = 'high'; if (val >= 500) isCritical = true; }
     } else if (/\bldl\b/i.test(name)) {
       if (val > 130) { isAbnormal = true; direction = 'high'; }
-    } else if (/urine protein|protein\s*\(u\)|microalbumin/i.test(name)) {
+      else if (val >= 100) { isWatch = true; }
+    } else if (/urine protein|protein\s*\(u\)|microalbumin|uacr/i.test(name)) {
       if (/positive|[1-4]\+/i.test(resultStr) || val > 30) {
         isAbnormal = true;
         direction = 'high';
+      } else if (val >= 20) {
+        isWatch = true;
       }
     }
   }
 
+  if (isAbnormal) isWatch = false;
   if (isAbnormal && !direction) direction = 'high';
 
   return {
     isAbnormal,
     isCritical,
+    isWatch,
     direction,
     normalValue: normStr
   };
 }
 
-// ─── 4.2 แจ้งเตือนผลแล็บผิดปกติแบบย่อ/ขยายตามใบสั่งตรวจ (Collapsible Accordion by Form) ───
+// ─── 4.2 ผลตรวจแล็บทุกรายการแบบย่อ/ขยายตามใบสั่งตรวจ (ไฮไลท์สีผิดปกติ/เฝ้าระวัง + ขอบกระพริบเมื่อวิกฤต) ───
 function renderSingleLabItem(l) {
-  let flagHtml = '';
+  let rowClass = 'lab-normal';
+  let flagHtml = '<span class="lab-flag normal">ปกติ</span>';
+
   if (l.eval.isCritical) {
-    flagHtml = '<span class="lab-flag critical">🚨 CRITICAL</span>';
-  } else if (l.eval.direction === 'high') {
-    flagHtml = '<span class="lab-flag high">🔺 HIGH</span>';
-  } else if (l.eval.direction === 'low') {
-    flagHtml = '<span class="lab-flag low">🔻 LOW</span>';
-  } else {
+    rowClass = 'lab-critical';
+    flagHtml = '<span class="lab-flag critical">🚨 วิกฤต</span>';
+  } else if (l.eval.isAbnormal && l.eval.direction === 'high') {
+    rowClass = 'lab-abnormal lab-high';
+    flagHtml = '<span class="lab-flag high">🔺 สูง</span>';
+  } else if (l.eval.isAbnormal && l.eval.direction === 'low') {
+    rowClass = 'lab-abnormal lab-low';
+    flagHtml = '<span class="lab-flag low">🔻 ต่ำ</span>';
+  } else if (l.eval.isAbnormal) {
+    rowClass = 'lab-abnormal lab-abnormal-text';
     flagHtml = '<span class="lab-flag abnormal">⚠️ ผิดปกติ</span>';
+  } else if (l.eval.isWatch) {
+    rowClass = 'lab-watch';
+    flagHtml = '<span class="lab-flag watch">👀 เฝ้าระวัง</span>';
   }
 
   const normHtml = l.eval.normalValue ? ('<span class="lab-normal-ref">(ปกติ: ' + escapeHtml(l.eval.normalValue) + ')</span>') : '';
 
   return (
-    '<div class="lab-item abnormal clickable-lab" onclick="openLabHistory(\'' + escapeHtml(l.item_name || '') + '\')" title="คลิกดูแนวโน้มผลแล็บ ' + escapeHtml(l.item_name || '') + ' ย้อนหลัง 10 ครั้ง">' +
+    '<div class="lab-item ' + rowClass + ' clickable-lab" onclick="openLabHistory(\'' + escapeHtml(l.item_name || '') + '\')" title="คลิกดูแนวโน้มผลแล็บ ' + escapeHtml(l.item_name || '') + ' ย้อนหลัง 10 ครั้ง">' +
       '<span class="lab-name">' + escapeHtml(l.item_name || 'Lab') + normHtml + '</span>' +
       '<div class="lab-vals">' +
         '<span class="lab-val">' + escapeHtml(l.result) + ' ' + escapeHtml(l.unit || '') + '</span>' +
         flagHtml +
-        '<span class="btn-lab-item-chart" title="ดูกราฟเปรียบเทียบย้อนหลัง">📈 10 ครั้ง</span>' +
       '</div>' +
     '</div>'
   );
@@ -1380,6 +1426,7 @@ window.toggleAllLabOrders = function() {
   const cards = document.querySelectorAll('.lab-order-card');
   if (cards.length === 0) return;
   const anyClosed = Array.from(cards).some(c => !c.classList.contains('open'));
+  const btn = document.getElementById('btnToggleAllLabs');
   cards.forEach((c, idx) => {
     const body = c.querySelector('.lab-order-body');
     const chevron = c.querySelector('.lab-order-chevron');
@@ -1399,6 +1446,9 @@ window.toggleAllLabOrders = function() {
       }
     }
   });
+  if (btn) {
+    btn.textContent = anyClosed ? '📂' : '📁';
+  }
 };
 
 function renderLabAlerts(labGroups, flatLabs) {
@@ -1412,13 +1462,23 @@ function renderLabAlerts(labGroups, flatLabs) {
   }];
 
   const orderCards = [];
+  let totalItemCount = 0;
   let totalAbnormalCount = 0;
+  let totalCritCount = 0;
+  let totalWatchCount = 0;
+
+  const labPriority = (l) => {
+    if (l.eval.isCritical) return 0;
+    if (l.eval.isAbnormal) return 1;
+    if (l.eval.isWatch) return 2;
+    return 3;
+  };
 
   groups.forEach((group, groupIdx) => {
     const formName = group.form_name || 'ใบสั่งตรวจแล็บ';
     const dateText = group.order_date_thai || group.order_date || '';
     const timeText = group.order_time ? (group.order_time + ' น.') : '';
-    const items = (group.items || []).map(it => ({
+    const items = (group.items || []).filter(it => String(it.result || '').trim() !== '').map(it => ({
       item_code: it.code || it.lab_items_code,
       item_name: it.name || it.item_name || '',
       result: it.result || '',
@@ -1431,10 +1491,16 @@ function renderLabAlerts(labGroups, flatLabs) {
       form_name: formName
     })).map(l => ({ ...l, eval: evaluateLabResult(l) }));
 
-    const abnormalItems = items.filter(l => l.eval.isAbnormal);
-    if (abnormalItems.length > 0) {
-      totalAbnormalCount += abnormalItems.length;
-      const critCount = abnormalItems.filter(l => l.eval.isCritical).length;
+    if (items.length > 0) {
+      items.sort((a, b) => labPriority(a) - labPriority(b));
+      const critCount = items.filter(l => l.eval.isCritical).length;
+      const abnormalOnlyCount = items.filter(l => l.eval.isAbnormal && !l.eval.isCritical).length;
+      const watchCount = items.filter(l => l.eval.isWatch).length;
+      totalItemCount += items.length;
+      totalCritCount += critCount;
+      totalAbnormalCount += (critCount + abnormalOnlyCount);
+      totalWatchCount += watchCount;
+
       orderCards.push({
         idx: orderCards.length,
         orderNumber: group.lab_order_number || groupIdx,
@@ -1442,31 +1508,52 @@ function renderLabAlerts(labGroups, flatLabs) {
         dateText: dateText,
         timeText: timeText,
         critCount: critCount,
-        abnormalItems: abnormalItems,
-        isExpanded: (orderCards.length === 0 || critCount > 0)
+        abnormalOnlyCount: abnormalOnlyCount,
+        watchCount: watchCount,
+        allItems: items,
+        isExpanded: (orderCards.length === 0 || critCount > 0 || abnormalOnlyCount > 0)
       });
     }
   });
 
-  if (badge) badge.textContent = totalAbnormalCount;
+  if (badge) {
+    if (totalItemCount === 0) {
+      badge.textContent = '0';
+      badge.style.background = '#64748b';
+    } else if (totalCritCount > 0) {
+      badge.textContent = `วิกฤต ${totalCritCount} · ผิดปกติ ${totalAbnormalCount}/${totalItemCount}`;
+      badge.style.background = '#dc2626';
+    } else if (totalAbnormalCount > 0) {
+      badge.textContent = `ผิดปกติ ${totalAbnormalCount}/${totalItemCount}`;
+      badge.style.background = '#ea580c';
+    } else if (totalWatchCount > 0) {
+      badge.textContent = `เฝ้าระวัง ${totalWatchCount}/${totalItemCount}`;
+      badge.style.background = '#ca8a04';
+    } else {
+      badge.textContent = `${totalItemCount} ปกติ`;
+      badge.style.background = '#059669';
+    }
+  }
 
-  if (totalAbnormalCount === 0 || orderCards.length === 0) {
+  if (totalItemCount === 0 || orderCards.length === 0) {
     if (btnToggleAll) btnToggleAll.style.display = 'none';
-    container.innerHTML = 
+    container.innerHTML =
       '<div class="empty-state" style="padding: 10px 12px; text-align: center;">' +
-        '<div>ไม่มีผลแล็บวิกฤต/ผิดปกติใน Visit นี้</div>' +
-        '<button type="button" class="btn-open-lab-trend-empty" onclick="openGeneralLabHistory()" title="คลิกเพื่อดูกราฟประวัติผลแล็บ">📈 ดูกราฟประวัติผลแล็บ</button>' +
+        '<div>ยังไม่มีผลแล็บใน Visit นี้</div>' +
+        '<button type="button" class="btn-open-lab-trend-empty" onclick="openGeneralLabHistory()" title="คลิกเพื่อดูกราฟแลป">📈 ดูกราฟแลป</button>' +
       '</div>';
     return 0;
   }
 
   if (btnToggleAll) {
-    btnToggleAll.style.display = orderCards.length > 1 ? 'inline-block' : 'none';
+    btnToggleAll.style.display = orderCards.length > 1 ? 'inline-flex' : 'none';
+    const anyClosed = orderCards.some(c => !c.isExpanded);
+    btnToggleAll.textContent = anyClosed ? '📁' : '📂';
   }
 
   container.innerHTML = orderCards.map(card => {
     return (
-      '<div class="lab-order-card ' + (card.isExpanded ? 'open' : '') + '" id="labOrderCard_' + card.idx + '">' +
+      '<div class="lab-order-card ' + (card.isExpanded ? 'open' : '') + (card.critCount > 0 ? ' has-critical' : '') + '" id="labOrderCard_' + card.idx + '">' +
         '<div class="lab-order-header" onclick="toggleLabOrder(' + card.idx + ')" title="คลิกเพื่อย่อ/ขยายใบสั่งตรวจนี้">' +
           '<div class="lab-order-header-left">' +
             '<span class="lab-order-chevron">' + (card.isExpanded ? '▼' : '▶') + '</span>' +
@@ -1476,12 +1563,14 @@ function renderLabAlerts(labGroups, flatLabs) {
           '</div>' +
           '<div class="lab-order-header-right">' +
             (card.critCount > 0 ? ('<span class="lab-pill-crit">🚨 วิกฤต ' + card.critCount + '</span>') : '') +
-            '<span class="lab-pill-count">' + card.abnormalItems.length + ' รายการ</span>' +
+            (card.abnormalOnlyCount > 0 ? ('<span class="lab-pill-warn">⚠️ ผิดปกติ ' + card.abnormalOnlyCount + '</span>') : '') +
+            (card.watchCount > 0 ? ('<span class="lab-pill-watch">👀 เฝ้าระวัง ' + card.watchCount + '</span>') : '') +
+            '<span class="lab-pill-count">' + card.allItems.length + ' รายการ</span>' +
           '</div>' +
         '</div>' +
         '<div class="lab-order-body" style="display: ' + (card.isExpanded ? 'block' : 'none') + ';">' +
           '<div class="lab-items-list">' +
-            card.abnormalItems.map(renderSingleLabItem).join('') +
+            card.allItems.map(renderSingleLabItem).join('') +
           '</div>' +
         '</div>' +
       '</div>'
@@ -1718,6 +1807,11 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
     drugAlertBox.style.display = 'none';
   }
 
+  const drugSectionEmpty = document.getElementById('drugSectionEmpty');
+  if (drugSectionEmpty) {
+    drugSectionEmpty.style.display = (allAlerts.length === 0 && past30Meds.length === 0) ? 'block' : 'none';
+  }
+
   // ══════════════════════════════════════════════════════════════════
   // ─── กฎความปลอดภัยเข้มงวด: ตรวจสอบภาวะเสี่ยงต่อการใช้สมุนไพร ───
   // (หากผู้ป่วยมีภาวะเสี่ยง ระบบจะงดแนะนำยาสมุนไพรทุกชนิดทันที)
@@ -1879,7 +1973,8 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
 
   // 2. ระบบกระดูกและกล้ามเนื้อ (Musculoskeletal / Pain / LBP / Cervicalgia / Knee OA)
   const isNeckOrHead = /ปวดท้ายทอย|ท้ายทอย|ปวดคอ|ต้นคอ|cervical|neck|m54\.?2|บ่า|สะบัก|trapezius|tension\s*headache|g44\.?2/i.test(allClinical);
-  const isLowBack = /ปวดหลัง|ปวดเอว|low\s*back|lbp|lumbar|lumbago|sciatica|m54\.?5|m54\.?4|m51/i.test(allClinical);
+  // ป้องกันการจับคู่ผิดพลาด เช่น "ปวดหลังเท้า", "ปวดหลังมือ", "ปวดหลังเข่า", "ปวดหลังกิน/ทาน/คลอด/ผ่าตัด"
+  const isLowBack = /ปวดหลัง(?!เท้า|มือ|นิ้ว|ฝ่า|เข่า|น่อง|แขน|ขา|ข้อ|คอ|บ่า|ไหล่|หู|ใบหู|ตา|กระบอกตา|ศีรษะ|หัว|อก|หน้าอก|ลิ้นปี่|ท้อง|กระเพาะ|กิน|ทาน|รับประทาน|อาหาร|ดื่ม|คลอด|ผ่าตัด|ฉีด|ถอนฟัน|ทำแผล|จาก|ปัสสาวะ|ถ่าย|ตื่น)|ปวดบั้นเอว|ปวดเอว|ปวดสะเอว|หลังยอก|เอวยอก|low\s*back|\blbp\b|\blumbar\b|lumbago|sciatica|m54\.?5|m54\.?4|m51/i.test(allClinical);
   const isKnee = /เข่า|knee|osteoarthr|oa\s*knee|m17/i.test(allClinical);
   const isGeneralPain = /pain|myalgia|ปวดเมื่อย|กล้ามเนื้อ|m54|m79/i.test(allClinical);
 
@@ -2184,6 +2279,7 @@ function showPatientAlertToast(ctx) {
       <div class="toast-actions">
         <button class="btn-toast-link" data-target="secRenal">ไต & สัญญาณชีพ</button>
         ${labCount > 0 ? '<button class="btn-toast-link" data-target="secLabs">ผลแล็บ</button>' : ''}
+        ${isOnWarfarin ? '<button class="btn-toast-link" data-target="secDrugs">ความปลอดภัยด้านยา</button>' : ''}
         ${(herb.herbs?.length > 0 || herb.instruments?.length > 0) ? '<button class="btn-toast-link" data-target="secHerbs">สมุนไพร / อุปกรณ์</button>' : ''}
       </div>
     </div>
@@ -2687,19 +2783,25 @@ async function fetchAndRenderHistory(type, limit) {
   if (labChipsBar) {
     labChipsBar.style.display = (type.startsWith('lab_')) ? 'flex' : 'none';
     if (type.startsWith('lab_')) {
-      const rawLabKey = type.replace('lab_', '').toLowerCase();
-      const activeLabKey = (/^hematocrit\d*$|^hct\d*$/i.test(rawLabKey)) ? 'hct' :
+      const rawLabKey = type.replace('lab_', '').toLowerCase().trim();
+      const activeLabKey = (/^cbc/i.test(rawLabKey)) ? 'cbc' :
+                           (/^hematocrit\d*$|^hct\d*$/i.test(rawLabKey)) ? 'hct' :
                            (/^platelet|^plt/i.test(rawLabKey)) ? 'platelet' :
-                           (/^potassium|^k$/i.test(rawLabKey)) ? 'potassium' :
-                           (/^sodium|^na$/i.test(rawLabKey)) ? 'sodium' :
-                           (/^creatinine|^cr$/i.test(rawLabKey)) ? 'cr' :
+                           (/^potassium|^k$|^k\s*\(/i.test(rawLabKey)) ? 'potassium' :
+                           (/^sodium|^na$|^na\s*\(/i.test(rawLabKey)) ? 'sodium' :
+                           (/^uacr|^u-acr|microalbumin|albumin.*creatinine/i.test(rawLabKey)) ? 'uacr' :
+                           (/^creatinine|^cr$|^cr\s*\(/i.test(rawLabKey)) ? 'cr' :
                            (/^hba1c|^a1c$/i.test(rawLabKey)) ? 'hba1c' :
                            (/^ldl/i.test(rawLabKey)) ? 'ldl' :
-                           (/^uacr/i.test(rawLabKey)) ? 'uacr' :
+                           (/^bun\b/i.test(rawLabKey)) ? 'bun' :
+                           (/^sgot|^ast\b/i.test(rawLabKey)) ? 'ast' :
+                           (/^sgpt|^alt\b/i.test(rawLabKey)) ? 'alt' :
+                           (/^uric/i.test(rawLabKey)) ? 'uric' :
                            rawLabKey;
       labChipsBar.querySelectorAll('.btn-toggle-pill').forEach(btn => {
         const key = (btn.dataset.lab || '').toLowerCase();
-        btn.classList.toggle('active', activeLabKey === key || key.includes(activeLabKey) || activeLabKey.includes(key));
+        // ใช้การเทียบแบบตรงตัว (Exact Match) เพื่อป้องกันไม่ให้ 'uacr' ไปตรงกับ 'cr'
+        btn.classList.toggle('active', activeLabKey === key);
       });
     }
   }
@@ -3216,7 +3318,9 @@ async function fetchAndRenderHistory(type, limit) {
 
       const wrapLoadMore = document.getElementById('wrapTableLoadMore');
       if (list.length === 0) {
-        const displayLabName = (/^hematocrit\d*$|^hct\d*$/i.test(rawLabName)) ? 'Hct / Hematocrit' : rawLabName;
+        const displayLabName = (/^hematocrit\d*$|^hct\d*$/i.test(rawLabName)) ? 'Hct / Hematocrit' :
+                               (/^uacr$/i.test(rawLabName)) ? 'uACR / Microalbumin (รวมถึงโปรตีนในปัสสาวะ UA)' :
+                               rawLabName;
         tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px; color: #94a3b8;">ไม่พบประวัติผลตรวจแล็บ ${escapeHtml(displayLabName)}</td></tr>`;
         if (wrapLoadMore) wrapLoadMore.style.display = 'none';
         if (btnLoadMore) btnLoadMore.style.display = 'none';
@@ -3227,10 +3331,14 @@ async function fetchAndRenderHistory(type, limit) {
 
       renderHistoryTrendChart(type, list);
 
-      tbody.innerHTML = list.map(r => {
+      const fallbackNoticeRow = (json.fallbackSource === 'ua_protein')
+        ? `<tr><td colspan="5" style="background: #fffbeb; color: #92400e; font-size: 11.5px; padding: 7px 10px; border-bottom: 1px solid #fde68a;">ℹ️ ไม่พบประวัติตรวจ uACR เชิงปริมาณโดยตรง — แสดงประวัติผลตรวจโปรตีนในปัสสาวะ (UA) แทน</td></tr>`
+        : '';
+
+      tbody.innerHTML = fallbackNoticeRow + list.map(r => {
         const timeTip = r.order_time ? `🕒 เวลาสั่งตรวจแล็บ: ${r.order_time.slice(0, 5)} น.` : '🕒 เวลาสั่งตรวจแล็บ: ไม่ระบุ';
         const labEval = evaluateLabResult({
-          item_name: r.lab_items_name || labName,
+          item_name: r.lab_items_name || rawLabName,
           result: r.lab_order_result,
           normal_value: r.lab_items_normal_value,
           abnormal: r.abnormal_result === 'Y',
@@ -3250,7 +3358,7 @@ async function fetchAndRenderHistory(type, limit) {
         return `
           <tr class="${rowClass}">
             <td class="cell-date-tip" data-tooltip="${escapeHtml(timeTip)}">${escapeHtml(r.order_date_thai || r.order_date)}</td>
-            <td><b>${escapeHtml(r.lab_items_name || labName)}</b></td>
+            <td><b>${escapeHtml(r.lab_items_name || rawLabName)}</b></td>
             <td>${badgeHtml}</td>
             <td>${escapeHtml(r.lab_items_unit || '')}</td>
             <td style="color: #64748b;">${escapeHtml(r.lab_items_normal_value || '-')}</td>
@@ -3924,13 +4032,13 @@ function renderHistoryTrendChart(type, data) {
         const isPltMatch = (/platelet|plt/i.test(itemLower) && /platelet|plt/i.test(targetKey));
         const isAstMatch = (/ast|sgot/i.test(itemLower) && /ast|sgot/i.test(targetKey));
         const isAltMatch = (/alt|sgpt/i.test(itemLower) && /alt|sgpt/i.test(targetKey));
-        const isCrMatch = (/creatinine|^cr\b/i.test(itemLower) && /creatinine|^cr\b/i.test(targetKey));
+        const isCrMatch = (/creatinine|^cr\b/i.test(itemLower) && !/uacr|albumin|ratio|urine/i.test(itemLower) && /^creatinine$|^cr$/i.test(targetKey));
         const isLdlMatch = (/^ldl|cholesterol.*ldl/i.test(itemLower) && /ldl/i.test(targetKey));
-        const isUacrMatch = (/uacr|microalbumin/i.test(itemLower) && /uacr|microalbumin/i.test(targetKey));
+        const isUacrMatch = (/uacr|u-acr|microalb|albumin.*creatinine|urine.*albumin/i.test(itemLower) && /uacr|microalb/i.test(targetKey));
         const isA1cMatch = (/a1c|hba1c/i.test(itemLower) && /a1c|hba1c/i.test(targetKey));
 
-        const matchesTarget = isHctMatch || isKMatch || isNaMatch || isPltMatch || isAstMatch || isAltMatch || isCrMatch || isLdlMatch || isUacrMatch || isA1cMatch ||
-          itemLower.includes(targetKey) || targetKey.includes(itemLower);
+        const isSubstringSafe = targetKey.length >= 3 && itemLower.length >= 3 && (itemLower.includes(targetKey) || targetKey.includes(itemLower));
+        const matchesTarget = isHctMatch || isKMatch || isNaMatch || isPltMatch || isAstMatch || isAltMatch || isCrMatch || isLdlMatch || isUacrMatch || isA1cMatch || isSubstringSafe;
 
         if (!matchesTarget) return;
         if (targetKey === 'wbc' && (itemLower.includes('ua') || itemLower.includes('urine'))) return;
