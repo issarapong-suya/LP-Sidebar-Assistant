@@ -98,20 +98,129 @@ function clearManualSession(req, res) {
   return session;
 }
 
+function parseIpv4Octet(part) {
+  if (!/^\d{1,3}$/.test(part)) return null;
+  const num = Number(part);
+  return num >= 0 && num <= 255 ? num : null;
+}
+
+function ipv4ToInt(str) {
+  if (typeof str !== 'string') return null;
+  const parts = str.split('.');
+  if (parts.length !== 4) return null;
+  let num = 0;
+  for (let i = 0; i < 4; i++) {
+    const octet = parseIpv4Octet(parts[i]);
+    if (octet === null) return null;
+    num = ((num << 8) | octet) >>> 0;
+  }
+  return num >>> 0;
+}
+
+function normalizeSubnetRule(raw) {
+  const item = String(raw || '').trim().replace(/^[;,]+|[;,]+$/g, '');
+  if (!item) return null;
+  if (item === '127.0.0.1' || item === '::1' || item === 'localhost') return item;
+  if (item.includes('/')) {
+    const parts = item.split('/');
+    if (parts.length !== 2) return null;
+    const [netStr, prefixStr] = parts;
+    if (ipv4ToInt(netStr) === null || !/^\d{1,2}$/.test(prefixStr)) return null;
+    const prefixLen = Number(prefixStr);
+    if (prefixLen < 0 || prefixLen > 32) return null;
+    return `${netStr}/${prefixLen}`;
+  }
+  if (item.includes('*')) {
+    const parts = item.split('.');
+    if (parts.length < 1 || parts.length > 4) return null;
+    if (parts.length < 4 && parts[parts.length - 1] !== '*') return null;
+    for (const part of parts) {
+      if (part !== '*' && parseIpv4Octet(part) === null) return null;
+    }
+    return item;
+  }
+  if (item.endsWith('.')) {
+    const prefix = item.slice(0, -1);
+    const parts = prefix.split('.');
+    if (parts.length < 1 || parts.length > 3) return null;
+    if (parts.some(part => parseIpv4Octet(part) === null)) return null;
+    return item;
+  }
+  if (ipv4ToInt(item) !== null) return item;
+  const parts = item.split('.');
+  if (parts.length >= 2 && parts.length <= 3 && parts.every(part => parseIpv4Octet(part) !== null)) {
+    return `${item}.`;
+  }
+  if (item.includes(':') && /^[0-9a-fA-F:]+$/.test(item)) return item;
+  return null;
+}
+
 function ipMatchesRule(ip, rule) {
   if (!ip || !rule) return false;
-  const cleanRule = String(rule).trim();
-  if (!cleanRule) return false;
-  if (cleanRule === ip) return true;
-  // If rule has dot at end, e.g. "172.16." or "192.168.100."
-  if (cleanRule.endsWith('.') && ip.startsWith(cleanRule)) return true;
-  // If rule has no dot at end, e.g. "172.16.0" or "192.168.100" or "172.16"
-  if (!cleanRule.endsWith('.') && ip.startsWith(cleanRule + '.')) return true;
-  // If CIDR notation e.g. "172.16.0.0/24"
+  const targetIp = cleanIp(ip);
+  const rawRule = String(rule).trim();
+  if (!targetIp || !rawRule) return false;
+  const cleanRule = rawRule.startsWith('::ffff:') ? rawRule.slice(7) : rawRule;
+
+  // Exact match (including loopback equivalence between 127.0.0.1 and ::1)
+  if (cleanRule === targetIp) return true;
+  if ((cleanRule === '::1' || cleanRule === 'localhost') && targetIp === '127.0.0.1') return true;
+  if (cleanRule === '127.0.0.1' && (targetIp === '::1' || targetIp === 'localhost')) return true;
+
+  // IPv4 CIDR bitmask matching (e.g. 192.168.1.0/24, 172.16.0.0/16, 10.0.0.0/8, 192.168.1.10/32, /22)
   if (cleanRule.includes('/')) {
-    const base = cleanRule.split('/')[0].replace(/\.0+$/, '');
-    if (ip.startsWith(base + '.')) return true;
+    const parts = cleanRule.split('/');
+    if (parts.length !== 2) return false;
+    const [netStr, prefixStr] = parts;
+    if (!/^\d{1,2}$/.test(prefixStr)) return false;
+    const prefixLen = Number(prefixStr);
+    if (prefixLen < 0 || prefixLen > 32) return false;
+    const ipInt = ipv4ToInt(targetIp);
+    const netInt = ipv4ToInt(netStr);
+    if (ipInt === null || netInt === null) return false;
+    if (prefixLen === 0) return true;
+    const mask = (0xffffffff << (32 - prefixLen)) >>> 0;
+    return ((ipInt & mask) >>> 0) === ((netInt & mask) >>> 0);
   }
+
+  // Remaining formats apply to valid IPv4 targets
+  if (ipv4ToInt(targetIp) === null) return false;
+  const ipOctets = targetIp.split('.').map(Number);
+
+  // Wildcard notation (e.g. 192.168.1.*, 172.16.*, 10.*, 172.16.*.*)
+  if (cleanRule.includes('*')) {
+    const ruleParts = cleanRule.split('.');
+    if (ruleParts.length < 1 || ruleParts.length > 4) return false;
+    if (ruleParts.length < 4 && ruleParts[ruleParts.length - 1] !== '*') return false;
+    for (let i = 0; i < ruleParts.length; i++) {
+      if (ruleParts[i] === '*') continue;
+      const octet = parseIpv4Octet(ruleParts[i]);
+      if (octet === null || ipOctets[i] !== octet) return false;
+    }
+    return true;
+  }
+
+  // Prefix with trailing dot (e.g. 192.168.1., 172.16., 10.)
+  if (cleanRule.endsWith('.')) {
+    const prefixParts = cleanRule.slice(0, -1).split('.');
+    if (prefixParts.length < 1 || prefixParts.length > 3) return false;
+    for (let i = 0; i < prefixParts.length; i++) {
+      const octet = parseIpv4Octet(prefixParts[i]);
+      if (octet === null || ipOctets[i] !== octet) return false;
+    }
+    return true;
+  }
+
+  // Prefix without trailing dot (2-3 octets, e.g. 192.168.1, 172.16)
+  const prefixParts = cleanRule.split('.');
+  if (prefixParts.length >= 2 && prefixParts.length <= 3) {
+    for (let i = 0; i < prefixParts.length; i++) {
+      const octet = parseIpv4Octet(prefixParts[i]);
+      if (octet === null || ipOctets[i] !== octet) return false;
+    }
+    return true;
+  }
+
   return false;
 }
 
@@ -376,6 +485,70 @@ app.all('/api/setup/auto-detect-labs', localSetupOnly, async (req, res) => {
   } catch (error) {
     console.error('[setup] auto-detect-labs error:', error);
     res.status(500).json({ success: false, error: 'ไม่สามารถตรวจจับรหัสแล็ปได้: ' + (error.message || error) });
+  } finally {
+    if (tempConn) {
+      try { await tempConn.end(); } catch (_) {}
+    }
+  }
+});
+
+app.post('/api/setup/resolve-lab-names', localSetupOnly, async (req, res) => {
+  let tempConn = null;
+  try {
+    const rawCodes = Array.isArray(req.body?.codes) ? req.body.codes : [];
+    const codes = [...new Set(
+      rawCodes
+        .filter(code => code !== null && code !== undefined)
+        .map(code => String(code).trim())
+        .filter(code => /^[A-Za-z0-9._-]{1,30}$/.test(code))
+    )].slice(0, 100);
+
+    if (codes.length === 0) {
+      return res.json({ success: true, items: {} });
+    }
+
+    const placeholders = codes.map(() => '?').join(', ');
+    const sql = `SELECT lab_items_code, lab_items_name, lab_items_unit, lab_items_normal_value FROM lab_items WHERE lab_items_code IN (${placeholders})`;
+
+    let rows = [];
+    const h = req.body?.hosxp;
+    if (h?.host && h?.database && h?.user) {
+      const mysql = require('mysql2/promise');
+      const previous = db.getConfig();
+      const password = h.password || previous?.hosxp?.password || '';
+      tempConn = await mysql.createConnection({
+        host: String(h.host).trim(),
+        port: Number(h.port) || 3306,
+        database: String(h.database).trim(),
+        user: String(h.user).trim(),
+        password,
+        connectTimeout: 7000,
+        charset: 'utf8mb4'
+      });
+      const [resultRows] = await tempConn.execute(sql, codes);
+      rows = resultRows;
+    } else {
+      const pool = db.getPool();
+      const [resultRows] = await pool.execute(sql, codes);
+      rows = resultRows;
+    }
+
+    const items = {};
+    for (const row of rows) {
+      const code = String(row.lab_items_code ?? '').trim();
+      if (!code) continue;
+      items[code] = {
+        code,
+        name: String(row.lab_items_name || '').trim(),
+        unit: String(row.lab_items_unit || '').trim(),
+        normalValue: String(row.lab_items_normal_value || '').trim()
+      };
+    }
+
+    res.json({ success: true, items });
+  } catch (error) {
+    console.error('[setup] resolve-lab-names error:', error);
+    res.status(500).json({ success: false, error: 'ไม่สามารถดึงชื่อรายการแล็ปได้: ' + (error.message || error) });
   } finally {
     if (tempConn) {
       try { await tempConn.end(); } catch (_) {}
@@ -737,15 +910,13 @@ app.post('/api/setup/save', localSetupOnly, async (req, res) => {
     if (!h.host || !h.database || !h.user) return res.status(400).json({ success: false, error: 'กรอกค่าฐานข้อมูล HOSxP ให้ครบ' });
     if (!h.password && old?.hosxp?.password) h.password = old.hosxp.password;
     const dbCheck = await db.testConnection(h);
-    const parsedAllow = String(body.allowedLanSubnets || '127.0.0.1,::1')
+    const rawAllow = Array.isArray(body.allowedLanSubnets)
+      ? body.allowedLanSubnets.join(',')
+      : String(body.allowedLanSubnets || '127.0.0.1,::1');
+    const parsedAllow = rawAllow
       .split(/[,;\s]+/)
-      .map(item => item.trim().replace(/^[;,]+|[;,]+$/g, ''))
-      .filter(Boolean)
-      .map(item => {
-        // หากผู้ใช้กรอก subnet เช่น 172.16.0 หรือ 192.168.100 หรือ 172.16 โดยไม่มีจุดลงท้าย ให้เติมจุดให้อัตโนมัติ
-        if (/^\d{1,3}(\.\d{1,3}){1,2}$/.test(item)) return `${item}.`;
-        return item;
-      });
+      .map(normalizeSubnetRule)
+      .filter(Boolean);
     const allow = Array.from(new Set(['127.0.0.1', '::1', ...parsedAllow]));
     const config = {
       port: Math.min(Math.max(Number(body.port) || 3030, 1), 65535),
@@ -914,7 +1085,7 @@ app.set('authenticateCompanionToken', (providedToken, clientIp) => {
   }
   if (clientIp && config?.security?.allowInsecureEnrollment !== false) {
     const rules = Array.isArray(config?.security?.allowedLanSubnets) ? config.security.allowedLanSubnets : [];
-    const isLanAllowed = rules.some(rule => rule && (rule.endsWith('.') ? clientIp.startsWith(rule) : clientIp === rule));
+    const isLanAllowed = rules.some(rule => ipMatchesRule(clientIp, rule));
     if (isLanAllowed) {
       return { valid: true, deviceId: 'lan-' + clientIp, deviceName: 'Workstation ' + clientIp };
     }

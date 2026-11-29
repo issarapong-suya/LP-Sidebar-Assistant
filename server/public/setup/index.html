@@ -3,115 +3,206 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0d766d">
-  <title>ตั้งค่าระบบ · Sidebar Doctor Assistant</title>
+  <title>ตั้งค่าระบบ (Setup) · Sidebar Doctor Assistant</title>
   <link rel="icon" type="image/png" href="/doctor-icon.png">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="stylesheet" href="/fonts/prompt.css">
-    <style>
-    :root{font-family:Prompt,"Segoe UI",Tahoma,sans-serif;color:#172d40;background:#f3f7fa;font-synthesis:none;text-rendering:optimizeLegibility;--green:#08796e;--green-dark:#075a54;--muted:#64748b;--line:#e2eaf0;--blue:#3f7fba;--surface:#fff}
-    *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;min-width:320px;min-height:100vh;background:radial-gradient(ellipse at 95% 0%,#dff3ee 0,transparent 33%),#f3f7fa}
-    button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}
-    .topbar{height:76px;background:#fff;border-bottom:1px solid #e6edf2;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,64px);position:sticky;top:0;z-index:5}
+  <style>
+    :root{
+      font-family:Prompt,"Segoe UI",Tahoma,sans-serif;
+      color:#172d40;
+      background:#f3f7fa;
+      font-synthesis:none;
+      text-rendering:optimizeLegibility;
+      --green:#08796e;
+      --green-dark:#075a54;
+      --muted:#64748b;
+      --line:#e2eaf0;
+      --blue:#3f7fba;
+      --surface:#fff;
+    }
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    body{margin:0;min-width:320px;min-height:100vh;background:radial-gradient(ellipse at 95% 0%,#dff3ee 0,transparent 34%),#f3f7fa}
+    button,input,select{font:inherit}
+    button{cursor:pointer}
+    button:disabled{opacity:.55;cursor:not-allowed}
+
+    /* Topbar */
+    .topbar{height:76px;background:#fff;border-bottom:1px solid #e6edf2;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,56px);position:sticky;top:0;z-index:20}
     .brand{display:flex;align-items:center;gap:14px}
     .brand-logo{width:46px;height:46px;border-radius:12px;object-fit:contain;box-shadow:0 4px 12px rgba(8,121,110,0.2);flex-shrink:0}
     .brand-title{font-size:18px;font-weight:800;line-height:1.3;color:#0f2738}
     .brand-sub{font-size:12.5px;color:var(--muted);margin-top:2px}
-    .topbar-actions{display:flex;align-items:center;gap:12px}
-    .audit-link{border:1px solid #dce8ed;background:#fff;border-radius:10px;padding:8px 14px;color:#31566b;text-decoration:none;font-size:13px;font-weight:650;transition:all .15s}
+    .topbar-actions{display:flex;align-items:center;gap:10px}
+    .audit-link{border:1px solid #dce8ed;background:#fff;border-radius:10px;padding:8px 13px;color:#31566b;text-decoration:none;font-size:13px;font-weight:650;transition:all .15s;white-space:nowrap}
     .audit-link:hover{background:#f3faf8;border-color:#a6d3cb}
     .build-chip{border:1px solid #d7e8e7;background:#f2fbf8;color:#39756e;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:650;white-space:nowrap}
-    .layout{width:100%;max-width:1400px;margin:0 auto;padding:20px clamp(16px,2.5vw,42px) 28px;display:grid;grid-template-columns:290px minmax(0,1fr);gap:24px;align-items:start}
-    .stepper{position:sticky;top:92px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 16px;box-shadow:0 8px 24px #23415b0b}
-    .stepper-kicker{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#8393a3;padding:0 10px}
-    .stepper h2{font-size:20px;font-weight:800;margin:6px 10px 16px;color:#0f2738}
-    .step-nav{display:grid;gap:6px}
-    .step-nav button{border:0;background:transparent;text-align:left;display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;color:#5d7184;transition:.18s}
-    .step-nav button:hover:not(:disabled){background:#f5f9fa}
-    .step-nav button.active{background:#eaf7f4;color:#075e57}
-    .step-nav button.complete .step-num{background:#d8f4eb;color:#08796e}
-    .step-nav button:disabled{opacity:.48;cursor:not-allowed}
-    .step-num{width:36px;height:36px;border:1px solid #dce6ec;border-radius:11px;display:grid;place-items:center;font-size:14px;font-weight:800;background:#fff}
-    .active .step-num{background:var(--green);border-color:var(--green);color:#fff}
-    .step-copy b{display:block;font-size:14.5px;font-weight:700}
-    .step-copy small{display:block;font-size:12px;margin-top:2px;color:#8a9aab}
-    .step-rule{height:1px;background:var(--line);margin:16px 3px}
-    .side-help{padding:0 8px;font-size:12.5px;color:#64748b;line-height:1.65}
-    .side-help strong{color:#1e3a4c}
+    .en-term{font-weight:500;color:#64748b;font-size:.9em}
+    .btn-primary .en-term{color:rgba(255,255,255,.86)}
+    .btn-auto .en-term{color:rgba(255,255,255,.88)}
+
+    /* Centered Single-Column Layout */
+    .layout{width:100%;max-width:1040px;margin:0 auto;padding:22px clamp(16px,3vw,32px) 36px;display:block}
     .workspace{min-width:0}
-    .welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:0 4px 12px}
-    .welcome h1{font-size:clamp(24px,2.4vw,30px);letter-spacing:-.03em;margin:0;font-weight:800;color:#0f2738}
-    .welcome p{margin:4px 0 0;color:#64748b;font-size:14.5px}
-    .step-count{color:#688094;font-size:13.5px;font-weight:600;white-space:nowrap;padding-bottom:3px}
-    .progress-track{height:6px;background:#e4ecef;border-radius:9px;overflow:hidden;margin:0 4px 16px}
-    .progress-fill{height:100%;width:25%;background:linear-gradient(90deg,#079586,#38b29a);border-radius:inherit;transition:width .25s ease}
+
+    /* Horizontal Top Stepper with Arrows */
+    .top-stepper{background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px 16px;margin-bottom:18px;box-shadow:0 8px 24px #23415b0a}
+    .step-nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+    .step-nav button{flex:1;min-width:0;border:1px solid transparent;background:transparent;text-align:left;display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:13px;color:#5d7184;transition:all .18s}
+    .step-nav button:hover:not(:disabled){background:#f5f9fa;border-color:#e4edf1}
+    .step-nav button.active{background:#eaf7f4;border-color:#b4e3d9;color:#075e57}
+    .step-nav button.complete{color:#1f4b46}
+    .step-nav button.complete .step-num{background:#d8f4eb;border-color:#97dcc7;color:#08796e}
+    .step-nav button:disabled{opacity:.48;cursor:not-allowed}
+    .step-num{flex:none;width:34px;height:34px;border:1px solid #dce6ec;border-radius:10px;display:grid;place-items:center;font-size:14px;font-weight:800;background:#fff;transition:all .18s}
+    .step-nav button.active .step-num{background:var(--green);border-color:var(--green);color:#fff;box-shadow:0 4px 10px #08796e30}
+    .step-copy{min-width:0}
+    .step-copy b{display:block;font-size:13.5px;font-weight:750;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .step-copy small{display:block;font-size:11.5px;margin-top:2px;color:#7c8f9f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .step-nav button.active .step-copy small{color:#0d766d;font-weight:600}
+    .step-arrow{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:999px;background:#f1f6f9;color:#7a92a6;font-size:14px;font-weight:800;user-select:none;transition:all .18s}
+    .step-nav button.complete + .step-arrow{background:#dff5ee;color:#08796e}
+
+    /* Progress Bar & Main Card Panel */
     .panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 28px #23415b0b;overflow:hidden}
-    .panel-head{padding:18px 26px 16px;border-bottom:1px solid #edf1f4;display:flex;align-items:flex-start;gap:14px}
-    .head-icon{flex:none;width:42px;height:42px;border-radius:12px;background:#e8f6f3;color:#08796e;display:grid;place-items:center;font-size:20px}
+    .progress-track{height:4px;background:#e8f0f3;overflow:hidden}
+    .progress-fill{height:100%;width:25%;background:linear-gradient(90deg,#079586,#38b29a);transition:width .25s ease}
+    .panel-head{padding:20px 28px 18px;border-bottom:1px solid #edf1f4;display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+    .panel-head-main{display:flex;align-items:flex-start;gap:14px;min-width:0}
+    .head-icon{flex:none;width:44px;height:44px;border-radius:12px;background:#e8f6f3;color:#08796e;display:grid;place-items:center;font-size:20px;font-weight:700}
     .panel-head h2{font-size:19px;font-weight:800;margin:0 0 3px;color:#0f2738}
-    .panel-head p{font-size:14px;color:#64748b;margin:0}
-    .panel-body{padding:22px 26px 24px}
+    .panel-head p{font-size:13.5px;color:#64748b;margin:0}
+    .step-pill{flex:none;color:#08695f;background:#edf9f6;border:1px solid #c3e8df;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:750;white-space:nowrap;align-self:center}
+    .panel-body{padding:24px 28px 26px}
     .wizard-step[hidden]{display:none!important}
-    .section-label{font-size:12.5px;color:#64748b;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px}
-    .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+    .section-label{font-size:12px;color:#5a7082;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin:0 0 13px;display:flex;align-items:center;gap:6px}
+
+    /* Form Grid & Inputs */
+    .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 22px}
     .field{min-width:0}
     .field.full{grid-column:1/-1}
-    .field label{display:flex;align-items:center;gap:6px;font-size:14.5px;font-weight:700;color:#1e293b}
+    .field label{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:14px;font-weight:700;color:#1e293b}
     .required{color:#d45d56}
-    .input-wrap{position:relative}
-    .field input,.field select{display:block;width:100%;height:46px;margin-top:6px;padding:0 14px;border:1px solid #d9e3e9;border-radius:11px;background:#fff;color:#19364a;font-size:14.5px;outline:none;transition:border-color .18s,box-shadow .18s}
-    .field input::placeholder{color:#aab7c1}
-    .field input:focus,.field select:focus{border-color:#53aa9d;box-shadow:0 0 0 3px #2ca58e1c}
+    .input-wrap{position:relative;margin-top:6px}
+    .field input,.field select{display:block;width:100%;height:46px;margin-top:6px;padding:0 14px;border:1px solid #d5e0e8;border-radius:11px;background:#fff;color:#19364a;font-size:14.5px;outline:none;transition:border-color .18s,box-shadow .18s}
+    .input-wrap input{margin-top:0;padding-right:46px}
+    .field input::placeholder{color:#a4b3bf}
+    .field input:focus,.field select:focus{border-color:#0e8e81;box-shadow:0 0 0 3px #2ca58e1f}
     .field-help{font-size:12px;color:#64748b;line-height:1.55;margin-top:5px}
-    .field input[type=password]{padding-right:48px}
-    .toggle-secret{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border:0;border-radius:8px;background:#f0f5f7;color:#64798b;font-size:14px}
+    .toggle-secret{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:8px;background:#f0f5f7;color:#556b7d;font-size:14px;display:grid;place-items:center;transition:background .15s,color .15s}
+    .toggle-secret:hover{background:#e2eef2;color:#0f2738}
+
+    /* Checkbox Cards */
+    .check-card{display:block;padding:13px 15px;border:1px solid #e2eaf0;border-radius:12px;background:#fafdff;transition:border-color .15s,background .15s}
+    .check-card:hover{border-color:#b9dad4;background:#f5fcfa}
+    .check-card label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:650;color:#0f2738;line-height:1.45}
+    .check-card input[type=checkbox]{width:18px;height:18px;margin:2px 0 0;flex:none;cursor:pointer;accent-color:#0f766e}
+    .check-card .field-help{margin-left:28px;margin-top:4px}
+
+    /* Info Boxes */
     .info-box{display:flex;gap:12px;padding:13px 16px;border-radius:12px;background:#f1f8fc;border:1px solid #dbeaf2;color:#475569;font-size:13.5px;line-height:1.65}
-    .info-box .info-icon{font-size:19px;flex-shrink:0}
-    .info-box strong{color:#1e293b;font-size:14.5px}
+    .info-box .info-icon{font-size:19px;flex-shrink:0;line-height:1.4}
+    .info-box strong{color:#1e293b;font-size:14px}
     .info-box.warn{background:#fff9e9;border-color:#f3e7bd;color:#78350f}
     .info-box.success{background:#eef9f4;border-color:#d2ecdf;color:#166534}
     .info-box.error{background:#fff1ef;border-color:#f2d2cd;color:#991b1b}
-    .db-status{display:none;margin-top:16px;font-size:13.5px}
-    .db-status.show{display:flex}
-    .status-dot{width:9px;height:9px;background:#20a36c;border-radius:50%;margin-top:7px;flex:none}
-    .db-status.error .status-dot{background:#d65c55}
-    .mapping-card{border:1px solid #e5edf1;border-radius:14px;padding:18px;background:#fbfdfe}
-    .mapping-card h3{font-size:15px;font-weight:750;margin:0 0 4px;color:#0f2738}
-    .mapping-card p{font-size:12.5px;color:#64748b;margin:0 0 14px}
+
+    /* Step 2: Client IP Card & Allowed Network Chip/Card Manager */
+    .client-ip-box{margin-top:6px;min-height:46px;padding:8px 14px;border:1px solid #d5e8e4;border-radius:11px;background:#f3fbf9;display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .client-ip-val{font-family:Consolas,ui-monospace,monospace;font-size:14.5px;font-weight:700;color:#08695f}
+    .client-ip-tag{font-size:11.5px;font-weight:650;padding:3px 9px;border-radius:999px;background:#dff5ee;color:#075e57;white-space:nowrap}
+
+    .subnet-manager{margin-top:8px;border:1px solid #dce7ee;border-radius:14px;background:#fbfdfe;padding:16px 18px}
+    .subnet-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+    .subnet-count-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#0d5c55;background:#e6f6f2;border:1px solid #bce4db;border-radius:999px;padding:4px 11px}
+    .btn-client-subnet{border:1px solid #8bd4c6;background:#e9faf6;color:#075e57;border-radius:9px;padding:6px 12px;font-size:12.5px;font-weight:700;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+    .btn-client-subnet:hover:not(:disabled){background:#d3f5ec;border-color:#5ec2b0}
+    .btn-client-subnet:disabled{background:#f1f5f9;border-color:#dce5ec;color:#64748b;opacity:1}
+
+    .subnet-add-bar{display:flex;gap:10px;align-items:stretch}
+    .subnet-add-bar input{margin-top:0;flex:1;min-width:0;height:44px;font-family:Consolas,ui-monospace,monospace;font-size:14px}
+    .btn-add-subnet{flex:none;height:44px;padding:0 18px;border:none;border-radius:10px;background:linear-gradient(135deg,#108579,#08695f);color:#fff;font-size:13.5px;font-weight:700;white-space:nowrap;transition:transform .15s,box-shadow .15s}
+    .btn-add-subnet:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 14px #08796e2c}
+    .subnet-feedback{min-height:20px;margin-top:7px;font-size:12.5px;line-height:1.45;color:#64748b}
+    .subnet-feedback.valid{color:#0b6e5f;font-weight:600}
+    .subnet-feedback.invalid{color:#b91c1c;font-weight:600}
+
+    .subnet-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+    .subnet-chip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #d9e6ee;border-radius:11px;background:#fff;box-shadow:0 2px 6px #18364b07;transition:border-color .15s}
+    .subnet-chip:hover{border-color:#9dd2c8}
+    .subnet-chip.locked{background:#f7fafc;border-color:#e2e9ef}
+    .subnet-chip-main{min-width:0;display:flex;flex-direction:column;gap:3px}
+    .subnet-code{font-family:Consolas,ui-monospace,monospace;font-size:13.5px;font-weight:750;color:#0f2738;word-break:break-all}
+    .subnet-desc{font-size:11.5px;color:#4e677a;line-height:1.35}
+    .subnet-lock-badge{flex:none;font-size:11px;font-weight:700;color:#5b7083;background:#edf3f7;border:1px solid #dde6ed;border-radius:999px;padding:4px 9px;white-space:nowrap}
+    .subnet-remove{flex:none;width:28px;height:28px;border:1px solid #f0d7d5;border-radius:8px;background:#fff5f5;color:#b91c1c;font-size:16px;font-weight:700;line-height:1;display:grid;place-items:center;transition:all .15s}
+    .subnet-remove:hover{background:#fee2e2;border-color:#f8b4b4;color:#991b1b}
+
+    .subnet-examples{margin-top:13px;padding-top:11px;border-top:1px dashed #dce6ed;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:#64748b}
+    .subnet-examples code{font-family:Consolas,ui-monospace,monospace;background:#eef5f8;color:#154659;padding:1px 6px;border-radius:5px;font-weight:650}
+
+    /* Step 3: Lab Mapping & Resolved HOSxP Lab Name Pills */
+    .mapping-card{border:1px solid #e1ebf0;border-radius:14px;padding:18px 20px;background:#fbfdfe}
+    .mapping-card-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+    .mapping-card h3{font-size:15.5px;font-weight:800;margin:0 0 3px;color:#0f2738}
+    .mapping-card p{font-size:12.5px;color:#64748b;margin:0}
+    .btn-auto{font-size:13px;padding:9px 15px;background:linear-gradient(135deg,#108579,#08695f);color:#fff;border:none;border-radius:10px;font-weight:700;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 12px #08796e26;transition:transform .15s,box-shadow .15s}
+    .btn-auto:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 16px #08796e38}
     .mapping-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
-    .summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:22px}
-    .summary-card{background:#f8fbfc;border:1px solid #e4edf1;border-radius:14px;padding:16px}
-    .summary-card small{display:block;font-size:12px;color:#64748b}
-    .summary-card b{font-size:15.5px;display:block;margin-top:5px;overflow-wrap:anywhere;color:#0f2738}
-    .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;background:#eaf7f1;color:#166534;font-size:12px;font-weight:700}
+    .lab-resolve-status{font-size:12px;color:#64748b;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+    .lab-resolve-status.warn{color:#92400e}
+    .lab-resolved-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;min-height:4px}
+    .lab-pill{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 9px;border-radius:8px;font-size:12px;line-height:1.35;word-break:break-word}
+    .lab-pill.found{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+    .lab-pill.missing{background:#fffbeb;border:1px solid #fcd34d;color:#92400e}
+    .lab-pill.loading{background:#f1f5f9;border:1px solid #d7e2ea;color:#475569}
+    .lab-pill-code{font-family:Consolas,ui-monospace,monospace;font-weight:750}
+    .lab-pill-sep{opacity:.55}
+    .lab-pill-name{font-weight:600}
+    .lab-pill-unit{color:#4b7469;font-size:11px;font-weight:500}
+    .auto-detect-box{display:none;margin-bottom:14px;padding:10px 14px;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:10px;font-size:12.5px;line-height:1.6;color:#065f46}
+
+    /* Step 4: Summary Cards */
+    .summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:20px}
+    .summary-card{background:#f8fbfc;border:1px solid #e4edf1;border-radius:14px;padding:15px 17px}
+    .summary-card small{display:block;font-size:12px;color:#64748b;font-weight:600}
+    .summary-card b{font-size:15px;display:block;margin-top:5px;overflow-wrap:anywhere;color:#0f2738}
+    .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px;background:#eaf7f1;color:#166534;font-size:12px;font-weight:700}
     .pill:before{content:"";width:7px;height:7px;border-radius:50%;background:#26a675}
-    .actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:22px}
-    .actions-right{display:flex;align-items:center;gap:12px}
-    .btn{min-height:44px;padding:0 22px;border:1px solid transparent;border-radius:11px;font-size:14px;font-weight:750;transition:transform .15s,box-shadow .15s,background .15s}
+
+    /* Action Buttons */
+    .actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:24px;padding-top:16px;border-top:1px solid #edf2f6}
+    .actions-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .btn{min-height:44px;padding:0 20px;border:1px solid transparent;border-radius:11px;font-size:13.5px;font-weight:750;transition:transform .15s,box-shadow .15s,background .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
     .btn:hover:not(:disabled){transform:translateY(-1px)}
     .btn-primary{background:linear-gradient(135deg,#108579,#08695f);color:#fff;box-shadow:0 6px 16px #08796e26}
     .btn-primary:hover:not(:disabled){box-shadow:0 8px 22px #08796e38}
     .btn-secondary{background:#fff;border-color:#dbe5ea;color:#334155}
     .btn-quick-save{background:#f0fdfa;border-color:#99f6e4;color:#0f766e}
     .btn-quick-save:hover:not(:disabled){background:#ccfbf1;border-color:#5eead4;color:#115e59}
-    .btn-test{background:#eaf5f7;border-color:#d9e9ec;color:#1e4d58}
-    .btn-ghost{background:transparent;color:#475569}
-    .btn-icon{font-size:16px;margin-right:7px}
+    .btn-test{background:#eaf5f7;border-color:#cfe4e8;color:#164c59}
+    .btn-test:hover:not(:disabled){background:#ddf0f3;border-color:#aed4db}
+    .btn-ghost{background:transparent;color:#475569;padding:0 14px}
+    .btn-ghost:hover:not(:disabled){background:#f1f5f9;color:#0f2738}
+    .btn-icon{font-size:15px}
     .inline-status{font-size:13px;color:#64748b}
+
+    /* Provision, Grant Details, Modal, Footer */
     .companion-box{display:grid;gap:10px}
-    .login-modal-backdrop{position:fixed;inset:0;background:rgba(15,39,56,0.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px}
-    .login-modal-card{width:min(440px,100%);background:#fff;border-radius:20px;padding:32px 28px;box-shadow:0 20px 48px rgba(0,0,0,0.22);text-align:left}
-    .login-modal-card h2{font-size:20px;font-weight:800;color:#0f2738;margin:0 0 8px;display:flex;align-items:center;gap:10px}
+    .login-modal-backdrop{position:fixed;inset:0;background:rgba(15,39,56,0.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:900;padding:20px}
+    .login-modal-card{width:min(450px,100%);background:#fff;border-radius:20px;padding:32px 28px;box-shadow:0 20px 48px rgba(0,0,0,0.22);text-align:left}
+    .login-modal-card h2{font-size:19px;font-weight:800;color:#0f2738;margin:0 0 8px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
     .login-modal-card p{font-size:13.5px;color:#64748b;line-height:1.6;margin:0 0 20px}
     .login-modal-card .field{margin-bottom:14px}
     .login-modal-card .field label{font-size:13.5px;font-weight:700;color:#1e293b}
     .login-modal-card .btn-login{width:100%;height:46px;margin-top:10px;background:linear-gradient(135deg,#108579,#08695f);color:#fff;border:none;border-radius:11px;font-size:15px;font-weight:750;cursor:pointer}
     .login-modal-card .btn-login:disabled{opacity:0.6;cursor:not-allowed}
     .login-modal-card .error-box{display:none;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:16px}
-    .token-row{display:flex;align-items:center;gap:10px;min-width:0}
-    .token-value{font-family:Consolas,monospace;word-break:break-all;background:#fff;border:1px solid #e5dfc7;border-radius:9px;padding:10px 12px;flex:1;color:#564d32;font-size:12.5px}
-    .copy-token{border:1px solid #d9e5e8;border-radius:10px;background:#fff;padding:9px 13px;color:#3b6470;font-size:12.5px;font-weight:650;white-space:nowrap}
-    .page-footer{display:flex;justify-content:space-between;gap:18px;color:#8291a0;font-size:12px;padding:14px 4px}
-    .page-footer a{color:#08796e;font-weight:600;text-decoration:none}
+    .copy-token{display:inline-flex;align-items:center;justify-content:center;width:fit-content;border:1px solid #c9dce2;border-radius:10px;background:#fff;padding:8px 14px;color:#1e5866;font-size:13px;font-weight:650;text-decoration:none;margin-right:8px}
+    .copy-token:hover{background:#f2faf8;border-color:#93cbc2}
+    .page-footer{display:flex;justify-content:space-between;gap:18px;color:#8291a0;font-size:12px;padding:16px 4px 4px}
+    .page-footer a{color:#08796e;font-weight:650;text-decoration:none}
     .grant-details{margin-top:14px;padding:14px 16px;border:1px solid #ead9d6;border-radius:12px;background:#fffafa;color:#5d4a48;font-size:12.5px}
     .grant-details summary{cursor:pointer;font-weight:700;color:#8b4039;font-size:13px}
     .grant-identity{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
@@ -120,158 +211,476 @@
     .grant-identity b{font-size:13px}
     .grant-lines{margin:8px 0 0;padding:12px 14px 12px 30px;background:#fff;border:1px solid #eee5e3;border-radius:9px;max-height:180px;overflow:auto}
     .grant-lines li{font:12px/1.6 Consolas,monospace;overflow-wrap:anywhere;margin:3px 0}
-    @media(max-width:920px){.layout{grid-template-columns:1fr;gap:18px;padding-top:18px}.stepper{position:static;padding:14px 16px}.stepper-kicker,.stepper h2,.step-rule,.side-help{display:none}.step-nav{display:flex;overflow-x:auto;gap:8px;padding-bottom:4px}.step-nav button{min-width:180px;grid-template-columns:32px 1fr;padding:8px 10px}.step-num{width:32px;height:32px;border-radius:10px}.topbar{height:68px}.panel-body{padding:20px}}
-    @media(max-width:580px){.topbar{padding:0 15px}.brand-logo{width:38px;height:38px;border-radius:10px}.brand-title{font-size:15px}.brand-sub{font-size:11px}.topbar-actions{gap:6px}.audit-link{font-size:11px;padding:7px 10px;white-space:nowrap}.build-chip{display:none}.layout{padding:16px 12px 30px}.welcome{align-items:flex-start;flex-direction:column;gap:4px;padding-bottom:12px}.welcome h1{font-size:24px}.step-count{font-size:12px}.panel{border-radius:16px}.panel-head{padding:16px 18px;gap:12px}.panel-head h2{font-size:16px}.head-icon{width:38px;height:38px;font-size:18px}.panel-body{padding:18px 16px}.form-grid,.mapping-grid{grid-template-columns:1fr;gap:14px}.field.full{grid-column:auto}.summary-grid{grid-template-columns:1fr 1fr;gap:10px}.summary-card{padding:13px}.summary-card:last-child{grid-column:1/-1}.actions{align-items:stretch;flex-direction:column-reverse}.actions-right{justify-content:space-between}.actions .btn{flex:1;padding:0 12px}.inline-status{font-size:11px}.page-footer{flex-direction:column;gap:6px}.step-nav button{min-width:150px}.step-copy b{font-size:13px}.step-copy small{font-size:11px}.grant-identity{grid-template-columns:1fr}}
+
+    /* Responsive */
+    @media(max-width:860px){
+      .top-stepper{padding:10px 12px}
+      .step-nav{overflow-x:auto;padding-bottom:4px;justify-content:flex-start}
+      .step-nav button{flex:0 0 auto;min-width:190px;padding:9px 11px}
+      .topbar{height:68px;padding:0 18px}
+      .build-chip{display:none}
+      .panel-head{padding:18px 20px}
+      .panel-body{padding:20px}
+      .subnet-list{grid-template-columns:1fr}
+    }
+    @media(max-width:620px){
+      .topbar{padding:0 14px}
+      .brand-logo{width:38px;height:38px;border-radius:10px}
+      .brand-title{font-size:15px}
+      .brand-sub{font-size:11px}
+      .topbar-actions{gap:6px}
+      .audit-link{font-size:11.5px;padding:7px 9px}
+      .audit-link .en-term{display:none}
+      .layout{padding:16px 12px 28px}
+      .panel{border-radius:16px}
+      .panel-head{padding:16px;gap:10px;flex-wrap:wrap}
+      .panel-head h2{font-size:16.5px}
+      .step-pill{font-size:11.5px;padding:4px 10px}
+      .head-icon{width:38px;height:38px;font-size:18px}
+      .panel-body{padding:18px 16px}
+      .form-grid,.mapping-grid,.summary-grid{grid-template-columns:1fr;gap:14px}
+      .field.full{grid-column:auto}
+      .subnet-add-bar{flex-direction:column}
+      .actions{align-items:stretch;flex-direction:column-reverse}
+      .actions-right{justify-content:space-between}
+      .actions .btn{flex:1;padding:0 12px;font-size:13px}
+      .inline-status{font-size:12px}
+      .page-footer{flex-direction:column;gap:6px}
+      .grant-identity{grid-template-columns:1fr}
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><img src="/doctor-icon.png" class="brand-logo" alt="Doctor Assistant Logo"><div><div class="brand-title">Sidebar Doctor Assistant</div><div class="brand-sub">Hospital setup center</div></div></div>
+    <div class="brand">
+      <img src="/doctor-icon.png" class="brand-logo" alt="Doctor Assistant Logo">
+      <div>
+        <div class="brand-title">Sidebar Doctor Assistant</div>
+        <div class="brand-sub">ศูนย์ตั้งค่าระบบโรงพยาบาล (Hospital Setup Center)</div>
+      </div>
+    </div>
     <div class="topbar-actions">
       <div id="adminUserBadge" style="display:none; align-items:center; gap:8px; background:#e6f4ea; border:1px solid #b7dfca; border-radius:10px; padding:6px 12px; font-size:12.5px; font-weight:600; color:#137333;">
         <span>👤 <span id="adminBadgeName">Admin</span></span>
-        <button type="button" id="btnAdminLogout" style="background:#fff; border:1px solid #c2e7d0; border-radius:6px; padding:2px 8px; font-size:11.5px; cursor:pointer; color:#b3261e; font-weight:700;">ออกจากระบบ</button>
+        <button type="button" id="btnAdminLogout" style="background:#fff; border:1px solid #c2e7d0; border-radius:6px; padding:2px 8px; font-size:11.5px; cursor:pointer; color:#b3261e; font-weight:700;">ออกจากระบบ (Logout)</button>
       </div>
-      <a class="audit-link" href="/setup/companion/">จัดการ Companion</a>
-      <a class="audit-link" href="/setup/audit/">ประวัติการใช้งาน</a>
+      <a class="audit-link" href="/setup/companion/">จัดการ Companion <span class="en-term">(Devices)</span></a>
+      <a class="audit-link" href="/setup/audit/">ประวัติการใช้งาน <span class="en-term">(Audit Log)</span></a>
       <div class="build-chip">PRODUCT v1&nbsp; · &nbsp;BUILD 20261109.01</div>
     </div>
   </header>
 
   <main class="layout">
-    <aside class="stepper" aria-label="ลำดับการตั้งค่า">
-      <div class="stepper-kicker">Configuration</div><h2>ตั้งค่าระบบ</h2>
-      <nav class="step-nav">
-        <button type="button" class="active" data-step="0"><span class="step-num">1</span><span class="step-copy"><b>ฐานข้อมูล HOSxP</b><small>จำเป็น · ทดสอบก่อน</small></span></button>
-        <button type="button" data-step="1" disabled><span class="step-num">2</span><span class="step-copy"><b>โรงพยาบาลและเครือข่าย</b><small>Server และสิทธิ์เครือข่าย</small></span></button>
-        <button type="button" data-step="2" disabled><span class="step-num">3</span><span class="step-copy"><b>ตั้งค่ารายการ Lab</b><small>ปรับตามข้อมูลโรงพยาบาล</small></span></button>
-        <button type="button" data-step="3" disabled><span class="step-num">4</span><span class="step-copy"><b>ตรวจทานและบันทึก</b><small>ตั้งค่า Server และลงทะเบียน Companion</small></span></button>
-      </nav>
-      <div class="step-rule"></div>
-      <div class="side-help"><strong>เริ่มจากจุดสำคัญ</strong><br>เชื่อมต่อ HOSxP และตรวจสิทธิ์แบบอ่านอย่างเดียวให้ผ่านก่อน จากนั้นจึงตั้งค่าส่วนอื่นได้</div>
-    </aside>
-
     <section class="workspace">
-      <div class="welcome"><div><h1 id="pageTitle">เชื่อมต่อฐานข้อมูล HOSxP</h1><p id="pageSubtitle">ขั้นตอนแรกที่จำเป็น เพื่อให้ผู้ช่วยแพทย์อ่านข้อมูลจากระบบได้</p></div><div class="step-count" id="stepCount">ขั้นตอน 1 จาก 4</div></div>
-      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <nav class="top-stepper" aria-label="ลำดับการตั้งค่า (Setup Steps)">
+        <div class="step-nav">
+          <button type="button" class="active" data-step="0">
+            <span class="step-num">1</span>
+            <span class="step-copy">
+              <b>ฐานข้อมูล HOSxP</b>
+              <small>(Database)</small>
+            </span>
+          </button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" data-step="1" disabled>
+            <span class="step-num">2</span>
+            <span class="step-copy">
+              <b>โรงพยาบาลและเครือข่าย</b>
+              <small>(Hospital &amp; Network)</small>
+            </span>
+          </button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" data-step="2" disabled>
+            <span class="step-num">3</span>
+            <span class="step-copy">
+              <b>ตั้งค่ารายการ Lab</b>
+              <small>(Lab Mapping)</small>
+            </span>
+          </button>
+          <span class="step-arrow" aria-hidden="true">→</span>
+          <button type="button" data-step="3" disabled>
+            <span class="step-num">4</span>
+            <span class="step-copy">
+              <b>ตรวจทานและบันทึก</b>
+              <small>(Review &amp; Save)</small>
+            </span>
+          </button>
+        </div>
+      </nav>
 
       <section class="panel">
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+        <!-- STEP 1: Database Connection -->
         <div class="wizard-step" data-panel="0">
-          <div class="panel-head"><div class="head-icon">▤</div><div><h2>การเชื่อมต่อฐานข้อมูล</h2><p>ใช้บัญชีที่มีสิทธิ์อ่านข้อมูลเท่านั้น การทดสอบไม่มีการเขียนหรือแก้ไขข้อมูลใน HOSxP</p></div></div>
-          <div class="panel-body">
-            <div class="section-label">Connection details</div>
-            <div class="form-grid">
-              <div class="field"><label for="dbHost">Host / IP ฐานข้อมูล <span class="required">*</span></label><input id="dbHost" placeholder="ตัวอย่าง 192.168.1.20" autocomplete="off"><div class="field-help">ชื่อเครื่องหรือ IP ของ MariaDB / MySQL ที่ให้บริการ HOSxP</div></div>
-              <div class="field"><label for="dbPort">Port <span class="required">*</span></label><input id="dbPort" type="number" value="3306" min="1" max="65535"><div class="field-help">ค่าเริ่มต้น 3306</div></div>
-              <div class="field"><label for="dbName">ชื่อฐานข้อมูล HOSxP <span class="required">*</span></label><input id="dbName" placeholder="เช่น hos หรือ hosxp" autocomplete="off"></div>
-              <div class="field"><label for="dbUser">บัญชีฐานข้อมูล <span class="required">*</span></label><input id="dbUser" autocomplete="off" placeholder="บัญชีสำหรับอ่านข้อมูล"></div>
-              <div class="field full"><label for="dbPassword">รหัสผ่านฐานข้อมูล</label><div class="input-wrap"><input id="dbPassword" type="password" autocomplete="new-password" placeholder="กรอกรหัสผ่าน หรือเว้นว่างเพื่อใช้ค่าเดิม"><button class="toggle-secret" id="togglePassword" type="button" aria-label="แสดงหรือซ่อนรหัสผ่าน">◉</button></div><div class="field-help" id="passwordHelp">เก็บไว้ใน config.json บน Server เท่านั้น ไม่ส่งไปยัง browser หรือ Companion</div></div>
-              <div class="field full"><div class="info-box"><span class="info-icon">ⓘ</span><div><strong>ตรวจสิทธิ์แบบอ่านอย่างเดียว</strong><br>ระบบยอมรับ `SELECT` บนฐานข้อมูลอื่นได้ด้วย แต่จะปฏิเสธสิทธิ์เขียนและ `GRANT OPTION` รวมถึง role ที่ตรวจสอบไม่ได้ บัญชีนี้ต้องอ่านตาราง `opduser` ได้เพื่อให้ผู้ใช้เข้าสู่ระบบเมื่อปิด HOSxP</div></div></div>
-            </div>
-            <div class="actions"><span class="inline-status" id="testHint">ทดสอบการเชื่อมต่อเพื่อปลดล็อกขั้นตอนถัดไป</span><div class="actions-right"><button type="button" class="btn btn-test" id="testButton"><span class="btn-icon">⌕</span>ทดสอบฐานข้อมูล</button><button type="button" class="btn btn-primary" id="nextFromDb" disabled>ถัดไป <span class="btn-icon">→</span></button></div></div>
-            <div class="info-box db-status" id="dbStatus" role="status"><span class="status-dot"></span><div id="dbStatusText"></div></div>
-            <details class="grant-details" id="grantDetails" hidden><summary>รายละเอียดบัญชีและสิทธิ์ที่ฐานข้อมูลตอบกลับ</summary><div class="grant-identity" id="grantIdentity"></div><b>SHOW GRANTS</b><ul class="grant-lines" id="grantLines"></ul><p>หากชื่อ account/host หรือรายการสิทธิ์ไม่ตรงกับที่คาด ให้ DBA ตรวจ `CURRENT_USER()` และ grants ของ account@host ที่แสดงตรงนี้</p></details>
-          </div>
-        </div>
-
-        <div class="wizard-step" data-panel="1" hidden>
-          <div class="panel-head"><div class="head-icon">⌂</div><div><h2>ข้อมูลโรงพยาบาลและ Server</h2><p>กำหนดชื่อที่ใช้แสดงและเครือข่ายที่อนุญาตให้เรียก API</p></div></div>
-          <div class="panel-body">
-            <div class="section-label">Hospital profile</div>
-            <div class="form-grid">
-              <div class="field"><label for="hospitalName">ชื่อโรงพยาบาล</label><input id="hospitalName" placeholder="เช่น โรงพยาบาลตัวอย่าง"></div>
-              <div class="field"><label for="hospitalCode">รหัสสถานพยาบาล</label><input id="hospitalCode" placeholder="เช่น 12345"></div>
-            </div>
-            <div class="section-label" style="margin-top:25px">Server access</div>
-            <div class="form-grid">
-              <div class="field"><label for="serverPort">พอร์ตบริการ</label><input id="serverPort" type="number" min="1" max="65535" value="3030"><div class="field-help">หากเปลี่ยนพอร์ต ระบบจะเริ่มบริการใหม่หลังบันทึก</div></div>
-              <div class="field"><label for="allowedLanSubnets">วงเครือข่ายที่อนุญาต</label><input id="allowedLanSubnets" value="127.0.0.1,::1,192.168.1." placeholder="127.0.0.1,::1,10.10.20."><div class="field-help" id="allowedSubnetsHelp">คั่นด้วยจุลภาค ใช้ prefix ลงท้ายจุด เช่น 10.10.20. หรือ 192.168.</div></div>
-              <div class="field full" style="margin-top:8px">
-                <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-weight:650; color:#0f2738;">
-                  <input type="checkbox" id="allowInsecureEnrollment" checked style="width:18px; height:18px; cursor:pointer; accent-color:#0f766e;">
-                  อนุญาตให้ติดตั้งและลงทะเบียน Companion ผ่าน HTTP ภายในวง LAN (ไม่ต้องใช้ HTTPS)
-                </label>
-                <div class="field-help" style="margin-top:4px;">แนะนำสำหรับการใช้งานภายในโรงพยาบาลส่วนใหญ่ที่ไม่มีโดเมนหรือใบรับรอง HTTPS เพื่อให้เครื่องลูกข่ายในวงเครือข่ายที่อนุญาตสามารถติดตั้งได้ทันที</div>
-              </div>
-              <div class="field full" style="margin-top:8px">
-                <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-weight:650; color:#0f2738;">
-                  <input type="checkbox" id="allowRemoteSetup" checked style="width:18px; height:18px; cursor:pointer; accent-color:#0f766e;">
-                  อนุญาตให้เข้าหน้า Setup จากเครื่องแอดมินในวง LAN (บังคับยืนยันตัวตนด้วย HOSxP Admin)
-                </label>
-                <div class="field-help" style="margin-top:4px;">เปิดให้ผู้ดูแลระบบ IT สามารถเปิดหน้าตั้งค่าจากคอมพิวเตอร์ในวง LAN ที่อนุญาตได้ โดยระบบจะบังคับให้ยืนยันตัวตนด้วยชื่อผู้ใช้และรหัสผ่านสิทธิ์ Administrator ของ HOSxP ก่อนดูหรือแก้ไขข้อมูล</div>
+          <div class="panel-head">
+            <div class="panel-head-main">
+              <div class="head-icon">▤</div>
+              <div>
+                <h2>การเชื่อมต่อฐานข้อมูล <span class="en-term">(Database Connection)</span></h2>
+                <p>ใช้บัญชีที่มีสิทธิ์อ่านข้อมูลเท่านั้น (Read-Only) การทดสอบไม่มีการเขียนหรือแก้ไขข้อมูลใน HOSxP</p>
               </div>
             </div>
-            <div class="info-box" style="margin-top:22px; background:#f0fdfa; border:1px solid #99f6e4;"><span class="info-icon" style="color:#0f766e;">💡</span><div style="color:#115e59;"><b>ความปลอดภัยหน้า Setup:</b> เมื่อบันทึกการตั้งค่าระบบครั้งแรกเสร็จสิ้นแล้ว การเข้าใช้งานหน้า Setup จากคอมพิวเตอร์เครื่องอื่นในวง LAN จะต้องเข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่านสิทธิ์ Administrator จาก HOSxP เท่านั้น จึงจะสามารถดูหรือแก้ไขข้อมูลได้</div></div>
-            <div class="actions"><button type="button" class="btn btn-ghost" data-back>← ย้อนกลับ</button><div class="actions-right"><button type="button" class="btn btn-quick-save" data-quick-save><span class="btn-icon">💾</span>บันทึกหน้านี้</button><button type="button" class="btn btn-primary" data-next>ถัดไป <span class="btn-icon">→</span></button></div></div>
+            <span class="step-pill" data-step-pill>ขั้นตอน 1 / 4</span>
           </div>
-        </div>
-
-        <div class="wizard-step" data-panel="2" hidden>
-          <div class="panel-head"><div class="head-icon">⌁</div><div><h2>ตั้งค่ารายการ Lab</h2><p>กำหนด charset และรหัสรายการให้ตรงกับฐาน HOSxP ของโรงพยาบาล</p></div></div>
           <div class="panel-body">
+            <div class="section-label">รายละเอียดการเชื่อมต่อ <span class="en-term">(Connection Details)</span></div>
             <div class="form-grid">
-              <div class="field"><label for="searchCharset">Charset ชื่อผู้ป่วย</label><select id="searchCharset"><option value="tis620">TIS-620 / tis620_thai_ci</option><option value="utf8mb4">UTF-8 / utf8mb4</option></select><div class="field-help">เลือกตาม CHARACTER_SET_NAME ของ pname, fname และ lname</div></div>
-              <div class="field"><label for="creatinineLabCode">รหัส Lab Creatinine</label><input id="creatinineLabCode" value="155" placeholder="เช่น 155"><div class="field-help">ใช้คำนวณ eGFR และ CrCl</div></div>
-              <div class="field full"><div class="mapping-card">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
-                  <div>
-                    <h3 style="margin:0;">รหัส Lab สำหรับดูแนวโน้ม</h3>
-                    <p style="margin:3px 0 0 0;">ใส่ได้หลายรหัส คั่นด้วยจุลภาค หรือกดปุ่มตรวจจับเพื่อค้นหาอัตโนมัติจากฐาน HOSxP</p>
-                  </div>
-                  <button type="button" class="btn btn-secondary" id="btnAutoDetectLabs" style="font-size:12.5px; padding:6px 14px; background:#0f766e; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
-                    🪄 ค้นหาและจับคู่รหัส Lab อัตโนมัติ
-                  </button>
+              <!-- Row 1: Host / IP + Port -->
+              <div class="field">
+                <label for="dbHost">Host / IP ฐานข้อมูล <span class="en-term">(DB Host / IP)</span> <span class="required">*</span></label>
+                <input id="dbHost" placeholder="ตัวอย่าง 192.168.1.20" autocomplete="off">
+                <div class="field-help">ชื่อเครื่องหรือ IP ของ MariaDB / MySQL ที่ให้บริการ HOSxP</div>
+              </div>
+              <div class="field">
+                <label for="dbPort">พอร์ตฐานข้อมูล <span class="en-term">(DB Port)</span> <span class="required">*</span></label>
+                <input id="dbPort" type="number" value="3306" min="1" max="65535">
+                <div class="field-help">ค่าเริ่มต้น (Default) 3306</div>
+              </div>
+
+              <!-- Row 2: Database Name (Full Width) -->
+              <div class="field full">
+                <label for="dbName">ชื่อฐานข้อมูล HOSxP <span class="en-term">(Database Name)</span> <span class="required">*</span></label>
+                <input id="dbName" placeholder="เช่น hos หรือ hosxp" autocomplete="off">
+              </div>
+
+              <!-- Row 3: DB Username + DB Password (Same Row) -->
+              <div class="field">
+                <label for="dbUser">บัญชีฐานข้อมูล <span class="en-term">(DB Username)</span> <span class="required">*</span></label>
+                <input id="dbUser" autocomplete="off" placeholder="บัญชีสำหรับอ่านข้อมูล (Read-Only User)">
+                <div class="field-help">บัญชี MariaDB / MySQL ที่มีสิทธิ์ SELECT เท่านั้น</div>
+              </div>
+              <div class="field">
+                <label for="dbPassword">รหัสผ่านฐานข้อมูล <span class="en-term">(DB Password)</span></label>
+                <div class="input-wrap">
+                  <input id="dbPassword" type="password" autocomplete="new-password" placeholder="กรอกรหัสผ่าน หรือเว้นว่างเพื่อใช้ค่าเดิม">
+                  <button class="toggle-secret" id="togglePassword" type="button" aria-label="แสดงหรือซ่อนรหัสผ่าน (Toggle Password)" title="แสดง/ซ่อนรหัสผ่าน">◉</button>
                 </div>
-                <div id="autoDetectSummary" style="display:none; margin-bottom:12px; padding:8px 12px; background:#ecfdf5; border:1px solid #6ee7b7; border-radius:6px; font-size:12px; color:#065f46;"></div>
-                <div class="mapping-grid">
-                <div class="field"><label for="labCodeK">Potassium (K)</label><input id="labCodeK" placeholder="เช่น 10, 11"></div>
-                <div class="field"><label for="labCodeNa">Sodium (Na)</label><input id="labCodeNa" placeholder="เช่น 12"></div>
-                <div class="field"><label for="labCodeBun">BUN</label><input id="labCodeBun" placeholder="เช่น 20"></div>
-                <div class="field"><label for="labCodeAst">SGOT / AST</label><input id="labCodeAst" placeholder="เช่น 25"></div>
-                <div class="field"><label for="labCodeAlt">SGPT / ALT</label><input id="labCodeAlt" placeholder="เช่น 26"></div>
-                <div class="field"><label for="labCodeUric">Uric Acid</label><input id="labCodeUric" placeholder="เช่น 30"></div>
-                <div class="field"><label for="labCodeLdl">LDL</label><input id="labCodeLdl" placeholder="เช่น 102, 515"></div>
-                <div class="field"><label for="labCodeHct">Hct</label><input id="labCodeHct" placeholder="เช่น 34"></div>
-                <div class="field"><label for="labCodePlatelet">Platelet</label><input id="labCodePlatelet" placeholder="เช่น 33"></div>
-                <div class="field"><label for="labCodeUacr">UACR</label><input id="labCodeUacr" placeholder="เช่น 701"></div>
-              </div></div></div>
+                <div class="field-help" id="passwordHelp">เก็บไว้ใน config.json บน Server เท่านั้น ไม่ส่งไปยัง Browser หรือ Companion</div>
+              </div>
+
+              <div class="field full">
+                <div class="info-box">
+                  <span class="info-icon">ⓘ</span>
+                  <div>
+                    <strong>ตรวจสิทธิ์แบบอ่านอย่างเดียว (Read-Only / SELECT-Only Check)</strong><br>
+                    ระบบยอมรับสิทธิ์ <code>SELECT</code> บนฐานข้อมูลอื่นได้ด้วย แต่จะปฏิเสธสิทธิ์เขียนและ <code>GRANT OPTION</code> รวมถึง role ที่ตรวจสอบไม่ได้ บัญชีนี้ต้องอ่านตาราง <code>opduser</code> ได้เพื่อให้ผู้ใช้เข้าสู่ระบบเมื่อปิด HOSxP
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="actions"><button type="button" class="btn btn-ghost" data-back>← ย้อนกลับ</button><div class="actions-right"><button type="button" class="btn btn-quick-save" data-quick-save><span class="btn-icon">💾</span>บันทึกหน้านี้</button><button type="button" class="btn btn-primary" data-next>ถัดไป <span class="btn-icon">→</span></button></div></div>
+
+            <div class="actions">
+              <span class="inline-status" id="testHint">ทดสอบการเชื่อมต่อเพื่อปลดล็อกขั้นตอนถัดไป (Test connection first)</span>
+              <div class="actions-right">
+                <button type="button" class="btn btn-test" id="testButton"><span class="btn-icon">⌕</span>ทดสอบฐานข้อมูล <span class="en-term">(Test Connection)</span></button>
+                <button type="button" class="btn btn-primary" id="nextFromDb" disabled>ถัดไป <span class="en-term">(Next)</span> <span class="btn-icon">→</span></button>
+              </div>
+            </div>
+            <details class="grant-details" id="grantDetails" hidden>
+              <summary>รายละเอียดบัญชีและสิทธิ์ที่ฐานข้อมูลตอบกลับ (Database Account &amp; SHOW GRANTS)</summary>
+              <div class="grant-identity" id="grantIdentity"></div>
+              <b>SHOW GRANTS</b>
+              <ul class="grant-lines" id="grantLines"></ul>
+              <p>หากชื่อ account/host หรือรายการสิทธิ์ไม่ตรงกับที่คาด ให้ DBA ตรวจ <code>CURRENT_USER()</code> และ grants ของ account@host ที่แสดงตรงนี้</p>
+            </details>
           </div>
         </div>
 
-        <div class="wizard-step" data-panel="3" hidden>
-          <div class="panel-head"><div class="head-icon">✓</div><div><h2>ตรวจทานและบันทึก</h2><p>ตรวจความถูกต้องก่อนเริ่มใช้ระบบ และเตรียมเชื่อมต่อ Companion</p></div></div>
+        <!-- STEP 2: Hospital & Network -->
+        <div class="wizard-step" data-panel="1" hidden>
+          <div class="panel-head">
+            <div class="panel-head-main">
+              <div class="head-icon">⌂</div>
+              <div>
+                <h2>ข้อมูลโรงพยาบาลและเครือข่าย <span class="en-term">(Hospital &amp; Network)</span></h2>
+                <p>กำหนดชื่อสถานพยาบาล พอร์ตบริการ และวงเครือข่าย LAN ที่อนุญาตให้เข้าถึงระบบ</p>
+              </div>
+            </div>
+            <span class="step-pill" data-step-pill>ขั้นตอน 2 / 4</span>
+          </div>
           <div class="panel-body">
-            <div class="section-label">Configuration overview</div>
-            <div class="summary-grid"><div class="summary-card"><small>ฐานข้อมูล</small><b id="summaryDatabase">ยังไม่ระบุ</b></div><div class="summary-card"><small>โรงพยาบาล</small><b id="summaryHospital">ยังไม่ระบุ</b></div><div class="summary-card"><small>ผลตรวจสิทธิ์</small><b><span class="pill">SELECT-only ผ่าน</span></b></div></div>
-            <div class="info-box"><span class="info-icon">🔐</span><div>รหัสผ่านฐานข้อมูลจะอยู่บน Server เท่านั้น หลังบันทึก ดาวน์โหลด Companion จากหน้า Install บน workstation ได้โดยตรง</div></div>
-            <div class="info-box warn" style="margin-top:13px"><span class="info-icon">🛡️</span><div><b>คำแนะนำความปลอดภัย:</b> ระบบเปิดให้เข้าหน้า Setup และจัดการ Companion จากเครื่องแอดมินในวงเครือข่ายที่อนุญาตได้ หากตั้งค่าทุกอย่างเรียบร้อยและต้องการจำกัดความปลอดภัยสูงสุด สามารถเลือกปิด "อนุญาตให้เข้าหน้า Setup จากเครื่องแอดมินในวง LAN" ในขั้นตอนที่ 2 ได้ทุกเมื่อ</div></div>
+            <div class="section-label">ข้อมูลโรงพยาบาล <span class="en-term">(Hospital Profile)</span></div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="hospitalName">ชื่อโรงพยาบาล <span class="en-term">(Hospital Name)</span></label>
+                <input id="hospitalName" placeholder="เช่น โรงพยาบาลตัวอย่าง">
+              </div>
+              <div class="field">
+                <label for="hospitalCode">รหัสสถานพยาบาล <span class="en-term">(Hospital Code)</span></label>
+                <input id="hospitalCode" placeholder="เช่น 12345">
+              </div>
+            </div>
+
+            <div class="section-label" style="margin-top:26px">การเข้าถึง Server และเครือข่าย <span class="en-term">(Server &amp; Network Access)</span></div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="serverPort">พอร์ตบริการ <span class="en-term">(Service Port)</span></label>
+                <input id="serverPort" type="number" min="1" max="65535" value="3030">
+                <div class="field-help">หากเปลี่ยนพอร์ต ระบบจะเริ่มบริการใหม่หลังบันทึก (Server Restart)</div>
+              </div>
+              <div class="field" id="detectedClientIpCard">
+                <label>IP เครื่องของคุณขณะนี้ <span class="en-term">(Detected Client IP)</span></label>
+                <div class="client-ip-box">
+                  <span class="client-ip-val" id="detectedClientIpValue">กำลังตรวจสอบ...</span>
+                  <span class="client-ip-tag" id="detectedClientIpTag">LAN</span>
+                </div>
+                <div class="field-help" id="allowedSubnetsHelp">ระบบใช้ IP นี้ตรวจสอบว่าคุณเชื่อมต่อจากเครื่อง Server หรือเครือข่าย LAN</div>
+              </div>
+
+              <!-- Allowed LAN Subnets Visual Chip/Card Manager -->
+              <div class="field full">
+                <label for="subnetNewInput">วงเครือข่ายที่อนุญาต <span class="en-term">(Allowed LAN Subnets)</span></label>
+                <input type="hidden" id="allowedLanSubnets" value="127.0.0.1,::1,192.168.1.0/24">
+
+                <div class="subnet-manager">
+                  <div class="subnet-top">
+                    <span class="subnet-count-badge" id="subnetCountBadge">รายการที่อนุญาต: 3 วง</span>
+                    <button type="button" class="btn-client-subnet" id="btnAddClientSubnet" hidden>+ เพิ่มวงเครื่องนี้</button>
+                  </div>
+
+                  <div class="subnet-add-bar">
+                    <input id="subnetNewInput" type="text" autocomplete="off" placeholder="เช่น 192.168.1.0/24 หรือ 192.168.1.* หรือ 192.168.1.50">
+                    <button type="button" class="btn-add-subnet" id="btnAddSubnet">+ เพิ่มวงเครือข่าย (Add)</button>
+                  </div>
+                  <div class="subnet-feedback" id="subnetInputFeedback">พิมพ์วงเครือข่ายหรือ IP แล้วกด Enter หรือปุ่มเพิ่ม</div>
+
+                  <div class="subnet-list" id="subnetChipList" aria-live="polite"></div>
+
+                  <div class="subnet-examples">
+                    <span><b>รูปแบบที่รองรับ (Formats):</b></span>
+                    <span><code>192.168.1.0/24</code> ทั้งวง C</span>
+                    <span><code>172.16.0.0/16</code> ทั้งวง B</span>
+                    <span><code>192.168.1.*</code> / <code>192.168.1.</code> Prefix</span>
+                    <span><code>192.168.1.50</code> เฉพาะเครื่อง (Single IP)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field full">
+                <div class="check-card">
+                  <label for="allowInsecureEnrollment">
+                    <input type="checkbox" id="allowInsecureEnrollment" checked>
+                    <span>อนุญาตให้ติดตั้งและลงทะเบียน Companion ผ่าน HTTP ภายในวง LAN <span class="en-term">(Allow HTTP LAN Enrollment)</span></span>
+                  </label>
+                  <div class="field-help">แนะนำสำหรับการใช้งานภายในโรงพยาบาลที่ไม่มีโดเมนหรือใบรับรอง HTTPS เพื่อให้เครื่องลูกข่ายในวงเครือข่ายที่อนุญาตติดตั้งได้ทันที</div>
+                </div>
+              </div>
+
+              <div class="field full">
+                <div class="check-card">
+                  <label for="allowRemoteSetup">
+                    <input type="checkbox" id="allowRemoteSetup" checked>
+                    <span>อนุญาตให้เข้าหน้า Setup จากเครื่องแอดมินในวง LAN <span class="en-term">(Allow Remote LAN Setup)</span></span>
+                  </label>
+                  <div class="field-help">เปิดให้ผู้ดูแลระบบ IT เปิดหน้าตั้งค่าจากคอมพิวเตอร์ในวง LAN ที่อนุญาตได้ โดยบังคับยืนยันตัวตนด้วยบัญชีสิทธิ์ Administrator ของ HOSxP</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="info-box" style="margin-top:20px; background:#f0fdfa; border:1px solid #99f6e4;">
+              <span class="info-icon" style="color:#0f766e;">💡</span>
+              <div style="color:#115e59;">
+                <b>ความปลอดภัยหน้า Setup (Setup Security):</b> เมื่อบันทึกการตั้งค่าระบบครั้งแรกแล้ว การเข้าใช้งานหน้า Setup จากคอมพิวเตอร์เครื่องอื่นในวง LAN จะต้องเข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่านสิทธิ์ Administrator จาก HOSxP เท่านั้น
+              </div>
+            </div>
+
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" data-back>← ย้อนกลับ <span class="en-term">(Back)</span></button>
+              <div class="actions-right">
+                <button type="button" class="btn btn-quick-save" data-quick-save><span class="btn-icon">💾</span>บันทึกหน้านี้ <span class="en-term">(Quick Save)</span></button>
+                <button type="button" class="btn btn-primary" data-next>ถัดไป <span class="en-term">(Next)</span> <span class="btn-icon">→</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: Lab Mapping -->
+        <div class="wizard-step" data-panel="2" hidden>
+          <div class="panel-head">
+            <div class="panel-head-main">
+              <div class="head-icon">⌁</div>
+              <div>
+                <h2>ตั้งค่ารายการ Lab <span class="en-term">(Lab Mapping)</span></h2>
+                <p>กำหนดการเข้ารหัสภาษาไทยและรหัส Lab ให้ตรงกับตาราง <code>lab_items</code> ของ HOSxP โรงพยาบาล</p>
+              </div>
+            </div>
+            <span class="step-pill" data-step-pill>ขั้นตอน 3 / 4</span>
+          </div>
+          <div class="panel-body">
+            <div class="form-grid">
+              <div class="field">
+                <label for="searchCharset">การเข้ารหัสภาษาไทย <span class="en-term">(Search Charset)</span></label>
+                <select id="searchCharset">
+                  <option value="tis620">TIS-620 / tis620_thai_ci</option>
+                  <option value="utf8mb4">UTF-8 / utf8mb4</option>
+                </select>
+                <div class="field-help">เลือกตาม <code>CHARACTER_SET_NAME</code> ของคอลัมน์ pname, fname และ lname</div>
+              </div>
+              <div class="field">
+                <label for="creatinineLabCode">รหัส Lab Creatinine <span class="en-term">(Creatinine Lab Code)</span></label>
+                <input id="creatinineLabCode" value="155" placeholder="เช่น 155">
+                <div class="lab-resolved-list" data-lab-preview="creatinineLabCode"></div>
+                <div class="field-help">ใช้คำนวณ eGFR และ CrCl</div>
+              </div>
+
+              <div class="field full">
+                <div class="mapping-card">
+                  <div class="mapping-card-head">
+                    <div>
+                      <h3>รหัส Lab สำหรับดูแนวโน้ม <span class="en-term">(Lab Trend Codes)</span></h3>
+                      <p>ใส่ได้หลายรหัสคั่นด้วยจุลภาค (Comma) ระบบจะดึงชื่อจริงจาก <code>lab_items</code> ของ HOSxP มาแสดงใต้ช่องทันที</p>
+                    </div>
+                    <button type="button" class="btn-auto" id="btnAutoDetectLabs">
+                      🪄 ค้นหาและจับคู่รหัส Lab อัตโนมัติ <span class="en-term">(Auto-Detect Labs)</span>
+                    </button>
+                  </div>
+
+                  <div id="autoDetectSummary" class="auto-detect-box"></div>
+                  <div id="labResolveStatus" class="lab-resolve-status" hidden></div>
+
+                  <div class="mapping-grid">
+                    <div class="field">
+                      <label for="labCodeK">Potassium <span class="en-term">(K)</span></label>
+                      <input id="labCodeK" placeholder="เช่น 10, 11">
+                      <div class="lab-resolved-list" data-lab-preview="labCodeK"></div>
+                    </div>
+                    <div class="field">
+                      <label for="labCodeNa">Sodium <span class="en-term">(Na)</span></label>
+                      <input id="labCodeNa" placeholder="เช่น 12">
+                      <div class="lab-resolved-list" data-lab-preview="labCodeNa"></div>
+                    </div>
+                    <div class="field">
+                      <label for="labCodeBun">BUN <span class="en-term">(Blood Urea Nitrogen)</span></label>
+                      <input id="labCodeBun" placeholder="เช่น 20">
+                      <div class="lab-resolved-list" data-lab-preview="labCodeBun"></div>
+                    </div>
+                    <div class="field">
+                      <label for="labCodeAst">SGOT / AST</label>
+                      <input id="labCodeAst" placeholder="เช่น 25">
+                      <div class="lab-resolved-list" data-lab-preview="labCodeAst"></div>
+                    </div>
+                    <div class="field">
+                      <label for="labCodeAlt">SGPT / ALT</label>
+                      <input id="labCodeAlt" placeholder="เช่น 26">
+                      <div class="lab-resolved-list" data-lab-preview="labCodeAlt"></div>
+                    </div>
+                    <div class="field">
+                      <label for="labCodeUric">Uric Acid</label>
+                      <input id="labCodeUric" placeholder="เช่น 30">
+                      <div class="lab-resolved-list" data-lab-preview="labCodeUric"></div>
+                    </div>
+                    <div class="field">
+                      <label for="labCodeLdl">LDL <span class="en-term">(LDL-Cholesterol)</span></label>
+                      <input id="labCodeLdl" placeholder="เช่น 102, 515">
+                      <div class="lab-resolved-list" data-lab-preview="labCodeLdl"></div>
+                    </div>
+                    <div class="field">
+                      <label for="labCodeHct">Hct <span class="en-term">(Hematocrit)</span></label>
+                      <input id="labCodeHct" placeholder="เช่น 34">
+                      <div class="lab-resolved-list" data-lab-preview="labCodeHct"></div>
+                    </div>
+                    <div class="field">
+                      <label for="labCodePlatelet">Platelet <span class="en-term">(Plt)</span></label>
+                      <input id="labCodePlatelet" placeholder="เช่น 33">
+                      <div class="lab-resolved-list" data-lab-preview="labCodePlatelet"></div>
+                    </div>
+                    <div class="field">
+                      <label for="labCodeUacr">UACR <span class="en-term">(Urine Albumin/Cr)</span></label>
+                      <input id="labCodeUacr" placeholder="เช่น 701">
+                      <div class="lab-resolved-list" data-lab-preview="labCodeUacr"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" data-back>← ย้อนกลับ <span class="en-term">(Back)</span></button>
+              <div class="actions-right">
+                <button type="button" class="btn btn-quick-save" data-quick-save><span class="btn-icon">💾</span>บันทึกหน้านี้ <span class="en-term">(Quick Save)</span></button>
+                <button type="button" class="btn btn-primary" data-next>ถัดไป <span class="en-term">(Next)</span> <span class="btn-icon">→</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 4: Review & Save -->
+        <div class="wizard-step" data-panel="3" hidden>
+          <div class="panel-head">
+            <div class="panel-head-main">
+              <div class="head-icon">✓</div>
+              <div>
+                <h2>ตรวจทานและบันทึก <span class="en-term">(Review &amp; Save)</span></h2>
+                <p>ตรวจความถูกต้องก่อนเริ่มใช้ระบบ และเตรียมเชื่อมต่อ Companion บนเครื่องตรวจแพทย์</p>
+              </div>
+            </div>
+            <span class="step-pill" data-step-pill>ขั้นตอน 4 / 4</span>
+          </div>
+          <div class="panel-body">
+            <div class="section-label">สรุปการตั้งค่า <span class="en-term">(Configuration Overview)</span></div>
+            <div class="summary-grid">
+              <div class="summary-card">
+                <small>ฐานข้อมูล (Database)</small>
+                <b id="summaryDatabase">ยังไม่ระบุ</b>
+              </div>
+              <div class="summary-card">
+                <small>โรงพยาบาล (Hospital)</small>
+                <b id="summaryHospital">ยังไม่ระบุ</b>
+              </div>
+              <div class="summary-card">
+                <small>วงเครือข่ายที่อนุญาต (Allowed LAN Subnets)</small>
+                <b id="summaryNetworks">127.0.0.1, ::1</b>
+              </div>
+              <div class="summary-card">
+                <small>ผลตรวจสิทธิ์ (Read-Only Check)</small>
+                <b><span class="pill">SELECT-only ผ่าน</span></b>
+              </div>
+            </div>
+
+            <div class="info-box">
+              <span class="info-icon">🔐</span>
+              <div>รหัสผ่านฐานข้อมูลจะเก็บไว้บน Server เท่านั้น หลังบันทึกแล้วสามารถดาวน์โหลด Companion จากหน้า Install บนเครื่อง workstation ได้โดยตรง</div>
+            </div>
+            <div class="info-box warn" style="margin-top:13px">
+              <span class="info-icon">🛡️</span>
+              <div><b>คำแนะนำความปลอดภัย (Security Tip):</b> ระบบเปิดให้เข้าหน้า Setup และจัดการ Companion จากเครื่องแอดมินในวงเครือข่ายที่อนุญาตได้ หากตั้งค่าทุกอย่างเรียบร้อยและต้องการจำกัดความปลอดภัยสูงสุด สามารถปิดตัวเลือก "Allow Remote LAN Setup" ในขั้นตอนที่ 2 ได้ทุกเมื่อ</div>
+            </div>
             <div class="info-box companion-box" id="companionProvision" hidden style="margin-top:13px"></div>
-            <div class="actions"><button type="button" class="btn btn-ghost" data-back>← ย้อนกลับ</button><div class="actions-right"><span class="inline-status" id="saveHint">ฐานข้อมูลผ่านการทดสอบแล้ว</span><button type="button" class="btn btn-primary" id="saveButton"><span class="btn-icon">✓</span>บันทึกและเริ่มระบบ</button></div></div>
+
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" data-back>← ย้อนกลับ <span class="en-term">(Back)</span></button>
+              <div class="actions-right">
+                <span class="inline-status" id="saveHint">ฐานข้อมูลผ่านการทดสอบแล้ว (Ready to save)</span>
+                <button type="button" class="btn btn-primary" id="saveButton"><span class="btn-icon">✓</span>บันทึกและเริ่มระบบ <span class="en-term">(Save &amp; Apply)</span></button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
-      <div id="status" class="info-box db-status" role="status" style="margin-top:15px"></div>
-      <footer class="page-footer"><span>Sidebar Doctor Assistant · Product v1 · Build 20261109.01</span><a href="/assistant/">กลับไปหน้า Assistant ↗</a></footer>
+
+      <footer class="page-footer">
+        <span>Sidebar Doctor Assistant · Product v1 · Build 20261109.01</span>
+        <a href="/assistant/">กลับไปหน้า Assistant (Back to Assistant) ↗</a>
+      </footer>
     </section>
   </main>
 
   <div id="adminLoginModal" class="login-modal-backdrop" style="display:none;">
     <div class="login-modal-card">
-      <h2><span>🔐</span> ยืนยันตัวตนแอดมิน HOSxP</h2>
+      <h2><span>🔐</span> ยืนยันตัวตนแอดมิน HOSxP <span class="en-term">(Admin Login)</span></h2>
       <p>ระบบติดตั้งและตั้งค่าฐานข้อมูลแล้ว กรุณาเข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่านของผู้ดูแลระบบ HOSxP (เช่น admin, sa หรือกลุ่มสิทธิ์ IT) เพื่อดูและจัดการการตั้งค่า</p>
       <div id="loginError" class="error-box"></div>
       <form id="adminLoginForm" onsubmit="event.preventDefault(); submitAdminLogin();">
         <div class="field">
-          <label for="adminUsername">ชื่อผู้ใช้ HOSxP (Username) <span class="required">*</span></label>
+          <label for="adminUsername">ชื่อผู้ใช้ HOSxP <span class="en-term">(Username)</span> <span class="required">*</span></label>
           <input id="adminUsername" placeholder="เช่น admin, sa หรือชื่อบัญชี IT" required autocomplete="username">
         </div>
         <div class="field">
-          <label for="adminPassword">รหัสผ่าน HOSxP (Password) <span class="required">*</span></label>
+          <label for="adminPassword">รหัสผ่าน HOSxP <span class="en-term">(Password)</span> <span class="required">*</span></label>
           <input id="adminPassword" type="password" placeholder="รหัสผ่าน HOSxP" required autocomplete="current-password">
         </div>
-        <button type="submit" id="btnAdminLogin" class="btn-login">เข้าสู่ระบบ</button>
+        <button type="submit" id="btnAdminLogin" class="btn-login">เข้าสู่ระบบ (Sign In)</button>
       </form>
       <div style="margin-top:16px; text-align:center; font-size:12px; color:#94a3b8;">
         ตรวจสอบสิทธิ์จากตาราง opduser ของฐานข้อมูล HOSxP
@@ -279,14 +688,83 @@
     </div>
   </div>
 
+  <script src="/vendor/sweetalert2/sweetalert2.all.min.js"></script>
 <script>
 'use strict';
-const el=id=>document.getElementById(id);
-const stepTitles=[['เชื่อมต่อฐานข้อมูล HOSxP','ขั้นตอนแรกที่จำเป็น เพื่อให้ผู้ช่วยแพทย์อ่านข้อมูลจากระบบได้'],['ตั้งค่าโรงพยาบาลและ Server','กำหนดชื่อและวงเครือข่ายที่ให้บริการ'],['ตั้งค่ารายการ Lab','ปรับ charset และรหัสรายการให้ตรงกับ HOSxP'],['ตรวจทานและบันทึก','ตรวจค่าทั้งหมด แล้วเริ่มระบบ']];
-let currentStep=0, testedFingerprint='', currentSession=null;
-const dbFields=['dbHost','dbPort','dbName','dbUser','dbPassword'];
+const el = id => document.getElementById(id);
 
-function form(){
+const SetupToast = (typeof Swal !== 'undefined' && typeof Swal.mixin === 'function')
+  ? Swal.mixin({
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      timer: 2600,
+      timerProgressBar: true
+    })
+  : null;
+
+function fireAlert(options) {
+  if (typeof Swal !== 'undefined' && typeof Swal.fire === 'function') {
+    return Swal.fire({
+      confirmButtonColor: '#08796e',
+      confirmButtonText: 'ตกลง (OK)',
+      ...options
+    });
+  }
+  return Promise.resolve({ isConfirmed: true });
+}
+
+function fireToast(icon, title, text) {
+  if (SetupToast) {
+    return SetupToast.fire({
+      icon,
+      title,
+      ...(text ? { text } : {})
+    });
+  }
+  return Promise.resolve({ isConfirmed: false });
+}
+
+const dbFields = ['dbHost', 'dbPort', 'dbName', 'dbUser', 'dbPassword'];
+
+const LAB_FIELDS = [
+  { id: 'creatinineLabCode', key: 'creatinine', label: 'Creatinine' },
+  { id: 'labCodeK', key: 'potassium', label: 'K' },
+  { id: 'labCodeNa', key: 'sodium', label: 'Na' },
+  { id: 'labCodeBun', key: 'bun', label: 'BUN' },
+  { id: 'labCodeAst', key: 'ast', label: 'AST' },
+  { id: 'labCodeAlt', key: 'alt', label: 'ALT' },
+  { id: 'labCodeUric', key: 'uric', label: 'Uric' },
+  { id: 'labCodeLdl', key: 'ldl', label: 'LDL' },
+  { id: 'labCodeHct', key: 'hct', label: 'Hct' },
+  { id: 'labCodePlatelet', key: 'platelet', label: 'Plt' },
+  { id: 'labCodeUacr', key: 'uacr', label: 'UACR' }
+];
+
+const LOCKED_SUBNETS = ['127.0.0.1', '::1'];
+
+let currentStep = 0;
+let testedFingerprint = '';
+let currentSession = null;
+let detectedClientIp = '';
+let allowedSubnetsState = ['127.0.0.1', '::1', '192.168.1.0/24'];
+
+// Lab name resolution state
+const labNameCache = new Map(); // code -> { code, name, unit, normalValue } | null (null = checked & not found)
+let labResolveTimer = null;
+let labResolveSeq = 0;
+let labResolveInFlight = new Set();
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function form() {
   return {
     hospitalName: el('hospitalName').value,
     hospitalCode: el('hospitalCode').value,
@@ -318,165 +796,731 @@ function form(){
   };
 }
 
-function fingerprint(){return JSON.stringify(dbFields.map(id=>el(id).value.trim()))}
-function setStatus(text,type){const box=el('status');box.textContent=text;box.className=`info-box db-status show ${type||''}`}
-function setDbStatus(text,type){const box=el('dbStatus');box.className=`info-box db-status show ${type||''}`;el('dbStatusText').textContent=text}
-
-function activateStep(index){
-  if(index>0&&!testedFingerprint)return;
-  currentStep=index;
-  document.querySelectorAll('[data-panel]').forEach(panel=>panel.hidden=Number(panel.dataset.panel)!==index);
-  document.querySelectorAll('[data-step]').forEach(button=>{
-    const n=Number(button.dataset.step);
-    button.classList.toggle('active',n===index);
-    button.classList.toggle('complete',n<index);
-    button.disabled=n>0&&!testedFingerprint;
-  });
-  el('pageTitle').textContent=stepTitles[index][0];
-  el('pageSubtitle').textContent=stepTitles[index][1];
-  el('stepCount').textContent=`ขั้นตอน ${index+1} จาก 4`;
-  el('progressFill').style.width=`${(index+1)*25}%`;
-  if(index===3)updateSummary();
-  window.scrollTo({top:0,behavior:'smooth'});
+function fingerprint() {
+  return JSON.stringify(dbFields.map(id => el(id).value.trim()));
 }
 
-function updateSummary(){
-  el('summaryDatabase').textContent=`${el('dbName').value.trim()||'ฐานข้อมูล'} · ${el('dbHost').value.trim()||'Host'}`;
-  el('summaryHospital').textContent=el('hospitalName').value.trim()||'ยังไม่ระบุ';
+/* ============================================================
+   STEP 2: Allowed LAN Subnets Chip/Card Manager
+   ============================================================ */
+
+function isValidOctet(n) {
+  return /^\d{1,3}$/.test(n) && Number(n) >= 0 && Number(n) <= 255;
 }
 
-async function request(url){
-  const response=await fetch(url,{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(form())
+function normalizeSubnetRule(raw) {
+  let s = String(raw || '').trim().replace(/^[;,]+|[;,]+$/g, '');
+  if (!s) return '';
+  if (s.toLowerCase() === 'localhost') return '127.0.0.1';
+  if (s === '::1' || s === '127.0.0.1') return s;
+
+  // Normalize multi-star wildcards like 172.16.*.* -> 172.16.* or 10.*.*.* -> 10.*
+  if (/^\d{1,3}(\.\d{1,3}){0,2}(\.\*)+$/.test(s)) {
+    const fixed = s.split('.').filter(p => p !== '*');
+    if (fixed.every(isValidOctet) && fixed.length >= 1 && fixed.length <= 3) {
+      return `${fixed.join('.')}.*`;
+    }
+  }
+
+  // Bare 2 or 3 octets (e.g. 192.168.1 or 172.16) -> trailing dot prefix
+  if (/^\d{1,3}(\.\d{1,3}){1,2}$/.test(s)) {
+    const parts = s.split('.');
+    if (parts.every(isValidOctet)) return `${s}.`;
+  }
+
+  return s;
+}
+
+function validateSubnetRule(raw) {
+  const rule = normalizeSubnetRule(raw);
+  if (!rule) return { valid: false, rule: '', error: 'กรุณากรอกวงเครือข่ายหรือ IP' };
+  if (rule === '127.0.0.1' || rule === '::1') {
+    return { valid: true, rule, desc: 'เครื่อง Server (Localhost)', locked: true };
+  }
+
+  // Exact IPv4: a.b.c.d
+  if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(rule)) {
+    const parts = rule.split('.');
+    if (!parts.every(isValidOctet)) {
+      return { valid: false, rule, error: 'ตัวเลขแต่ละช่วงของ IP ต้องอยู่ระหว่าง 0–255' };
+    }
+    return { valid: true, rule, desc: 'เฉพาะเครื่องนี้ (Single IP)' };
+  }
+
+  // CIDR: a.b.c.d/mask
+  const cidrMatch = rule.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\/(\d{1,2})$/);
+  if (cidrMatch) {
+    const parts = cidrMatch[1].split('.');
+    const prefix = Number(cidrMatch[2]);
+    if (!parts.every(isValidOctet)) {
+      return { valid: false, rule, error: 'ตัวเลขแต่ละช่วงของ IP ต้องอยู่ระหว่าง 0–255' };
+    }
+    if (prefix < 8 || prefix > 32) {
+      return { valid: false, rule, error: 'CIDR prefix ต้องอยู่ระหว่าง /8 ถึง /32 (เช่น /24 หรือ /16)' };
+    }
+    let desc = '';
+    if (prefix === 32) desc = 'เฉพาะเครื่องนี้ (Single IP /32)';
+    else if (prefix === 24) desc = `ทั้งวง ${parts[0]}.${parts[1]}.${parts[2]}.1–254 (CIDR /24)`;
+    else if (prefix === 16) desc = `ทั้งวง ${parts[0]}.${parts[1]}.x.x (CIDR /16)`;
+    else if (prefix === 8) desc = `ทั้งวง ${parts[0]}.x.x.x (CIDR /8)`;
+    else {
+      const hosts = Math.max(Math.pow(2, 32 - prefix) - 2, 1);
+      desc = `วงเครือข่าย CIDR /${prefix} (~${hosts.toLocaleString('en-US')} เครื่อง)`;
+    }
+    return { valid: true, rule, desc };
+  }
+
+  // Wildcard: a.b.c.* / a.b.* / a.*
+  const wildMatch = rule.match(/^(\d{1,3}(?:\.\d{1,3}){0,2})\.\*$/);
+  if (wildMatch) {
+    const parts = wildMatch[1].split('.');
+    if (!parts.every(isValidOctet)) {
+      return { valid: false, rule, error: 'ตัวเลขแต่ละช่วงของ IP ต้องอยู่ระหว่าง 0–255' };
+    }
+    let desc = '';
+    if (parts.length === 3) desc = `ทั้งวง ${parts.join('.')}.1–254 (Wildcard)`;
+    else if (parts.length === 2) desc = `ทั้งวง ${parts.join('.')}.x.x (Wildcard)`;
+    else desc = `ทั้งวง ${parts[0]}.x.x.x (Wildcard)`;
+    return { valid: true, rule, desc };
+  }
+
+  // Trailing-dot prefix: a.b.c. / a.b. / a.
+  const prefixMatch = rule.match(/^(\d{1,3}(?:\.\d{1,3}){0,2})\.$/);
+  if (prefixMatch) {
+    const parts = prefixMatch[1].split('.');
+    if (!parts.every(isValidOctet)) {
+      return { valid: false, rule, error: 'ตัวเลขแต่ละช่วงของ IP ต้องอยู่ระหว่าง 0–255' };
+    }
+    let desc = '';
+    if (parts.length === 3) desc = `ทั้งวง ${parts.join('.')}.1–254 (Prefix)`;
+    else if (parts.length === 2) desc = `ทั้งวง ${parts.join('.')}.x.x (Prefix)`;
+    else desc = `ทั้งวง ${parts[0]}.x.x.x (Prefix)`;
+    return { valid: true, rule, desc };
+  }
+
+  return {
+    valid: false,
+    rule,
+    error: 'รูปแบบไม่ถูกต้อง · ใช้เช่น 192.168.1.0/24, 172.16.0.0/16, 192.168.1.*, 192.168.1. หรือ 192.168.1.50'
+  };
+}
+
+function describeSubnetRule(rule) {
+  const info = validateSubnetRule(rule);
+  if (info.valid) return info.desc;
+  return 'กฎเครือข่ายที่กำหนดเอง (Custom Rule)';
+}
+
+function syncSubnetsToInput() {
+  const unique = Array.from(new Set([...LOCKED_SUBNETS, ...allowedSubnetsState.filter(Boolean)]));
+  allowedSubnetsState = unique;
+  el('allowedLanSubnets').value = unique.join(',');
+  renderSubnetChips();
+  updateClientSubnetButton();
+}
+
+function setAllowedSubnets(list) {
+  const arr = Array.isArray(list) ? list : String(list || '').split(/[,;\s]+/);
+  const cleaned = arr.map(s => String(s || '').trim()).filter(Boolean);
+  allowedSubnetsState = Array.from(new Set([...LOCKED_SUBNETS, ...cleaned]));
+  syncSubnetsToInput();
+}
+
+function renderSubnetChips() {
+  const container = el('subnetChipList');
+  if (!container) return;
+  container.replaceChildren();
+
+  allowedSubnetsState.forEach(rule => {
+    const isLocked = LOCKED_SUBNETS.includes(rule);
+    const chip = document.createElement('div');
+    chip.className = `subnet-chip${isLocked ? ' locked' : ''}`;
+
+    const main = document.createElement('div');
+    main.className = 'subnet-chip-main';
+
+    const code = document.createElement('span');
+    code.className = 'subnet-code';
+    code.textContent = rule;
+
+    const desc = document.createElement('span');
+    desc.className = 'subnet-desc';
+    desc.textContent = describeSubnetRule(rule);
+
+    main.append(code, desc);
+    chip.append(main);
+
+    if (isLocked) {
+      const badge = document.createElement('span');
+      badge.className = 'subnet-lock-badge';
+      badge.textContent = '🔒 Server Localhost';
+      chip.append(badge);
+    } else {
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'subnet-remove';
+      removeBtn.textContent = '×';
+      removeBtn.title = `ลบ ${rule}`;
+      removeBtn.setAttribute('aria-label', `ลบวงเครือข่าย ${rule}`);
+      removeBtn.addEventListener('click', () => {
+        allowedSubnetsState = allowedSubnetsState.filter(item => item !== rule);
+        syncSubnetsToInput();
+        fireToast('success', 'ลบวงเครือข่ายแล้ว (Removed)', rule);
+      });
+      chip.append(removeBtn);
+    }
+
+    container.append(chip);
   });
-  const data=await response.json();
+
+  const badge = el('subnetCountBadge');
+  if (badge) {
+    const customCount = allowedSubnetsState.filter(r => !LOCKED_SUBNETS.includes(r)).length;
+    badge.textContent = `อนุญาตทั้งหมด ${allowedSubnetsState.length} รายการ (LAN ${customCount} วง + Localhost)`;
+  }
+}
+
+function getClientSuggestedCidr() {
+  if (!detectedClientIp || detectedClientIp === '127.0.0.1' || detectedClientIp === '::1' || detectedClientIp === 'localhost') {
+    return '';
+  }
+  const parts = detectedClientIp.split('.');
+  if (parts.length === 4 && parts.every(isValidOctet)) {
+    return `${parts[0]}.${parts[1]}.${parts[2]}.0/24`;
+  }
+  return '';
+}
+
+function isClientSubnetAlreadyCovered(cidr) {
+  if (!cidr) return false;
+  const prefix3 = cidr.replace(/\.0\/24$/, '');
+  return allowedSubnetsState.some(r =>
+    r === cidr ||
+    r === `${prefix3}.` ||
+    r === `${prefix3}.*`
+  );
+}
+
+function updateClientSubnetButton() {
+  const btn = el('btnAddClientSubnet');
+  if (!btn) return;
+  const cidr = getClientSuggestedCidr();
+  if (!cidr) {
+    btn.hidden = true;
+    return;
+  }
+  btn.hidden = false;
+  if (isClientSubnetAlreadyCovered(cidr)) {
+    btn.disabled = true;
+    btn.textContent = `✓ มีวงเครื่องนี้แล้ว (${cidr})`;
+  } else {
+    btn.disabled = false;
+    btn.textContent = `+ เพิ่มวงเครื่องนี้ (${cidr})`;
+  }
+}
+
+function updateSubnetFeedback() {
+  const input = el('subnetNewInput');
+  const fb = el('subnetInputFeedback');
+  if (!input || !fb) return;
+  const raw = input.value.trim();
+  if (!raw) {
+    fb.className = 'subnet-feedback';
+    fb.textContent = 'พิมพ์วงเครือข่ายหรือ IP แล้วกด Enter หรือปุ่มเพิ่ม';
+    return;
+  }
+  const check = validateSubnetRule(raw);
+  if (check.valid) {
+    if (allowedSubnetsState.includes(check.rule)) {
+      fb.className = 'subnet-feedback invalid';
+      fb.textContent = `วง ${check.rule} อยู่ในรายการแล้ว`;
+    } else {
+      fb.className = 'subnet-feedback valid';
+      fb.textContent = `✓ ${check.rule} → ${check.desc}`;
+    }
+  } else {
+    fb.className = 'subnet-feedback invalid';
+    fb.textContent = `⚠ ${check.error}`;
+  }
+}
+
+function addSubnetFromInput() {
+  const input = el('subnetNewInput');
+  const fb = el('subnetInputFeedback');
+  const raw = input.value.trim();
+  const check = validateSubnetRule(raw);
+  if (!check.valid) {
+    fb.className = 'subnet-feedback invalid';
+    fb.textContent = `⚠ ${check.error}`;
+    fireToast('warning', 'วงเครือข่ายไม่ถูกต้อง (Invalid Network)', check.error);
+    input.focus();
+    return;
+  }
+  if (allowedSubnetsState.includes(check.rule)) {
+    fb.className = 'subnet-feedback invalid';
+    fb.textContent = `วง ${check.rule} อยู่ในรายการอยู่แล้ว`;
+    fireToast('warning', 'วงเครือข่ายซ้ำ (Duplicate)', `${check.rule} อยู่ในรายการอยู่แล้ว`);
+    input.focus();
+    return;
+  }
+  allowedSubnetsState.push(check.rule);
+  syncSubnetsToInput();
+  input.value = '';
+  fb.className = 'subnet-feedback valid';
+  fb.textContent = `✓ เพิ่ม ${check.rule} (${check.desc}) เรียบร้อยแล้ว`;
+  fireToast('success', 'เพิ่มวงเครือข่ายแล้ว (Added)', `${check.rule} · ${check.desc}`);
+}
+
+/* ============================================================
+   STEP 3: Resolve Real HOSxP lab_items_name for Every Lab Code
+   ============================================================ */
+
+function parseLabCodes(rawValue) {
+  return Array.from(new Set(
+    String(rawValue || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(s => /^[A-Za-z0-9._-]{1,30}$/.test(s))
+  ));
+}
+
+function renderLabPreviewForInput(inputId) {
+  const container = document.querySelector(`[data-lab-preview="${inputId}"]`);
+  const input = el(inputId);
+  if (!container || !input) return;
+
+  const codes = parseLabCodes(input.value);
+  container.replaceChildren();
+  if (codes.length === 0) return;
+
+  codes.forEach(code => {
+    const pill = document.createElement('span');
+
+    if (labNameCache.has(code)) {
+      const info = labNameCache.get(code);
+      if (info && info.name) {
+        pill.className = 'lab-pill found';
+        if (info.normalValue) {
+          pill.title = `ค่าปกติ (Normal): ${info.normalValue}`;
+        }
+        const codeEl = document.createElement('span');
+        codeEl.className = 'lab-pill-code';
+        codeEl.textContent = code;
+
+        const sep = document.createElement('span');
+        sep.className = 'lab-pill-sep';
+        sep.textContent = '·';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'lab-pill-name';
+        nameEl.textContent = info.name;
+
+        pill.append(codeEl, sep, nameEl);
+
+        if (info.unit && String(info.unit).trim()) {
+          const unitEl = document.createElement('span');
+          unitEl.className = 'lab-pill-unit';
+          unitEl.textContent = `(${String(info.unit).trim()})`;
+          pill.append(unitEl);
+        }
+      } else {
+        pill.className = 'lab-pill missing';
+        pill.textContent = `⚠ ${code} · ไม่พบใน lab_items`;
+      }
+    } else if (labResolveInFlight.has(code)) {
+      pill.className = 'lab-pill loading';
+      pill.textContent = `${code} · กำลังค้นหา...`;
+    } else {
+      return;
+    }
+
+    container.append(pill);
+  });
+}
+
+function renderAllLabPreviews() {
+  LAB_FIELDS.forEach(f => renderLabPreviewForInput(f.id));
+}
+
+function setLabResolveStatus(message, isWarn) {
+  const box = el('labResolveStatus');
+  if (!box) return;
+  if (!message) {
+    box.hidden = true;
+    box.textContent = '';
+    return;
+  }
+  box.hidden = false;
+  box.className = `lab-resolve-status${isWarn ? ' warn' : ''}`;
+  box.textContent = message;
+}
+
+function buildLabSummaryHtml(prefixText, extraHtml) {
+  const parts = LAB_FIELDS.map(f => {
+    const codes = parseLabCodes(el(f.id)?.value || '');
+    if (!codes.length) return `<span><b>${escapeHtml(f.label)}</b> (-)</span>`;
+    const formatted = codes.map(code => {
+      const info = labNameCache.get(code);
+      if (info && info.name) {
+        return `${escapeHtml(code)} <span style="color:#047857;">(${escapeHtml(info.name)})</span>`;
+      }
+      return escapeHtml(code);
+    }).join(', ');
+    return `<span><b>${escapeHtml(f.label)}:</b> ${formatted}</span>`;
+  });
+  return `${prefixText} ${parts.join(' · ')}${extraHtml || ''}`;
+}
+
+async function resolveAllLabNames(force = false) {
+  const allCodes = Array.from(new Set(
+    LAB_FIELDS.flatMap(f => parseLabCodes(el(f.id)?.value || ''))
+  ));
+
+  if (allCodes.length === 0) {
+    renderAllLabPreviews();
+    setLabResolveStatus('', false);
+    return;
+  }
+
+  const codesToFetch = force
+    ? allCodes
+    : allCodes.filter(code => !labNameCache.has(code));
+
+  if (codesToFetch.length === 0) {
+    renderAllLabPreviews();
+    setLabResolveStatus('', false);
+    return;
+  }
+
+  // Only query if DB connection info exists
+  const h = form().hosxp;
+  if (!h.host.trim() || !h.database.trim() || !h.user.trim()) {
+    renderAllLabPreviews();
+    return;
+  }
+
+  const seq = ++labResolveSeq;
+  codesToFetch.forEach(c => labResolveInFlight.add(c));
+  renderAllLabPreviews();
+  setLabResolveStatus(`กำลังตรวจสอบชื่อ Lab จากตาราง lab_items (${codesToFetch.length} รหัส)...`, false);
+
+  try {
+    const res = await fetch('/api/setup/resolve-lab-names', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codes: codesToFetch, hosxp: h })
+    });
+    const data = await res.json();
+    if (res.status === 401 && data?.requireLogin) {
+      el('adminLoginModal').style.display = 'flex';
+      return;
+    }
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'ไม่สามารถอ่านชื่อรายการ Lab ได้');
+    }
+
+    const items = data.items || {};
+    codesToFetch.forEach(code => {
+      if (items[code]) {
+        labNameCache.set(code, items[code]);
+      } else {
+        labNameCache.set(code, null);
+      }
+    });
+
+    if (seq === labResolveSeq) {
+      setLabResolveStatus('', false);
+      const summaryBox = el('autoDetectSummary');
+      if (summaryBox && summaryBox.dataset.mode === 'saved') {
+        summaryBox.innerHTML = buildLabSummaryHtml('📌 <b>รหัส Lab ที่บันทึกไว้ในปัจจุบัน:</b>', '');
+      } else if (summaryBox && summaryBox.dataset.mode === 'detected') {
+        summaryBox.innerHTML = buildLabSummaryHtml('✅ <b>ตรวจพบและเติมรหัส Lab:</b>', summaryBox.dataset.savedMsg || '');
+      }
+    }
+  } catch (err) {
+    if (seq === labResolveSeq) {
+      setLabResolveStatus(`ไม่สามารถดึงชื่อจาก lab_items ได้ชั่วคราว: ${err.message}`, true);
+    }
+  } finally {
+    codesToFetch.forEach(c => labResolveInFlight.delete(c));
+    renderAllLabPreviews();
+  }
+}
+
+function scheduleLabResolve() {
+  renderAllLabPreviews();
+  if (labResolveTimer) clearTimeout(labResolveTimer);
+  labResolveTimer = setTimeout(() => {
+    resolveAllLabNames(false);
+  }, 450);
+}
+
+/* ============================================================
+   Wizard Navigation & Summary
+   ============================================================ */
+
+function activateStep(index) {
+  if (index > 0 && !testedFingerprint) return;
+  currentStep = index;
+  document.querySelectorAll('[data-panel]').forEach(panel => {
+    const active = Number(panel.dataset.panel) === index;
+    panel.hidden = !active;
+    const pill = panel.querySelector('[data-step-pill]');
+    if (pill) pill.textContent = `ขั้นตอน ${Number(panel.dataset.panel) + 1} / 4`;
+  });
+  document.querySelectorAll('[data-step]').forEach(button => {
+    const n = Number(button.dataset.step);
+    button.classList.toggle('active', n === index);
+    button.classList.toggle('complete', n < index);
+    button.disabled = n > 0 && !testedFingerprint;
+  });
+  const fill = el('progressFill');
+  if (fill) fill.style.width = `${(index + 1) * 25}%`;
+  if (index === 2) {
+    resolveAllLabNames(false);
+  }
+  if (index === 3) {
+    updateSummary();
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateSummary() {
+  el('summaryDatabase').textContent = `${el('dbName').value.trim() || 'ฐานข้อมูล'} · ${el('dbHost').value.trim() || 'Host'}:${el('dbPort').value.trim() || '3306'}`;
+  const hospName = el('hospitalName').value.trim();
+  const hospCode = el('hospitalCode').value.trim();
+  el('summaryHospital').textContent = hospName
+    ? (hospCode ? `${hospName} (${hospCode})` : hospName)
+    : 'ยังไม่ระบุ';
+  const lanRules = allowedSubnetsState.filter(r => !LOCKED_SUBNETS.includes(r));
+  el('summaryNetworks').textContent = lanRules.length
+    ? `${lanRules.join(', ')} (+ Localhost)`
+    : 'เฉพาะเครื่อง Server (Localhost เท่านั้น)';
+}
+
+/* ============================================================
+   API Helpers & Grant Details
+   ============================================================ */
+
+async function request(url) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(form())
+  });
+  const data = await response.json();
   if (response.status === 401 && data?.requireLogin) {
     el('adminLoginModal').style.display = 'flex';
     const error = new Error(data.error || 'กรุณาเข้าสู่ระบบด้วยสิทธิ์ HOSxP Administrator');
     error.data = data;
     throw error;
   }
-  if(!response.ok||!data.success){
-    const error=new Error(data.error||'เกิดข้อผิดพลาด');
-    error.data=data;
+  if (!response.ok || !data.success) {
+    const error = new Error(data.error || 'เกิดข้อผิดพลาด');
+    error.data = data;
     throw error;
   }
   return data;
 }
 
-function showGrantDetails(details){
-  const box=el('grantDetails');
-  if(!details){box.hidden=true;return}
-  box.hidden=false;
+function showGrantDetails(details) {
+  const box = el('grantDetails');
+  if (!details) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
   el('grantIdentity').replaceChildren();
-  const identity=details.identity||{};
-  [['เชื่อมต่อมาจาก',identity.connected_user],['MariaDB account ที่ match',identity.authenticated_account],['Active role',details.activeRole]].forEach(([label,value])=>{
-    const item=document.createElement('div');
-    const title=document.createElement('small');
-    title.textContent=label;
-    const content=document.createElement('b');
-    content.textContent=value||'ไม่พบข้อมูล';
-    item.append(title,content);
+  const identity = details.identity || {};
+  [
+    ['เชื่อมต่อมาจาก (Connected User)', identity.connected_user],
+    ['MariaDB Account ที่จับคู่ (Matched Account)', identity.authenticated_account],
+    ['Active Role', details.activeRole]
+  ].forEach(([label, value]) => {
+    const item = document.createElement('div');
+    const title = document.createElement('small');
+    title.textContent = label;
+    const content = document.createElement('b');
+    content.textContent = value || 'ไม่พบข้อมูล';
+    item.append(title, content);
     el('grantIdentity').append(item);
   });
-  const list=el('grantLines');
+  const list = el('grantLines');
   list.replaceChildren();
-  (details.grants||[]).forEach(grant=>{
-    const row=document.createElement('li');
-    row.textContent=grant;
+  (details.grants || []).forEach(grant => {
+    const row = document.createElement('li');
+    row.textContent = grant;
     list.append(row);
   });
-  box.open=true;
+  box.open = true;
 }
 
-function showProvision(){
-  const box=el('companionProvision');
-  box.hidden=false;
-  box.innerHTML='<div><strong>ติดตั้ง Companion บน workstation</strong><br>เปิดหน้า Install จากเครื่อง HOSxP แล้วดาวน์โหลดและเปิด Companion ระบบจะลงทะเบียนเครื่องให้อัตโนมัติ</div><a class="copy-token" href="/install/">เปิดหน้า Install</a><a class="copy-token" href="/setup/companion/">จัดการอุปกรณ์</a>';
+function showProvision() {
+  const box = el('companionProvision');
+  box.hidden = false;
+  box.innerHTML = '<div><strong>ติดตั้ง Companion บน Workstation (Companion Setup)</strong><br>เปิดหน้า Install จากเครื่อง HOSxP แล้วดาวน์โหลดและเปิด Companion ระบบจะลงทะเบียนเครื่องให้อัตโนมัติ</div><div><a class="copy-token" href="/install/">เปิดหน้า Install ↗</a><a class="copy-token" href="/setup/companion/">จัดการอุปกรณ์ (Devices) ↗</a></div>';
 }
 
-document.querySelectorAll('[data-step]').forEach(button=>button.addEventListener('click',()=>activateStep(Number(button.dataset.step))));
-document.querySelectorAll('[data-next]').forEach(button=>button.addEventListener('click',()=>activateStep(Math.min(currentStep+1,3))));
-document.querySelectorAll('[data-back]').forEach(button=>button.addEventListener('click',()=>activateStep(Math.max(currentStep-1,0))));
-el('nextFromDb').addEventListener('click',()=>activateStep(1));
+/* ============================================================
+   Event Bindings
+   ============================================================ */
 
-dbFields.forEach(id=>el(id).addEventListener('input',()=>{
-  if(testedFingerprint){
-    testedFingerprint='';
-    el('nextFromDb').disabled=true;
-    document.querySelectorAll('[data-step]').forEach(button=>{if(Number(button.dataset.step)>0)button.disabled=true});
-    el('testHint').textContent='ข้อมูลฐานข้อมูลเปลี่ยนแล้ว กรุณาทดสอบใหม่';
-    el('dbStatus').className='info-box db-status';
-  }
-}));
+document.querySelectorAll('[data-step]').forEach(button => {
+  button.addEventListener('click', () => activateStep(Number(button.dataset.step)));
+});
+document.querySelectorAll('[data-next]').forEach(button => {
+  button.addEventListener('click', () => activateStep(Math.min(currentStep + 1, 3)));
+});
+document.querySelectorAll('[data-back]').forEach(button => {
+  button.addEventListener('click', () => activateStep(Math.max(currentStep - 1, 0)));
+});
+el('nextFromDb').addEventListener('click', () => activateStep(1));
 
-el('togglePassword').addEventListener('click',()=>{
-  const input=el('dbPassword');
-  input.type=input.type==='password'?'text':'password';
+dbFields.forEach(id => {
+  el(id).addEventListener('input', () => {
+    labNameCache.clear();
+    if (testedFingerprint) {
+      testedFingerprint = '';
+      el('nextFromDb').disabled = true;
+      document.querySelectorAll('[data-step]').forEach(button => {
+        if (Number(button.dataset.step) > 0) button.disabled = true;
+      });
+      el('testHint').textContent = 'ข้อมูลฐานข้อมูลเปลี่ยนแล้ว กรุณาทดสอบใหม่ (Re-test required)';
+    }
+  });
 });
 
-el('testButton').addEventListener('click',async()=>{
-  const button=el('testButton');
-  button.disabled=true;
-  button.innerHTML='<span class="btn-icon">◌</span>กำลังตรวจสอบ...';
+el('togglePassword').addEventListener('click', () => {
+  const input = el('dbPassword');
+  const btn = el('togglePassword');
+  const showing = input.type === 'password';
+  input.type = showing ? 'text' : 'password';
+  btn.textContent = showing ? '⊘' : '◉';
+});
+
+el('subnetNewInput').addEventListener('input', updateSubnetFeedback);
+el('subnetNewInput').addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    addSubnetFromInput();
+  }
+});
+el('btnAddSubnet').addEventListener('click', addSubnetFromInput);
+el('btnAddClientSubnet').addEventListener('click', () => {
+  const cidr = getClientSuggestedCidr();
+  if (!cidr || isClientSubnetAlreadyCovered(cidr)) return;
+  allowedSubnetsState.push(cidr);
+  syncSubnetsToInput();
+  const fb = el('subnetInputFeedback');
+  fb.className = 'subnet-feedback valid';
+  fb.textContent = `✓ เพิ่มวงเครือข่ายของเครื่องนี้ (${cidr}) เรียบร้อยแล้ว`;
+  fireToast('success', 'เพิ่มวงเครือข่ายเครื่องนี้แล้ว (Added)', cidr);
+});
+
+LAB_FIELDS.forEach(f => {
+  const input = el(f.id);
+  if (input) {
+    input.addEventListener('input', scheduleLabResolve);
+  }
+});
+
+el('testButton').addEventListener('click', async () => {
+  const button = el('testButton');
   showGrantDetails(null);
-  try{
-    if(!el('dbHost').value.trim()||!el('dbName').value.trim()||!el('dbUser').value.trim())throw new Error('กรอก Host, ชื่อฐานข้อมูล และบัญชีฐานข้อมูลให้ครบ');
-    const data=await request('/api/setup/test-database');
-    if(!data.readOnly)throw new Error('ระบบยืนยันสิทธิ์ SELECT-only ไม่ได้');
-    testedFingerprint=fingerprint();
-    el('nextFromDb').disabled=false;
-    document.querySelectorAll('[data-step]').forEach(button=>{if(Number(button.dataset.step)>0)button.disabled=false});
-    el('testHint').textContent='เชื่อมต่อสำเร็จ · ขั้นตอนถัดไปพร้อมใช้งาน';
-    setDbStatus(`เชื่อมต่อ ${data.database} สำเร็จ · account ที่ MariaDB จับคู่คือ ${data.identity?.authenticated_account||el('dbUser').value} · ยืนยัน SELECT-only แล้ว (สิทธิ์ SELECT ฐานอื่นยอมรับได้)`, 'success');
-  }catch(error){
-    testedFingerprint='';
-    el('nextFromDb').disabled=true;
-    setDbStatus(error.message,'error');
+  if (!el('dbHost').value.trim() || !el('dbName').value.trim() || !el('dbUser').value.trim()) {
+    fireAlert({
+      icon: 'warning',
+      title: 'กรอกข้อมูลไม่ครบ (Missing Fields)',
+      text: 'กรุณากรอก Host, ชื่อฐานข้อมูล และบัญชีฐานข้อมูลให้ครบ'
+    });
+    return;
+  }
+  button.disabled = true;
+  button.innerHTML = '<span class="btn-icon">◌</span>กำลังตรวจสอบ... (Testing)';
+  try {
+    const data = await request('/api/setup/test-database');
+    if (!data.readOnly) throw new Error('ระบบยืนยันสิทธิ์ SELECT-only ไม่ได้');
+    testedFingerprint = fingerprint();
+    el('nextFromDb').disabled = false;
+    document.querySelectorAll('[data-step]').forEach(button => {
+      if (Number(button.dataset.step) > 0) button.disabled = false;
+    });
+    el('testHint').textContent = 'เชื่อมต่อสำเร็จ · ขั้นตอนถัดไปพร้อมใช้งาน (Connected)';
+    const matchedAccount = data.identity?.authenticated_account || el('dbUser').value.trim();
+    fireAlert({
+      icon: 'success',
+      title: 'เชื่อมต่อฐานข้อมูลสำเร็จ (Connected)',
+      html: `<div style="text-align:left;font-size:13.5px;line-height:1.7;">
+        <div><b>ฐานข้อมูล (Database):</b> ${escapeHtml(data.database || el('dbName').value.trim())}</div>
+        <div><b>MariaDB Account:</b> <code>${escapeHtml(matchedAccount)}</code></div>
+        <div style="margin-top:8px;"><span class="pill">ยืนยันสิทธิ์ SELECT-only ผ่านแล้ว</span></div>
+      </div>`,
+      confirmButtonText: 'ตกลง (OK)'
+    });
+  } catch (error) {
+    testedFingerprint = '';
+    el('nextFromDb').disabled = true;
     showGrantDetails(error.data?.grantDetails);
-  }finally{
-    button.disabled=false;
-    button.innerHTML='<span class="btn-icon">⌕</span>ทดสอบฐานข้อมูล';
+    fireAlert({
+      icon: 'error',
+      title: 'ทดสอบฐานข้อมูลไม่ผ่าน (Connection Failed)',
+      text: error.message
+    });
+  } finally {
+    button.disabled = false;
+    button.innerHTML = '<span class="btn-icon">⌕</span>ทดสอบฐานข้อมูล <span class="en-term">(Test Connection)</span>';
   }
 });
 
-async function doSave(button){
-  if(!testedFingerprint||fingerprint()!==testedFingerprint){
-    setStatus('ข้อมูลการเชื่อมต่อฐานข้อมูลเปลี่ยนไป กรุณากลับไปทดสอบในขั้นตอนที่ 1 ใหม่ก่อนบันทึก','error');
+async function doSave(button) {
+  if (!testedFingerprint || fingerprint() !== testedFingerprint) {
+    await fireAlert({
+      icon: 'warning',
+      title: 'ต้องทดสอบฐานข้อมูลใหม่ (Re-test Required)',
+      text: 'ข้อมูลการเชื่อมต่อฐานข้อมูลเปลี่ยนไป กรุณากลับไปทดสอบในขั้นตอนที่ 1 ใหม่ก่อนบันทึก'
+    });
     activateStep(0);
     return;
   }
   const btn = button || el('saveButton');
   const origHtml = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = '<span class="btn-icon">◌</span>กำลังบันทึก...';
-  try{
+  btn.innerHTML = '<span class="btn-icon">◌</span>กำลังบันทึก... (Saving)';
+  try {
     const data = await request('/api/setup/save');
-    setStatus('✅ ' + (data.message || 'บันทึกการตั้งค่าเรียบร้อยแล้ว'), 'success');
     showProvision();
-    el('saveHint').textContent = 'บันทึกการตั้งค่าเรียบร้อย';
-    btn.innerHTML = '<span class="btn-icon">✓</span>บันทึกแล้ว!';
+    el('saveHint').textContent = 'บันทึกการตั้งค่าเรียบร้อย (Saved)';
+    btn.innerHTML = '<span class="btn-icon">✓</span>บันทึกแล้ว! (Saved)';
+    fireAlert({
+      icon: 'success',
+      title: 'บันทึกการตั้งค่าเรียบร้อย (Saved & Applied)',
+      text: data.message || 'บันทึกการตั้งค่าและเริ่มใช้งานระบบเรียบร้อยแล้ว'
+    });
     setTimeout(() => {
       btn.disabled = false;
       btn.innerHTML = origHtml;
     }, 2000);
-  }catch(error){
-    setStatus(error.message,'error');
+  } catch (error) {
+    fireAlert({
+      icon: 'error',
+      title: 'บันทึกการตั้งค่าไม่สำเร็จ (Save Failed)',
+      text: error.message
+    });
     btn.disabled = false;
     btn.innerHTML = origHtml;
   }
 }
 
-el('saveButton').addEventListener('click',()=>doSave(el('saveButton')));
-document.querySelectorAll('[data-quick-save]').forEach(btn=>btn.addEventListener('click',()=>doSave(btn)));
+el('saveButton').addEventListener('click', () => doSave(el('saveButton')));
+document.querySelectorAll('[data-quick-save]').forEach(btn => {
+  btn.addEventListener('click', () => doSave(btn));
+});
 
 el('btnAutoDetectLabs').addEventListener('click', async () => {
   const btn = el('btnAutoDetectLabs');
   const summaryBox = el('autoDetectSummary');
   btn.disabled = true;
-  btn.innerHTML = '<span class="btn-icon">◌</span>กำลังค้นหาจาก lab_items...';
+  btn.innerHTML = '<span class="btn-icon">◌</span>กำลังค้นหาจาก lab_items... (Detecting)';
   try {
     const res = await fetch('/api/setup/auto-detect-labs', {
       method: 'POST',
@@ -489,7 +1533,8 @@ el('btnAutoDetectLabs').addEventListener('click', async () => {
       throw new Error(data.error || 'กรุณาเข้าสู่ระบบด้วยสิทธิ์ HOSxP Administrator');
     }
     if (!res.ok || !data.success) throw new Error(data.error || 'ตรวจจับไม่สำเร็จ');
-    const d = data.detected;
+
+    const d = data.detected || {};
     if (d.creatinine && d.creatinine.length) el('creatinineLabCode').value = d.creatinine.join(', ');
     if (d.potassium) el('labCodeK').value = d.potassium.join(', ');
     if (d.sodium) el('labCodeNa').value = d.sodium.join(', ');
@@ -502,29 +1547,75 @@ el('btnAutoDetectLabs').addEventListener('click', async () => {
     if (d.platelet) el('labCodePlatelet').value = d.platelet.join(', ');
     if (d.uacr) el('labCodeUacr').value = d.uacr.join(', ');
 
+    // Pre-seed cache immediately from data.details so HOSxP lab names show right away
+    if (data.details && typeof data.details === 'object') {
+      Object.values(data.details).forEach(list => {
+        if (!Array.isArray(list)) return;
+        list.forEach(item => {
+          if (item && item.code) {
+            const code = String(item.code).trim();
+            if (!labNameCache.has(code) || !labNameCache.get(code)) {
+              labNameCache.set(code, {
+                code,
+                name: String(item.name || '').trim(),
+                unit: item.unit ? String(item.unit).trim() : '',
+                normalValue: item.normalValue ? String(item.normalValue).trim() : ''
+              });
+            }
+          }
+        });
+      });
+    }
+    renderAllLabPreviews();
+
     // บันทึกการตั้งค่าลง server อัตโนมัติทันทีเพื่อไม่ให้ค่าหายเวลารีเฟรช
     let savedMsg = '';
     try {
       await request('/api/setup/save');
-      savedMsg = ' · <b style="color:#047857;">บันทึกรหัสลงระบบเรียบร้อย (รีเฟรชแล้วไม่หาย)</b>';
+      savedMsg = ' · <b style="color:#047857;">บันทึกรหัสลงระบบเรียบร้อย (Saved)</b>';
     } catch (_) {}
 
     summaryBox.style.display = 'block';
     summaryBox.style.background = '#ecfdf5';
     summaryBox.style.borderColor = '#6ee7b7';
     summaryBox.style.color = '#065f46';
-    summaryBox.innerHTML = '✅ <b>ตรวจพบและเติมรหัสแล็ป:</b> Creatinine (' + (d.creatinine?.join(',') || '-') + '), K (' + (d.potassium?.join(',') || '-') + '), Na (' + (d.sodium?.join(',') || '-') + '), BUN (' + (d.bun?.join(',') || '-') + '), AST (' + (d.ast?.join(',') || '-') + '), ALT (' + (d.alt?.join(',') || '-') + '), Uric (' + (d.uric?.join(',') || '-') + '), LDL (' + (d.ldl?.join(',') || '-') + '), Hct (' + (d.hct?.join(',') || '-') + '), Plt (' + (d.platelet?.join(',') || '-') + '), UACR (' + (d.uacr?.join(',') || '-') + ')' + savedMsg;
+    summaryBox.dataset.mode = 'detected';
+    summaryBox.dataset.savedMsg = savedMsg;
+    summaryBox.innerHTML = buildLabSummaryHtml('✅ <b>ตรวจพบและเติมรหัส Lab:</b>', savedMsg);
+
+    const matchedCategories = LAB_FIELDS.filter(f => parseLabCodes(el(f.id)?.value || '').length > 0).length;
+    fireAlert({
+      icon: 'success',
+      title: 'จับคู่รหัส Lab อัตโนมัติสำเร็จ (Auto-Detect Complete)',
+      html: `<div style="text-align:left;font-size:13px;line-height:1.65;">
+        <div style="margin-bottom:8px;">ตรวจพบและเติมรหัส Lab ครบ <b>${matchedCategories} / ${LAB_FIELDS.length}</b> รายการ${savedMsg ? ' และบันทึกลงระบบเรียบร้อยแล้ว' : ''}</div>
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;max-height:180px;overflow:auto;font-size:12px;">${buildLabSummaryHtml('', '')}</div>
+      </div>`
+    });
+
+    // Enrich with unit/normalValue and verify all codes against lab_items
+    resolveAllLabNames(true);
   } catch (err) {
     summaryBox.style.display = 'block';
     summaryBox.style.background = '#fef2f2';
     summaryBox.style.borderColor = '#fca5a5';
     summaryBox.style.color = '#991b1b';
+    summaryBox.dataset.mode = 'error';
     summaryBox.textContent = 'เกิดข้อผิดพลาด: ' + err.message;
+    fireAlert({
+      icon: 'error',
+      title: 'ค้นหารหัส Lab ไม่สำเร็จ (Auto-Detect Failed)',
+      text: err.message
+    });
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '🪄 ค้นหาและจับคู่รหัส Lab อัตโนมัติ';
+    btn.innerHTML = '🪄 ค้นหาและจับคู่รหัส Lab อัตโนมัติ <span class="en-term">(Auto-Detect Labs)</span>';
   }
 });
+
+/* ============================================================
+   Admin Auth & Initial Setup Status Load
+   ============================================================ */
 
 async function checkAdminSession() {
   try {
@@ -560,10 +1651,11 @@ async function submitAdminLogin() {
   if (!username || !password) {
     errBox.style.display = 'block';
     errBox.textContent = 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน HOSxP';
+    fireToast('warning', 'กรอกข้อมูลไม่ครบ (Missing Credentials)', 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน HOSxP');
     return;
   }
   btn.disabled = true;
-  btn.textContent = 'กำลังตรวจสอบสิทธิ์...';
+  btn.textContent = 'กำลังตรวจสอบสิทธิ์... (Signing in)';
   errBox.style.display = 'none';
   try {
     const res = await fetch('/api/setup/auth/login', {
@@ -578,16 +1670,34 @@ async function submitAdminLogin() {
     el('adminLoginModal').style.display = 'none';
     await checkAdminSession();
     await loadSetupStatus();
+    fireToast('success', 'เข้าสู่ระบบสำเร็จ (Signed In)', data.displayName || username);
   } catch (err) {
     errBox.style.display = 'block';
     errBox.textContent = err.message;
+    fireAlert({
+      icon: 'error',
+      title: 'เข้าสู่ระบบไม่สำเร็จ (Sign-In Failed)',
+      text: err.message
+    });
   } finally {
     btn.disabled = false;
-    btn.textContent = 'เข้าสู่ระบบ';
+    btn.textContent = 'เข้าสู่ระบบ (Sign In)';
   }
 }
 
 el('btnAdminLogout').addEventListener('click', async () => {
+  const result = await fireAlert({
+    icon: 'question',
+    title: 'ออกจากระบบผู้ดูแล? (Logout)',
+    text: 'คุณต้องการออกจากระบบหน้า Setup ใช่หรือไม่',
+    showCancelButton: true,
+    confirmButtonText: 'ออกจากระบบ (Logout)',
+    cancelButtonText: 'ยกเลิก (Cancel)',
+    confirmButtonColor: '#b91c1c',
+    cancelButtonColor: '#64748b',
+    reverseButtons: true
+  });
+  if (!result || !result.isConfirmed) return;
   try {
     await fetch('/api/setup/auth/logout', { method: 'POST' });
   } catch (_) {}
@@ -600,35 +1710,44 @@ async function loadSetupStatus() {
     const data = await response.json();
     const { config, clientIp, currentPort } = data || {};
 
-    if (clientIp && clientIp !== '127.0.0.1' && clientIp !== '::1' && clientIp !== 'localhost') {
-      const helpBox = el('allowedSubnetsHelp');
-      if (helpBox) helpBox.innerHTML = `ตรวจพบ IP เครื่องของคุณขณะนี้: <b style="color:#0f766e;">${clientIp}</b> (คั่นด้วยจุลภาค ใช้ prefix ลงท้ายจุด เช่น 192.168. หรือ 172.16.)`;
-      const parts = clientIp.split('.');
-      if (parts.length === 4) {
-        const suggestedSubnet = `${parts[0]}.${parts[1]}.${parts[2]}.`;
-        const current = el('allowedLanSubnets').value.split(/[,;\s]+/).map(s=>s.trim()).filter(Boolean);
-        if (!current.includes(suggestedSubnet)) {
-          current.push(suggestedSubnet);
-          el('allowedLanSubnets').value = current.join(',');
-        }
+    detectedClientIp = String(clientIp || '').trim();
+    const isLocalClient = !detectedClientIp || detectedClientIp === '127.0.0.1' || detectedClientIp === '::1' || detectedClientIp === 'localhost';
+    el('detectedClientIpValue').textContent = detectedClientIp || '127.0.0.1';
+    el('detectedClientIpTag').textContent = isLocalClient ? 'Server Localhost' : 'Remote LAN';
+
+    const helpBox = el('allowedSubnetsHelp');
+    if (helpBox) {
+      if (!isLocalClient) {
+        helpBox.innerHTML = `ตรวจพบ IP เครื่องของคุณขณะนี้: <b style="color:#0f766e;">${escapeHtml(detectedClientIp)}</b> · กดปุ่มเพิ่มวงด้านล่างได้ทันที`;
+      } else {
+        helpBox.textContent = 'กำลังเปิดจากเครื่อง Server โดยตรง (Localhost ได้รับอนุญาตเสมอ)';
       }
     }
 
-    // กำหนดพอร์ตบริการจาก config เดิม หรือพอร์ตที่ server กำลังใช้งานอยู่จริง (เช่น 3031)
+    // กำหนดพอร์ตบริการจาก config เดิม หรือพอร์ตที่ server กำลังใช้งานอยู่จริง
     el('serverPort').value = config?.port || currentPort || 3030;
 
-    if (!config) return;
+    if (!config) {
+      // First-run setup: populate default chips and auto-add detected client subnet if on LAN
+      const initial = ['127.0.0.1', '::1', '192.168.1.0/24'];
+      const clientCidr = getClientSuggestedCidr();
+      if (clientCidr && !initial.includes(clientCidr)) {
+        initial.push(clientCidr);
+      }
+      setAllowedSubnets(initial);
+      return;
+    }
 
     el('hospitalName').value = config.hospitalName || '';
     el('hospitalCode').value = config.hospitalCode || '';
-    el('allowedLanSubnets').value = (config.security?.allowedLanSubnets || ['127.0.0.1','::1']).join(',');
+    setAllowedSubnets(config.security?.allowedLanSubnets || ['127.0.0.1', '::1']);
     el('allowInsecureEnrollment').checked = config.security?.allowInsecureEnrollment !== false;
     el('allowRemoteSetup').checked = config.security?.allowRemoteSetup !== false;
     el('dbHost').value = config.hosxp?.host || '';
     el('dbPort').value = config.hosxp?.port || 3306;
     el('dbName').value = config.hosxp?.database || '';
     el('dbUser').value = config.hosxp?.user || '';
-    el('passwordHelp').textContent = 'เว้นว่างไว้เพื่อคงรหัสผ่านเดิม';
+    el('passwordHelp').textContent = 'เว้นว่างไว้เพื่อคงรหัสผ่านเดิม (Leave blank to keep existing)';
     el('creatinineLabCode').value = config.schema?.creatinineLabCode || '155';
     el('searchCharset').value = config.schema?.searchCharset || 'tis620';
 
@@ -644,7 +1763,7 @@ async function loadSetupStatus() {
     el('labCodeAlt').value = (codes.alt || []).join(', ');
     el('labCodeUric').value = (codes.uric || []).join(', ');
 
-    // แสดงสรุปรหัสแล็ปที่บันทึกไว้ในปัจจุบัน
+    // แสดงสรุปรหัส Lab ที่บันทึกไว้ในปัจจุบัน
     const hasAnyLab = Object.values(codes).some(arr => Array.isArray(arr) && arr.length > 0) || config.schema?.creatinineLabCode;
     if (hasAnyLab) {
       const summaryBox = el('autoDetectSummary');
@@ -652,18 +1771,8 @@ async function loadSetupStatus() {
       summaryBox.style.background = '#f0fdf4';
       summaryBox.style.borderColor = '#86efac';
       summaryBox.style.color = '#15803d';
-      summaryBox.innerHTML = '📌 <b>รหัส Lab ที่บันทึกไว้ในปัจจุบัน:</b> ' +
-        'Cr (' + (config.schema?.creatinineLabCode || '-') + '), ' +
-        'K (' + ((codes.potassium || []).join(',') || '-') + '), ' +
-        'Na (' + ((codes.sodium || []).join(',') || '-') + '), ' +
-        'BUN (' + ((codes.bun || []).join(',') || '-') + '), ' +
-        'AST (' + ((codes.ast || []).join(',') || '-') + '), ' +
-        'ALT (' + ((codes.alt || []).join(',') || '-') + '), ' +
-        'Uric (' + ((codes.uric || []).join(',') || '-') + '), ' +
-        'LDL (' + ((codes.ldl || []).join(',') || '-') + '), ' +
-        'Hct (' + ((codes.hct || []).join(',') || '-') + '), ' +
-        'Plt (' + ((codes.platelet || []).join(',') || '-') + '), ' +
-        'UACR (' + ((codes.uacr || []).join(',') || '-') + ')';
+      summaryBox.dataset.mode = 'saved';
+      summaryBox.innerHTML = buildLabSummaryHtml('📌 <b>รหัส Lab ที่บันทึกไว้ในปัจจุบัน:</b>', '');
     }
 
     // ปลดล็อกทุกขั้นตอนสำหรับระบบที่เคยตั้งค่าไว้แล้ว เพื่อให้คลิกไปแก้ไขและกดบันทึกได้ทันที
@@ -671,10 +1780,19 @@ async function loadSetupStatus() {
     el('nextFromDb').disabled = false;
     document.querySelectorAll('[data-step]').forEach(button => { button.disabled = false; });
     el('testHint').textContent = 'เชื่อมต่อฐานข้อมูลเดิมเรียบร้อย (คลิกข้ามไปหน้าอื่นหรือกดบันทึกได้ทันที)';
+
+    // ดึงชื่อ Lab จริงจาก HOSxP สำหรับรหัสที่บันทึกไว้ทันที
+    if (config.hosxp?.host && config.hosxp?.host !== '***') {
+      resolveAllLabNames(false);
+    }
   } catch (err) {
     console.error('loadSetupStatus error', err);
+    setAllowedSubnets(allowedSubnetsState);
   }
 }
+
+// Render initial chip list immediately so UI is populated even before fetch completes
+syncSubnetsToInput();
 
 // ตรวจสอบเซสชันและโหลดสถานะเมื่อเปิดหน้าเว็บ
 checkAdminSession().then(() => loadSetupStatus());
