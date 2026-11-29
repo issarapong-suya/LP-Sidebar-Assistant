@@ -1,0 +1,708 @@
+/* sidebar-doctor-assistant/assistant.css — Modern Hospital Sidebar UI */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body, button, input, select, textarea {
+  font-family: 'Prompt', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+}
+
+body {
+  background-color: #f8fafc;
+  color: #1e293b;
+  font-size: 13.5px;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+}
+
+/* ─── Header ─── */
+.assistant-header {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 12px 14px;
+  flex-shrink: 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.app-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f766e;
+}
+.app-name{white-space:nowrap}
+
+.icon-pulse {
+  font-size: 11px;
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-audio-toggle {
+  min-width: 30px;
+  height: 25px;
+  padding: 2px 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 13px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.btn-audio-toggle[aria-pressed="true"] {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+}
+.btn-audio-toggle:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.font-scaler-box {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 1px 4px;
+  gap: 2px;
+}
+
+.btn-font-scale {
+  background: transparent;
+  border: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  padding: 2px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  line-height: 1;
+  transition: all 0.15s ease;
+}
+
+.btn-font-scale:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.font-scale-text {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #0f766e;
+  min-width: 32px;
+  text-align: center;
+  user-select: none;
+}
+
+.sync-badge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  background: #ecfdf5;
+  color: #047857;
+  padding: 2px 8px;
+  border-radius: 12px;
+  border: 1px solid #a7f3d0;
+  font-weight: 600;
+}
+
+.sync-dot {
+  width: 6px;
+  height: 6px;
+  background: #10b981;
+  border-radius: 50%;
+  animation: pulse 1.8s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(0.9); opacity: 0.8; }
+  50% { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.8; }
+}
+
+.patient-card {
+  position: relative;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.patient-main-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.hn-badge-box {
+  background: #1e40af;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 13.5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(30, 64, 175, 0.25);
+  white-space: nowrap;
+}
+
+.dep-pill {
+  margin-left: auto;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+.queue-badge {
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
+.patient-names {
+  flex-grow: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.patient-name {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.patient-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #64748b;
+  margin-top: 3px;
+}
+
+.patient-sub-left {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.patient-vn-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.vn-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vn-label {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.vn-val {
+  font-family: monospace;
+  font-weight: 700;
+  color: #1e293b;
+  letter-spacing: 0.4px;
+}
+
+.vn-datetime-pill {
+  font-size: 11px;
+  color: #334155;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  padding: 1px 7px;
+  border-radius: 12px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.btn-refresh {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-refresh:hover {
+  background: #e2e8f0;
+}
+
+/* ─── Scrollable Body ─── */
+.assistant-body {
+  flex-grow: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.allergy-banner {
+  border: 1px solid;
+  border-radius: 11px;
+  padding: 10px 12px;
+  flex-shrink: 0;
+}
+.allergy-banner[hidden]{display:none!important}
+.allergy-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.allergy-status-label {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 10px;
+  padding: 2px 8px;
+  background: rgba(255,255,255,.7);
+}
+.allergy-banner-detail {
+  margin-top: 5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.allergy-recorded {
+  color: #991b1b;
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+.allergy-none {
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+.allergy-unknown {
+  color: #92400e;
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+
+/* ─── Empty State ─── */
+.empty-state {
+  text-align: center;
+  font-size: 11.5px;
+  color: #94a3b8;
+  padding: 10px 0;
+}
+
+/* ─── Action Dock ─── */
+.action-dock {
+  display: flex;
+  margin-top: 4px;
+  padding-bottom: 10px;
+}
+
+.btn-action {
+  border: none;
+  border-radius: 10px;
+  padding: 11px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-action.full-width {
+  width: 100%;
+}
+
+/* ─── Search VN Bar ─── */
+.vn-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-sm {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-sm:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+/* ─── Search Box & Dropdown (HN / Name / VN) ─── */
+.patient-search-box {
+  margin-top: 8px;
+  position: relative;
+}
+
+.search-input-wrap {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1.5px solid #0f766e;
+  border-radius: 8px;
+  padding: 4px 8px;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.12);
+  gap: 6px;
+}
+
+.search-icon {
+  font-size: 12px;
+  color: #0f766e;
+}
+
+.search-input-wrap input {
+  flex-grow: 1;
+  border: none;
+  outline: none;
+  font-size: 12px;
+  font-family: inherit;
+  color: #0f172a;
+  background: transparent;
+}
+
+.btn-search-clear {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.btn-search-clear:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+
+.search-dropdown-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.15);
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-item {
+  padding: 8px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.search-item:hover {
+  background: #f0fdfa;
+  border-left: 3px solid #0f766e;
+}
+.search-item:last-child {
+  border-bottom: none;
+}
+
+.search-item-line1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.search-hn-badge {
+  background: #ccfbf1;
+  color: #0f766e;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid #99f6e4;
+}
+
+.search-item-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.search-item-meta {
+  font-size: 11px;
+  color: #64748b;
+  margin-left: auto;
+}
+
+.search-item-line2 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.search-loading, .search-empty {
+  padding: 14px;
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+}
+
+/* ─── Days Chips & Selector ─── */
+.days-selector {
+  margin-bottom: 8px;
+}
+.days-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  display: block;
+  margin-bottom: 4px;
+}
+.days-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.chip-day {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.chip-day:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+.chip-day.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+.custom-days-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.custom-days-row input {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 11.5px;
+  font-family: inherit;
+  outline: none;
+}
+.custom-days-row input:focus {
+  border-color: #0284c7;
+}
+
+.calc-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+
+/* ─── Online Pulsing Dot (สำหรับตรวจจับวินิจฉัยสดแบบออนไลน์ จุดเขียวกระพริบสมูท) ─── */
+.live-pulse-dot {
+  width: 9px;
+  height: 9px;
+  background-color: #10b981;
+  border-radius: 50%;
+  display: inline-block;
+  margin-left: auto;
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  animation: liveDotPulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+@keyframes liveDotPulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  }
+  70% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+/* ─── Global Modern Floating Tooltip (สไตล์ Slate มืด เรียบหรู ไร้ดีเลย์) ─── */
+.app-floating-tooltip {
+  position: fixed;
+  z-index: 100000;
+  pointer-events: none;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  letter-spacing: 0.2px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  white-space: nowrap;
+}
+
+.app-floating-tooltip.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+
+/* ─── Font Scale Classes (ปรับขนาดตัวอักษรแบบได้สัดส่วน ไม่ล้นขอบจอ) ─── */
+body.scale-90 {
+  font-size: 12.5px;
+}
+body.scale-90 .patient-name { font-size: 15px; }
+body.scale-90 .metric-val { font-size: 20px; }
+body.scale-90 .metric-label { font-size: 11px; }
+body.scale-90 .section-title { font-size: 13.5px; }
+body.scale-90 .history-table { font-size: 11px; }
+body.scale-90 .history-table th, body.scale-90 .history-table td { font-size: 11px; padding: 5px 6px; }
+
+body.scale-100 {
+  /* Default 100% Base */
+}
+
+body.scale-110 {
+  font-size: 14.5px;
+}
+body.scale-110 .patient-name { font-size: 17.5px; }
+body.scale-110 .metric-val { font-size: 25px; }
+body.scale-110 .metric-label { font-size: 13px; }
+body.scale-110 .section-title { font-size: 16px; }
+body.scale-110 .history-table { font-size: 13px; }
+body.scale-110 .history-table th, body.scale-110 .history-table td { font-size: 12.5px; padding: 8px 10px; }
+
+body.scale-120 {
+  font-size: 15.5px;
+}
+body.scale-120 .patient-name { font-size: 19px; }
+body.scale-120 .metric-val { font-size: 27px; }
+body.scale-120 .metric-label { font-size: 14px; }
+body.scale-120 .section-title { font-size: 17px; }
+body.scale-120 .history-table { font-size: 13.5px; }
+body.scale-120 .history-table th, body.scale-120 .history-table td { font-size: 13.5px; padding: 8px 10px; }
+
+body.scale-130 {
+  font-size: 16.5px;
+}
+body.scale-130 .patient-name { font-size: 20.5px; }
+body.scale-130 .metric-val { font-size: 29px; }
+body.scale-130 .metric-label { font-size: 15px; }
+body.scale-130 .section-title { font-size: 18px; }
+body.scale-130 .history-table { font-size: 14px; }
+body.scale-130 .history-table th, body.scale-130 .history-table td { font-size: 14px; padding: 9px 10px; }
+
+
+
+/* ─── Patient Chief Complaint (CC) Row Styling ─── */
+.patient-cc-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 5px 8px;
+  background: #f1f5f9;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.cc-badge {
+  color: #0f766e;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cc-val {
+  color: #334155;
+  word-break: break-word;
+}
+

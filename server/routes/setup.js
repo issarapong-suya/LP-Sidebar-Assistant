@@ -1,0 +1,464 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const db = require('../db');
+const audit = require('../audit-log');
+const {
+  companionSessions,
+  setupAdminSessions,
+  isLocal,
+  requestClientIp,
+  requestIsSecure,
+  getSetupAdminSession,
+  persistConfig,
+  companionDeviceRecords,
+  localSetupOnly
+} = require('../middleware/auth');
+
+function createSetupRouter({ productVersion, productBuild, getCurrentPort, restartServerOnPort }) {
+  const router = express.Router();
+
+  router.all('/api/setup/auto-detect-labs', localSetupOnly, async (req, res) => {
+    let tempConn = null;
+    try {
+      let items = [];
+      const h = req.body?.hosxp;
+      if (h?.host && h?.database && h?.user) {
+        const mysql = require('mysql2/promise');
+        const previous = db.getConfig();
+        const password = h.password || previous?.hosxp?.password || '';
+        tempConn = await mysql.createConnection({
+          host: String(h.host).trim(),
+          port: Number(h.port) || 3306,
+          database: String(h.database).trim(),
+          user: String(h.user).trim(),
+          password,
+          connectTimeout: 7000,
+          charset: 'utf8mb4'
+        });
+        const [rows] = await tempConn.execute('SELECT lab_items_code, lab_items_name, lab_items_unit, lab_items_normal_value FROM lab_items WHERE lab_items_name IS NOT NULL AND lab_items_name != ""');
+        items = rows;
+      } else {
+        const pool = db.getPool();
+        const [rows] = await pool.execute('SELECT lab_items_code, lab_items_name, lab_items_unit, lab_items_normal_value FROM lab_items WHERE lab_items_name IS NOT NULL AND lab_items_name != ""');
+        items = rows;
+      }
+
+      const keys = ['creatinine', 'potassium', 'sodium', 'bun', 'ast', 'alt', 'uric', 'ldl', 'hct', 'platelet', 'uacr'];
+      const detected = Object.fromEntries(keys.map(k => [k, []]));
+      const details = Object.fromEntries(keys.map(k => [k, []]));
+
+      items.forEach(item => {
+        const code = String(item.lab_items_code).trim();
+        const name = String(item.lab_items_name || '').trim();
+        const nameLower = name.toLowerCase();
+
+        if (/ยกเลิก|ไม่ใช้|delete/i.test(name)) return;
+
+        if ((/^creatinine$/i.test(name) || /^serum\s*creatinine$/i.test(name) || /^creatinine\s*\(cr\)$/i.test(name)) && !/clearance|urine|fluid|ratio/i.test(nameLower)) {
+          detected.creatinine.push(code); details.creatinine.push({ code, name });
+        }
+        if ((/^potassium(\s*\(k\))?$/i.test(name) || /^k\s*(\(potassium\))?$/i.test(name) || /^serum\s*potassium$/i.test(name)) && !/urine|fluid/i.test(nameLower)) {
+          detected.potassium.push(code); details.potassium.push({ code, name });
+        }
+        if ((/^sodium(\s*\(na\))?$/i.test(name) || /^na\s*(\(sodium\))?$/i.test(name) || /^serum\s*sodium$/i.test(name)) && !/urine|fluid/i.test(nameLower)) {
+          detected.sodium.push(code); details.sodium.push({ code, name });
+        }
+        if ((/^bun$/i.test(name) || /^blood\s*urea\s*nitrogen$/i.test(name)) && !/fluid/i.test(nameLower)) {
+          detected.bun.push(code); details.bun.push({ code, name });
+        }
+        if (/^sgot(\s*\(ast\))?$/i.test(name) || /^ast(\s*\(sgot\))?$/i.test(name)) {
+          detected.ast.push(code); details.ast.push({ code, name });
+        }
+        if (/^sgpt(\s*\(alt\))?$/i.test(name) || /^alt(\s*\(sgpt\))?$/i.test(name)) {
+          detected.alt.push(code); details.alt.push({ code, name });
+        }
+        if (/^(serum\s*)?uric(\s*acid)?$/i.test(name) && !/crystal|fluid|urine/i.test(nameLower)) {
+          detected.uric.push(code); details.uric.push({ code, name });
+        }
+        if (/^ldl(-c)?(\s*cholesterol)?$/i.test(name) || /direct\s*ldl/i.test(name) || /^ldl\s*-\s*chol/i.test(name)) {
+          detected.ldl.push(code); details.ldl.push({ code, name });
+        }
+        if ((/^hct\d*$/i.test(name) || /^h[ae]?matocrit\d*$/i.test(name)) && !/gas/i.test(nameLower)) {
+          detected.hct.push(code); details.hct.push({ code, name });
+        }
+        if ((/^platelet\s*count$/i.test(name) || /^plt\s*count$/i.test(name) || /^platelet$/i.test(name)) && !/smear|conc|single\s*donor|rich/i.test(nameLower)) {
+          detected.platelet.push(code); details.platelet.push({ code, name });
+        }
+        if (/^uacr$/i.test(name) || /urine\s*microalbumin/i.test(name) || /^microalbumin$/i.test(name) || /albumin.*creatinine\s*ratio/i.test(name)) {
+          detected.uacr.push(code); details.uacr.push({ code, name });
+        }
+      });
+
+      res.json({ success: true, detected, details });
+    } catch (error) {
+      console.error('[setup] auto-detect-labs error:', error);
+      res.status(500).json({ success: false, error: 'ไม่สามารถตรวจจับรหัสแล็ปได้: ' + (error.message || error) });
+    } finally {
+      if (tempConn) {
+        try { await tempConn.end(); } catch (_) {}
+      }
+    }
+  });
+
+  router.post('/api/setup/auth/login', async (req, res) => {
+    const ip = requestClientIp(req);
+    const username = String(req.body?.username || '').trim();
+    const password = String(req.body?.password || '');
+    if (!username || !password) {
+      return res.status(400).json({ success: false, error: 'กรอกชื่อผู้ใช้และรหัสผ่าน HOSxP ให้ครบถ้วน' });
+    }
+
+    const config = db.getConfig();
+    if (!config?.hosxp?.host) {
+      return res.status(503).json({ success: false, error: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อฐานข้อมูล HOSxP' });
+    }
+
+    try {
+      const pool = db.getPool();
+      const [rows] = await pool.execute(`
+        SELECT loginname, name, account_disable, groupname, accessright
+        FROM opduser
+        WHERE LOWER(loginname) = LOWER(?) AND (
+          (passweb IS NOT NULL AND passweb != '' AND LOWER(passweb) = LOWER(MD5(?))) OR
+          (password IS NOT NULL AND password != '' AND (LOWER(password) = LOWER(MD5(?)) OR password = ?))
+        )
+        LIMIT 1
+      `, [username, password, password, password]);
+
+      const user = rows[0];
+      const disabled = user && ['Y', '1'].includes(String(user.account_disable || '').trim().toUpperCase());
+      if (!user || disabled) {
+        audit.record({ requestId: req.requestId, action: 'SETUP_ADMIN_LOGIN_FAILED', actor: username, clientIp: ip, outcome: 'denied' });
+        return res.status(401).json({ success: false, error: 'ชื่อผู้ใช้หรือรหัสผ่าน HOSxP ไม่ถูกต้อง หรือบัญชีนี้ถูกระงับการใช้งาน' });
+      }
+
+      const group = String(user.groupname || '').toLowerCase();
+      const right = String(user.accessright || '').toLowerCase();
+      const login = String(user.loginname || '').toLowerCase();
+      const isAdmin = login === 'admin' || login === 'administrator' || login === 'sa'
+        || group.includes('admin') || group.includes('it') || group.includes('system')
+        || right.includes('admin') || right.includes('sys_admin');
+
+      if (!isAdmin) {
+        audit.record({ requestId: req.requestId, action: 'SETUP_ADMIN_ACCESS_DENIED_NOT_ADMIN', actor: username, clientIp: ip, outcome: 'denied' });
+        return res.status(403).json({
+          success: false,
+          error: `บัญชี "${user.name || user.loginname}" ไม่มีสิทธิ์ระดับ Administrator ใน HOSxP (ต้องมีกลุ่มสิทธิ์ Admin หรือ IT)`
+        });
+      }
+
+      const token = crypto.randomBytes(32).toString('hex');
+      const now = Date.now();
+      setupAdminSessions.set(token, {
+        user: String(user.loginname),
+        displayName: String(user.name || user.loginname),
+        groupname: String(user.groupname || 'Administrator'),
+        createdAt: now,
+        lastActivity: now
+      });
+
+      const secure = requestIsSecure(req) ? '; Secure' : '';
+      res.set('Set-Cookie', `doctor_setup_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=28800${secure}`);
+      audit.record({ requestId: req.requestId, action: 'SETUP_ADMIN_LOGIN', actor: username, clientIp: ip, outcome: 'success' });
+      res.json({
+        success: true,
+        token,
+        user: String(user.loginname),
+        displayName: String(user.name || user.loginname),
+        groupname: String(user.groupname || 'Administrator')
+      });
+    } catch (error) {
+      console.error('[setup/auth] Login error:', error.message || error);
+      res.status(500).json({ success: false, error: 'ตรวจสอบสิทธิ์กับ HOSxP ไม่สำเร็จ: ' + (error.message || error) });
+    }
+  });
+
+  router.post('/api/setup/auth/logout', (req, res) => {
+    const cookie = String(req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith('doctor_setup_session='));
+    const token = cookie ? cookie.slice('doctor_setup_session='.length) : (req.get('x-setup-token') || '');
+    if (token) setupAdminSessions.delete(token);
+    res.set('Set-Cookie', 'doctor_setup_session=; Path=/; HttpOnly; Max-Age=0');
+    res.json({ success: true });
+  });
+
+  router.get('/api/setup/auth/session', (req, res) => {
+    const config = db.getConfig();
+    const session = getSetupAdminSession(req);
+    const isLocalClient = isLocal(req) && !req.get('x-forwarded-for');
+    res.json({
+      configured: !!config,
+      authenticated: Boolean(session || isLocalClient || !config),
+      isLocal: isLocalClient,
+      adminUser: session ? session.user : (isLocalClient ? 'server-console' : null),
+      displayName: session ? session.displayName : (isLocalClient ? 'ผู้ดูแลระบบ (Server Console)' : null),
+      groupname: session ? session.groupname : null
+    });
+  });
+
+  router.get('/api/setup/status', (req, res) => {
+    const config = db.getConfig();
+    const clientIp = requestClientIp(req);
+    const currentPort = getCurrentPort();
+    const session = getSetupAdminSession(req);
+    const isLocalClient = isLocal(req) && !req.get('x-forwarded-for');
+    const authenticated = Boolean(session || isLocalClient || !config);
+
+    res.json({
+      configured: !!config,
+      authenticated,
+      clientIp,
+      currentPort,
+      config: config ? {
+        port: config.port,
+        hospitalName: config.hospitalName || '',
+        hospitalCode: config.hospitalCode || '',
+        hosxp: authenticated ? {
+          host: config.hosxp?.host || '',
+          port: config.hosxp?.port || 3306,
+          database: config.hosxp?.database || '',
+          user: config.hosxp?.user || ''
+        } : {
+          host: config.hosxp?.host ? '***' : '',
+          port: config.hosxp?.port || 3306,
+          database: config.hosxp?.database || '',
+          user: config.hosxp?.user || ''
+        },
+        security: {
+          allowedLanSubnets: config.security?.allowedLanSubnets || ['127.0.0.1', '::1'],
+          allowInsecureEnrollment: config.security?.allowInsecureEnrollment !== false,
+          allowRemoteSetup: config.security?.allowRemoteSetup !== false
+        },
+        schema: {
+          creatinineLabCode: config.schema?.creatinineLabCode || '155',
+          searchCharset: config.schema?.searchCharset || 'tis620',
+          labTrendCodes: config.schema?.labTrendCodes || {}
+        }
+      } : null
+    });
+  });
+
+  router.get('/api/setup/companion/devices', localSetupOnly, (req, res) => {
+    const sessions = Array.from(companionSessions.values());
+    const now = Date.now();
+    const registered = companionDeviceRecords().map(device => {
+      const active = !device.revokedAt ? sessions.find(s => (s.deviceId === device.id || s.computer === device.name) && s.active && (now - s.timestamp <= 25000)) : null;
+      return {
+        id: device.id,
+        name: device.name,
+        createdAt: device.createdAt,
+        revokedAt: device.revokedAt || null,
+        isOnline: Boolean(active),
+        currentUser: active ? (active.user || '') : '',
+        clientIp: active?.clientIp || device.clientIp || '',
+        localIp: active?.localIp || device.localIp || ''
+      };
+    });
+
+    for (const session of sessions) {
+      if (session.active && (now - session.timestamp <= 25000)) {
+        const already = registered.some(d => !d.revokedAt && (d.id === session.deviceId || d.name === session.computer));
+        if (!already) {
+          registered.unshift({
+            id: session.deviceId || `session-${session.clientIp || 'device'}`,
+            name: session.computer || `Workstation ${session.localIp || session.clientIp}`,
+            createdAt: new Date(session.timestamp).toISOString(),
+            revokedAt: null,
+            isOnline: true,
+            currentUser: session.user || '',
+            clientIp: session.clientIp || '',
+            localIp: session.localIp || '',
+            isLegacy: !session.deviceId || session.deviceId === 'legacy'
+          });
+        }
+      }
+    }
+
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.json({ success: true, devices: registered });
+  });
+
+  router.post('/api/setup/companion/devices/:id/delete', localSetupOnly, (req, res) => {
+    try {
+      const config = db.getConfig();
+      if (config?.security?.companionDevices) {
+        const initial = config.security.companionDevices.length;
+        config.security.companionDevices = config.security.companionDevices.filter(d => d.id !== req.params.id);
+        if (config.security.companionDevices.length !== initial) {
+          persistConfig(config);
+          audit.record({ requestId: req.requestId, action: 'COMPANION_DEVICE_DELETED', actor: 'local-setup', outcome: 'success' });
+        }
+      }
+      res.json({ success: true });
+    } catch (_) {
+      res.status(500).json({ success: false, error: 'ลบรายการอุปกรณ์ไม่สำเร็จ' });
+    }
+  });
+
+  router.post('/api/setup/companion/devices/:id/revoke', localSetupOnly, (req, res) => {
+    try {
+      const config = db.getConfig();
+      const device = companionDeviceRecords(config).find(item => item.id === req.params.id);
+      if (!device) return res.status(404).json({ success: false, error: 'ไม่พบอุปกรณ์นี้' });
+      if (!device.revokedAt) {
+        device.revokedAt = new Date().toISOString();
+        persistConfig(config);
+        for (const [ip, session] of companionSessions) {
+          if (session.deviceId === device.id) companionSessions.delete(ip);
+        }
+        audit.record({ requestId: req.requestId, action: 'COMPANION_DEVICE_REVOKED', actor: 'local-setup', workstation: device.name, outcome: 'success' });
+      }
+      res.json({
+        success: true,
+        devices: companionDeviceRecords(config).map(item => ({
+          id: item.id, name: item.name, createdAt: item.createdAt, revokedAt: item.revokedAt || null
+        }))
+      });
+    } catch (_) {
+      res.status(500).json({ success: false, error: 'เพิกถอนอุปกรณ์ไม่สำเร็จ ตรวจสอบไฟล์ตั้งค่าระบบ' });
+    }
+  });
+
+  router.get('/api/setup/audit', localSetupOnly, (req, res) => {
+    try {
+      const result = audit.listEvents();
+      const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || '')) ? String(req.query.from) : '';
+      const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to || '')) ? String(req.query.to) : '';
+      const action = String(req.query.action || '').slice(0, 80);
+      const outcome = ['success', 'denied', 'error'].includes(String(req.query.outcome || '')) ? String(req.query.outcome) : '';
+      const q = String(req.query.q || '').trim().slice(0, 120).toLocaleLowerCase();
+      const filtered = result.events.filter(event => {
+        const localDate = new Date(event.at).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+        if (from && localDate < from) return false;
+        if (to && localDate > to) return false;
+        if (action && event.action !== action) return false;
+        if (outcome && event.outcome !== outcome) return false;
+        if (q && ![event.actor, event.workstation, event.client_ip, event.action, event.resource_type, event.resource_ref]
+          .some(value => String(value || '').toLocaleLowerCase().includes(q))) return false;
+        return true;
+      });
+      const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 200);
+      const offset = Math.min(Math.max(Number.parseInt(req.query.offset, 10) || 0, 0), 1000000);
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.json({
+        success: true,
+        events: filtered.slice(offset, offset + limit),
+        total: filtered.length,
+        offset,
+        limit,
+        sources: {
+          sqlite: result.sqliteCount,
+          sqliteAvailable: result.sqliteAvailable,
+          sqliteTruncated: result.sqliteTruncated,
+          jsonl: result.fallbackCount,
+          jsonlAvailable: result.fallbackAvailable,
+          jsonlTruncated: result.fallbackTruncated
+        },
+        productVersion,
+        build: productBuild
+      });
+    } catch (error) {
+      console.error('[Audit] viewer could not read logs:', error.code || error.name || 'error');
+      res.status(500).json({ success: false, error: 'อ่านประวัติระบบไม่สำเร็จ ตรวจสอบไฟล์ audit log และสิทธิ์เข้าถึง' });
+    }
+  });
+
+  router.post('/api/setup/test-database', localSetupOnly, async (req, res) => {
+    try {
+      const settings = req.body?.hosxp || {};
+      if (!settings.host || !settings.database || !settings.user) {
+        return res.status(400).json({ success: false, error: 'กรอก Host, Database และ User ให้ครบ' });
+      }
+      const previous = db.getConfig();
+      if (!settings.password && previous?.hosxp?.password) settings.password = previous.hosxp.password;
+      res.json(await db.testConnection(settings));
+    } catch (error) {
+      res.status(400).json({ success: false, error: `ตรวจสอบฐานข้อมูลไม่ผ่าน: ${error.message}`, readOnly: false, grantDetails: error.grantCheck || null });
+    }
+  });
+
+  router.post('/api/setup/save', localSetupOnly, async (req, res) => {
+    try {
+      const body = req.body || {};
+      const old = db.getConfig();
+      const h = body.hosxp || {};
+      if (!h.host || !h.database || !h.user) return res.status(400).json({ success: false, error: 'กรอกค่าฐานข้อมูล HOSxP ให้ครบ' });
+      if (!h.password && old?.hosxp?.password) h.password = old.hosxp.password;
+      const dbCheck = await db.testConnection(h);
+      const parsedAllow = String(body.allowedLanSubnets || '127.0.0.1,::1')
+        .split(/[,;\s]+/)
+        .map(item => item.trim().replace(/^[;,]+|[;,]+$/g, ''))
+        .filter(Boolean)
+        .map(item => (/^\d{1,3}(\.\d{1,3}){1,2}$/.test(item) ? `${item}.` : item));
+      const allow = Array.from(new Set(['127.0.0.1', '::1', ...parsedAllow]));
+      const config = {
+        port: Math.min(Math.max(Number(body.port) || 3030, 1), 65535),
+        hospitalName: String(body.hospitalName || '').trim().slice(0, 120),
+        hospitalCode: String(body.hospitalCode || '').trim().slice(0, 20),
+        hosxp: {
+          host: String(h.host).trim(),
+          port: Number(h.port) || 3306,
+          database: String(h.database).trim(),
+          user: String(h.user).trim(),
+          password: String(h.password || ''),
+          connectionLimit: 10
+        },
+        security: {
+          allowedLanSubnets: allow,
+          allowInsecureEnrollment: body.allowInsecureEnrollment !== undefined ? Boolean(body.allowInsecureEnrollment) : true,
+          allowRemoteSetup: body.allowRemoteSetup !== undefined ? Boolean(body.allowRemoteSetup) : (old?.security?.allowRemoteSetup !== false),
+          apiKey: old?.security?.apiKey || '',
+          companionToken: old?.security?.companionToken || crypto.randomBytes(32).toString('hex'),
+          companionDevices: old?.security?.companionDevices || [],
+          auditHashKey: old?.security?.auditHashKey || crypto.randomBytes(32).toString('hex')
+        },
+        schema: {
+          creatinineLabCode: String(body.creatinineLabCode || old?.schema?.creatinineLabCode || '155').trim(),
+          searchCharset: ['tis620', 'utf8mb4'].includes(String(body.searchCharset).toLowerCase()) ? String(body.searchCharset).toLowerCase() : (old?.schema?.searchCharset || 'tis620'),
+          labTrendCodes: (() => {
+            const submitted = body.labTrendCodes || {};
+            const previous = old?.schema?.labTrendCodes || {};
+            const result = {};
+            for (const key of ['ldl', 'hct', 'platelet', 'uacr', 'potassium', 'sodium', 'bun', 'ast', 'alt', 'uric']) {
+              if (submitted[key] !== undefined && String(submitted[key]).trim()) {
+                result[key] = [...new Set(String(submitted[key]).split(',').map(code => code.trim()).filter(code => /^[A-Za-z0-9._-]{1,30}$/.test(code)))].slice(0, 20);
+              } else if (Array.isArray(previous[key]) && previous[key].length > 0) {
+                result[key] = previous[key];
+              } else {
+                result[key] = [];
+              }
+            }
+            return result;
+          })()
+        }
+      };
+      await db.closePool();
+      fs.mkdirSync(path.dirname(db.CONFIG_PATH), { recursive: true });
+      persistConfig(config);
+      audit.record({ action: old ? 'SETUP_UPDATED' : 'SETUP_INITIALIZED', actor: 'local-setup', outcome: 'success' });
+      const portChanged = getCurrentPort() !== config.port;
+      res.json({
+        success: true,
+        message: portChanged ? 'บันทึกค่าแล้ว กำลังเปลี่ยนพอร์ตบริการ' : 'บันทึกค่าและเริ่มระบบเรียบร้อย',
+        port: config.port,
+        restartRequired: portChanged,
+        databaseReadOnly: dbCheck.readOnly,
+        productVersion,
+        build: productBuild
+      });
+      if (portChanged && typeof restartServerOnPort === 'function') {
+        setTimeout(() => restartServerOnPort(config.port), 500);
+      }
+    } catch (error) {
+      audit.record({ requestId: req.requestId, action: 'SETUP_UPDATE', actor: 'local-setup', outcome: 'denied' });
+      res.status(400).json({ success: false, error: `บันทึกการตั้งค่าไม่สำเร็จ: ${error.message}`, grantDetails: error.grantCheck || null });
+    }
+  });
+
+  return router;
+}
+
+module.exports = { createSetupRouter };

@@ -1,0 +1,579 @@
+/* ─── การ์ดแจ้งเตือนกลับมาตรวจซ้ำที่ห้องฉุกเฉิน (ER Revisit 48 ชม.) ─── */
+.er-revisit-banner {
+  background: #fff1f2;
+  border: 1.5px solid #f43f5e;
+  border-radius: 11px;
+  padding: 9px 12px;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(244, 63, 94, 0.12);
+  animation: erPulse 2.5s infinite ease-in-out;
+}
+@keyframes erPulse {
+  0%, 100% { border-color: #f43f5e; box-shadow: 0 2px 8px rgba(244, 63, 94, 0.12); }
+  50% { border-color: #e11d48; box-shadow: 0 4px 14px rgba(225, 29, 72, 0.28); }
+}
+.er-revisit-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.er-revisit-icon {
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.er-revisit-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+.er-revisit-title {
+  font-size: 12.5px;
+  color: #9f1239;
+  font-weight: 800;
+}
+.er-hours-badge {
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 750;
+  padding: 1.5px 7px;
+  border-radius: 10px;
+  white-space: nowrap;
+  letter-spacing: 0.2px;
+}
+.er-revisit-detail {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #fecdd3;
+  font-size: 11.5px;
+  color: #881337;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+
+/* ─── Alert Toast Notification System (โมเดล รพ.บ้านด่านลานหอย) ─── */
+.toast-container {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.app-notice-region{position:fixed;left:50%;top:18px;z-index:100500;display:grid;gap:8px;width:min(460px,calc(100vw - 28px));transform:translateX(-50%);pointer-events:none}
+.app-notice{display:grid;grid-template-columns:34px 1fr 28px;align-items:center;gap:10px;padding:12px 14px;background:#fff;border:1px solid #dce5ee;border-radius:14px;box-shadow:0 14px 38px #142b3b24;pointer-events:auto;animation:noticeIn .22s ease-out}
+.app-notice-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:11px;background:#e8f5f3;font-size:16px}
+.app-notice-message{color:#284057;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.app-notice-close{width:26px;height:26px;border:0;border-radius:8px;background:#f1f5f9;color:#64748b;font-size:17px;cursor:pointer}
+.app-notice-warning .app-notice-icon{background:#fff4d8}.app-notice-error .app-notice-icon{background:#ffeded}.app-notice-success .app-notice-icon{background:#e7f8ee}.app-notice-info .app-notice-icon{background:#eaf4ff;color:#2563a6}
+.app-notice-exit{opacity:0;transform:translateY(-8px);transition:opacity .2s ease,transform .2s ease}
+@keyframes noticeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+
+.alert-toast {
+  pointer-events: auto;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
+  border-left: 5px solid #0f766e;
+  overflow: hidden;
+  animation: toastSlideDown 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.25s ease;
+  position: relative;
+  border-top: 1px solid #f1f5f9;
+  border-right: 1px solid #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+@keyframes toastSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-closing {
+  opacity: 0 !important;
+  transform: translateY(-20px) scale(0.95) !important;
+  transition: all 0.25s ease !important;
+}
+
+.alert-toast.toast-danger {
+  border-left-color: #dc2626;
+  background: linear-gradient(to right, #fff5f5, #ffffff 35%);
+}
+
+.alert-toast.toast-warning {
+  border-left-color: #d97706;
+  background: linear-gradient(to right, #fffbeb, #ffffff 35%);
+}
+
+.alert-toast.toast-success {
+  border-left-color: #059669;
+  background: linear-gradient(to right, #f0fdf4, #ffffff 35%);
+}
+
+.alert-toast.toast-info {
+  border-left-color: #0284c7;
+  background: linear-gradient(to right, #f0f9ff, #ffffff 35%);
+}
+
+.toast-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px 6px 14px;
+}
+
+.toast-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toast-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.toast-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.toast-meta {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.toast-close {
+  background: transparent;
+  border: none;
+  font-size: 16px;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 3px 6px;
+  line-height: 1;
+  border-radius: 4px;
+  transition: all 0.15s;
+}
+.toast-close:hover {
+  color: #1e293b;
+  background: #f1f5f9;
+}
+
+.toast-body {
+  padding: 4px 14px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.toast-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.toast-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.tag-red {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.tag-amber {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.tag-green {
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.tag-blue {
+  background: #e0f2fe;
+  color: #075985;
+  border: 1px solid #bae6fd;
+}
+
+.tag-purple {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border: 1px solid #e9d5ff;
+}
+
+.toast-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.btn-toast-link {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-toast-link:hover {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
+.toast-progress-bar {
+  height: 3px;
+  background: #0f766e;
+  width: 100%;
+  transform-origin: left;
+  animation: toastProgress 5.5s linear forwards;
+}
+
+@keyframes toastProgress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+
+/* ─── IPD Readmission within 28 days Banner ─── */
+.readmission-banner {
+  background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%);
+  border: 1.5px solid #a5b4fc;
+  border-left: 5px solid #6366f1;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 8px 12px 10px 12px;
+  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.1);
+  animation: slideDown 0.25s ease-out;
+}
+.readmission-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.readmission-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+.readmission-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+.readmission-title {
+  font-size: 13.5px;
+  color: #312e81;
+  font-weight: 700;
+}
+.readmission-days-badge {
+  background: #4f46e5;
+  color: #ffffff;
+  padding: 2.5px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.readmission-body {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #c7d2fe;
+}
+.readmission-detail {
+  font-size: 12px;
+  color: #3730a3;
+  line-height: 1.55;
+}
+
+/* ─── Chronic Care Gap Banner ─── */
+.care-gap-banner {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1.5px solid #fcd34d;
+  border-left: 5px solid #d97706;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 8px 12px 10px 12px;
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.1);
+  animation: slideDown 0.25s ease-out;
+}
+.care-gap-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.care-gap-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+.care-gap-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+.care-gap-title {
+  font-size: 13.5px;
+  color: #78350f;
+  font-weight: 700;
+}
+.care-gap-count-badge {
+  background: #b45309;
+  color: #ffffff;
+  padding: 2.5px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.care-gap-body {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #fde68a;
+}
+.care-gap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.care-gap-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #78350f;
+  line-height: 1.45;
+  padding: 4px 6px;
+  background: rgba(254, 240, 138, 0.25);
+  border-radius: 6px;
+}
+.care-gap-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.care-gap-tag {
+  background: #fef08a;
+  border: 1px solid #eab308;
+  color: #854d0e;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 10.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.btn-gap-chart {
+  background: #fff;
+  border: 1px solid #d97706;
+  color: #b45309;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 12px;
+  padding: 2px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+.btn-gap-chart:hover {
+  background: #fef3c7;
+  border-color: #b45309;
+  color: #92400e;
+}
+
+
+/* ─── Disease-Specific Clinical Alert Banners (Sepsis & Dengue) ─── */
+.clinical-alert-banner {
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 8px 12px 10px 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  animation: slideDown 0.25s ease-out;
+  transition: all 0.2s ease;
+}
+.alert-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.disease-alert-banner .alert-icon {
+  font-size: 20px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.alert-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  gap: 8px;
+}
+.alert-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.alert-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+.alert-body {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.alert-message {
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+.alert-criteria-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.alert-pill.met {
+  background: #fee2e2;
+  border: 1px solid #f87171;
+  color: #991b1b;
+}
+.alert-pill.normal {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+}
+.alert-guidance-box {
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  border-left: 4px solid #0f766e;
+  color: #0f172a;
+}
+
+/* Sepsis Theme */
+.sepsis-banner.critical {
+  background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%);
+  border: 1.5px solid #f87171;
+  border-left: 5px solid #dc2626;
+  animation: erPulse 2s infinite ease-in-out;
+}
+.sepsis-banner.critical .alert-title {
+  color: #991b1b;
+}
+.sepsis-banner.critical .alert-badge {
+  background: #dc2626;
+  color: #ffffff;
+}
+.sepsis-banner.critical .alert-guidance-box {
+  border-left-color: #dc2626;
+  background: #ffffff;
+}
+
+.sepsis-banner.warning {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1.5px solid #fcd34d;
+  border-left: 5px solid #d97706;
+}
+.sepsis-banner.warning .alert-title {
+  color: #92400e;
+}
+.sepsis-banner.warning .alert-badge {
+  background: #d97706;
+  color: #ffffff;
+}
+.sepsis-banner.warning .alert-guidance-box {
+  border-left-color: #d97706;
+  background: #ffffff;
+}
+
+/* Dengue Theme */
+.dengue-banner.critical {
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  border: 1.5px solid #fb7185;
+  border-left: 5px solid #e11d48;
+  animation: erPulse 2.5s infinite ease-in-out;
+}
+.dengue-banner.critical .alert-title {
+  color: #9f1239;
+}
+.dengue-banner.critical .alert-badge {
+  background: #e11d48;
+  color: #ffffff;
+}
+.dengue-banner.critical .alert-guidance-box {
+  border-left-color: #e11d48;
+  background: #ffffff;
+}
+
+.dengue-banner.warning {
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border: 1.5px solid #fdba74;
+  border-left: 5px solid #ea580c;
+}
+.dengue-banner.warning .alert-title {
+  color: #9a3412;
+}
+.dengue-banner.warning .alert-badge {
+  background: #ea580c;
+  color: #ffffff;
+}
+.dengue-banner.warning .alert-guidance-box {
+  border-left-color: #ea580c;
+  background: #ffffff;
+}
+

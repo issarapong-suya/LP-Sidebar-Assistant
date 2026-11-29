@@ -614,7 +614,7 @@ async function loadSetupStatus() {
       }
     }
 
-    // กำหนดพอร์ตบริการจาก config เดิม หรือพอร์ตที่ server กำลังใช้งานอยู่จริง (เช่น 3031)
+    // กำหนดพอร์ตบริการจาก config เดิม หรือพอร์ตที่ server กำลังใช้งานอยู่จริง (เช่น 3030)
     el('serverPort').value = config?.port || currentPort || 3030;
 
     if (!config) return;
