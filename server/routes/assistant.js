@@ -9,6 +9,8 @@ const { getPool, getConfig } = require('../db');
 const auditLog = require('../audit-log');
 const router = express.Router();
 const activePatients = new Map();
+const sseClients = new Map();
+const COMPANION_SESSION_TTL_MS = 35000;
 const loginAttempts = new Map();
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
@@ -149,21 +151,48 @@ router.post('/auth/logout', (req, res) => {
   res.json({ success: true });
 });
 
-router.get('/sync-patient', (req, res) => {
-  const ip = clientIp(req);
+function buildSyncPayloadForIp(ip, req = null, res = null) {
   const state = activePatients.get(ip) || (ip === '127.0.0.1' ? activePatients.get('127.0.0.1') : null);
-  const alive = state && state.session_active && Date.now() - state.timestamp < 15000;
+  const alive = Boolean(state && state.session_active && Date.now() - state.timestamp < COMPANION_SESSION_TTL_MS);
   let manual = null;
-  if (alive) {
-    manual = req.app.get('clearManualSession')(req, res);
-    if (manual) auditLog.record({ requestId: req.requestId, action: 'HOSXP_MANUAL_SESSION_REPLACED_BY_COMPANION', actor: manual.user, workstation: state.computer, clientIp: ip, outcome: 'success' });
-  } else {
-    manual = req.app.get('getManualSession')(req, false);
+  if (req) {
+    if (alive) {
+      const clearManual = req.app?.get('clearManualSession');
+      if (typeof clearManual === 'function') {
+        manual = clearManual(req, res && !res.headersSent ? res : null);
+        if (manual) {
+          auditLog.record({
+            requestId: req.requestId,
+            action: 'HOSXP_MANUAL_SESSION_REPLACED_BY_COMPANION',
+            actor: manual.user,
+            workstation: state.computer,
+            clientIp: ip,
+            outcome: 'success'
+          });
+        }
+      }
+    } else {
+      const getManual = req.app?.get('getManualSession');
+      if (typeof getManual === 'function') {
+        manual = getManual(req, false);
+      }
+    }
   }
-  if (manual) {
-    return res.json({ vn: null, hn: null, user: manual.displayName || manual.user, live_diag: '', last_click_id: 0, last_click_vn: '', isLive: false, sessionActive: true, authMode: 'manual', timestamp: Date.now() });
+  if (manual && !alive) {
+    return {
+      vn: null,
+      hn: null,
+      user: manual.displayName || manual.user,
+      live_diag: '',
+      last_click_id: 0,
+      last_click_vn: '',
+      isLive: false,
+      sessionActive: true,
+      authMode: 'manual',
+      timestamp: Date.now()
+    };
   }
-  res.json({
+  return {
     vn: alive ? state.vn || null : null,
     hn: alive ? state.hn || null : null,
     user: alive ? state.user || '' : '',
@@ -174,7 +203,77 @@ router.get('/sync-patient', (req, res) => {
     sessionActive: !!alive,
     authMode: alive ? 'companion' : '',
     timestamp: Date.now()
-  });
+  };
+}
+
+function sendSseSync(res, payload) {
+  try {
+    res.write(`event: sync\ndata: ${JSON.stringify(payload)}\n\n`);
+    if (typeof res.flush === 'function') res.flush();
+  } catch (_) {
+    // Client disconnected; cleanup will run on 'close'.
+  }
+}
+
+function pushSyncToIp(ip) {
+  const targets = new Set();
+  const direct = sseClients.get(ip);
+  if (direct) {
+    for (const clientRes of direct) targets.add(clientRes);
+  }
+  if (ip === '127.0.0.1') {
+    const local = sseClients.get('127.0.0.1');
+    if (local) {
+      for (const clientRes of local) targets.add(clientRes);
+    }
+  }
+  if (targets.size === 0) return;
+  for (const clientRes of targets) {
+    if (clientRes.writableEnded || clientRes.destroyed) continue;
+    const payload = buildSyncPayloadForIp(ip, clientRes.req || null, null);
+    sendSseSync(clientRes, payload);
+  }
+}
+
+router.get('/sync-patient', (req, res) => {
+  const ip = clientIp(req);
+  res.json(buildSyncPayloadForIp(ip, req, res));
+});
+
+router.get('/sync-stream', (req, res) => {
+  const ip = clientIp(req);
+  const initialPayload = buildSyncPayloadForIp(ip, req, res);
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  if (!sseClients.has(ip)) sseClients.set(ip, new Set());
+  sseClients.get(ip).add(res);
+
+  sendSseSync(res, initialPayload);
+
+  const keepaliveTimer = setInterval(() => {
+    if (res.writableEnded || res.destroyed) return;
+    try {
+      res.write(': keepalive\n\n');
+      if (typeof res.flush === 'function') res.flush();
+    } catch (_) {}
+  }, 20000);
+  if (typeof keepaliveTimer.unref === 'function') keepaliveTimer.unref();
+
+  const cleanup = () => {
+    clearInterval(keepaliveTimer);
+    const set = sseClients.get(ip);
+    if (set) {
+      set.delete(res);
+      if (set.size === 0) sseClients.delete(ip);
+    }
+  };
+  req.on('close', cleanup);
+  res.on('close', cleanup);
 });
 
 router.post('/notify-patient', express.json({ limit: '32kb' }), (req, res) => {
@@ -237,6 +336,7 @@ router.post('/notify-patient', express.json({ limit: '32kb' }), (req, res) => {
     sessions.delete(ip);
   }
   if (ip === '127.0.0.1') activePatients.set('127.0.0.1', state);
+  pushSyncToIp(ip);
   if (sessionChanged) auditLog.record({ requestId: req.requestId, action: sessionActive ? 'HOSXP_SESSION_STARTED' : 'HOSXP_SESSION_ENDED', actor: state.user || previous.user, workstation: state.computer, clientIp: ip, outcome: 'success' });
   if (patientChanged && (previous.vn || previous.hn || state.vn || state.hn)) auditLog.record({ requestId: req.requestId, action: state.vn || state.hn ? 'PATIENT_CONTEXT_SELECTED' : 'PATIENT_CONTEXT_CLEARED', actor: state.user || previous.user, workstation: state.computer || previous.computer, clientIp: ip, resourceType: state.vn || previous.vn ? 'visit' : 'patient', resourceRef: state.vn || previous.vn || state.hn || previous.hn, outcome: 'success' });
   res.json({ success: true, vn: state.vn, timestamp: state.timestamp, last_click_id: state.last_click_id });
@@ -1210,7 +1310,7 @@ router.post('/feedback', express.json({ limit: '64kb' }), async (req, res) => {
     message: message.slice(0, 2000),
     contact: String(body.contact || '').trim().slice(0, 100),
     user: req.assistantSession?.user || body.user || 'Guest',
-    version: `${req.app?.get('productVersion') || 'v1'} · Build ${req.app?.get('productBuild') || '20261109.01'}`,
+    version: `${req.app?.get('productVersion') || 'v1'} · Build ${req.app?.get('productBuild') || '20261130.01'}`,
     currentTab: String(body.currentTab || '').slice(0, 80),
     clientIp: ip
   };

@@ -13,7 +13,7 @@ const app = express();
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
 const PRODUCT_VERSION = '1';
-const PRODUCT_BUILD = '20261109.01';
+const PRODUCT_BUILD = '20261130.01';
 const companionSessions = new Map();
 const manualSessions = new Map();
 const setupAdminSessions = new Map();
@@ -1018,53 +1018,7 @@ app.get('/install/companion.exe', installNetworkOnly, (req, res) => {
 
 app.use('/install', installNetworkOnly, express.static(path.join(PUBLIC, 'install')));
 
-app.use('/api', (req, res, next) => {
-  // Patient lookup results must always reflect the current database response,
-  // never a cached empty result from an earlier search attempt.
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-  res.set('Pragma', 'no-cache');
-  const config = db.getConfig();
-  if (!config) return res.status(503).json({ success: false, error: 'ยังไม่ได้ตั้งค่าระบบ กรุณาเปิดหน้า Setup บนเครื่อง Server' });
-  if (!isAllowed(req, config)) {
-    audit.record({ requestId: req.requestId, action: 'API_ACCESS_DENIED', clientIp: requestClientIp(req), outcome: 'denied' });
-    return res.status(403).json({ success: false, error: 'เครื่องนี้ไม่ได้อยู่ในวงเครือข่ายที่อนุญาต' });
-  }
-  // These endpoints carry Companion's short-lived HOSxP session heartbeat, report lock state, or submit feedback.
-  if (req.path.endsWith('/sync-patient') || req.path.endsWith('/notify-patient') || req.path.endsWith('/version') || req.path.endsWith('/auth/login') || req.path.endsWith('/auth/logout') || req.path.endsWith('/feedback')) return next();
-  const clientIp = requestClientIp(req);
-  const companion = companionSessions.get(clientIp);
-  if (companion?.active && Date.now() - companion.timestamp <= 15000) {
-    const replacedManual = clearManualSession(req, res);
-    if (replacedManual) audit.record({ requestId: req.requestId, action: 'HOSXP_MANUAL_SESSION_REPLACED_BY_COMPANION', actor: replacedManual.user, workstation: companion.computer, clientIp, outcome: 'success' });
-    req.assistantSession = { ...companion, authType: 'companion' };
-    return next();
-  }
-  const manual = getManualSession(req, true);
-  if (manual) {
-    req.assistantSession = { user: manual.user, displayName: manual.displayName, authType: 'manual' };
-    return next();
-  }
-  if (!companion || !companion.active || Date.now() - companion.timestamp > 15000) {
-    audit.record({ requestId: req.requestId, action: 'API_SESSION_REQUIRED', clientIp: requestClientIp(req), outcome: 'denied' });
-    return res.status(423).json({ success: false, locked: true, error: 'ต้องเปิดและเข้าสู่ระบบ HOSxP พร้อม Companion ก่อนใช้งาน' });
-  }
-  req.assistantSession = { ...companion, authType: 'companion' };
-  next();
-});
-
-// All clinical endpoints are owned by this product; no Paperless or Writer routes are mounted.
-const assistantApi = require('./routes/assistant');
-app.set('companionSessions', companionSessions);
-app.set('manualSessions', manualSessions);
-app.set('getManualSession', getManualSession);
-app.set('clearManualSession', clearManualSession);
-app.set('setSessionCookie', setSessionCookie);
-app.set('requestClientIp', requestClientIp);
-app.set('requestIsSecure', requestIsSecure);
-app.set('productVersion', PRODUCT_VERSION);
-app.set('productBuild', PRODUCT_BUILD);
-app.set('companionToken', () => db.getConfig()?.security?.companionToken || '');
-app.set('authenticateCompanionToken', (providedToken, clientIp) => {
+function authenticateCompanionToken(providedToken, clientIp) {
   const normalized = String(providedToken || '').trim().toLowerCase();
   const config = db.getConfig() || {};
   const sharedToken = String(config.security?.companionToken || '').toLowerCase();
@@ -1091,7 +1045,67 @@ app.set('authenticateCompanionToken', (providedToken, clientIp) => {
     }
   }
   return { valid: false };
+}
+
+app.use('/api', (req, res, next) => {
+  // Patient lookup results must always reflect the current database response,
+  // never a cached empty result from an earlier search attempt.
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.set('Pragma', 'no-cache');
+  const config = db.getConfig();
+  if (!config) return res.status(503).json({ success: false, error: 'ยังไม่ได้ตั้งค่าระบบ กรุณาเปิดหน้า Setup บนเครื่อง Server' });
+  if (!isAllowed(req, config)) {
+    audit.record({ requestId: req.requestId, action: 'API_ACCESS_DENIED', clientIp: requestClientIp(req), outcome: 'denied' });
+    return res.status(403).json({ success: false, error: 'เครื่องนี้ไม่ได้อยู่ในวงเครือข่ายที่อนุญาต' });
+  }
+  // These endpoints carry Companion's short-lived HOSxP session heartbeat, report lock state, or submit feedback.
+  if (req.path.endsWith('/sync-patient') || req.path.endsWith('/sync-stream') || req.path.endsWith('/notify-patient') || req.path.endsWith('/version') || req.path.endsWith('/auth/login') || req.path.endsWith('/auth/logout') || req.path.endsWith('/feedback')) return next();
+  const clientIp = requestClientIp(req);
+  const companion = companionSessions.get(clientIp);
+  if (companion?.active && Date.now() - companion.timestamp <= 35000) {
+    const replacedManual = clearManualSession(req, res);
+    if (replacedManual) audit.record({ requestId: req.requestId, action: 'HOSXP_MANUAL_SESSION_REPLACED_BY_COMPANION', actor: replacedManual.user, workstation: companion.computer, clientIp, outcome: 'success' });
+    req.assistantSession = { ...companion, authType: 'companion' };
+    return next();
+  }
+  const manual = getManualSession(req, true);
+  if (manual) {
+    req.assistantSession = { user: manual.user, displayName: manual.displayName, authType: 'manual' };
+    return next();
+  }
+  const companionToken = String(req.get('x-companion-token') || '').trim();
+  if (companionToken) {
+    const auth = authenticateCompanionToken(companionToken, clientIp);
+    if (auth.valid) {
+      req.assistantSession = {
+        user: companion?.user || auth.deviceName || 'companion',
+        computer: companion?.computer || auth.deviceName || '',
+        authType: 'companion-token'
+      };
+      return next();
+    }
+  }
+  if (!companion || !companion.active || Date.now() - companion.timestamp > 35000) {
+    audit.record({ requestId: req.requestId, action: 'API_SESSION_REQUIRED', clientIp: requestClientIp(req), outcome: 'denied' });
+    return res.status(423).json({ success: false, locked: true, error: 'ต้องเปิดและเข้าสู่ระบบ HOSxP พร้อม Companion ก่อนใช้งาน' });
+  }
+  req.assistantSession = { ...companion, authType: 'companion' };
+  next();
 });
+
+// All clinical endpoints are owned by this product; no Paperless or Writer routes are mounted.
+const assistantApi = require('./routes/assistant');
+app.set('companionSessions', companionSessions);
+app.set('manualSessions', manualSessions);
+app.set('getManualSession', getManualSession);
+app.set('clearManualSession', clearManualSession);
+app.set('setSessionCookie', setSessionCookie);
+app.set('requestClientIp', requestClientIp);
+app.set('requestIsSecure', requestIsSecure);
+app.set('productVersion', PRODUCT_VERSION);
+app.set('productBuild', PRODUCT_BUILD);
+app.set('companionToken', () => db.getConfig()?.security?.companionToken || '');
+app.set('authenticateCompanionToken', authenticateCompanionToken);
 app.use('/api/assistant', assistantApi);
 app.use('/api', assistantApi);
 

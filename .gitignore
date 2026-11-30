@@ -23,7 +23,7 @@ companion/*.exe
 # Only distribute the compiled companion release
 companion/dist/*
 !companion/dist/config.json
-!companion/dist/DoctorAssistantCompanion_v1_build20261109.01.exe
+!companion/dist/DoctorAssistantCompanion_v1_build20261130.01.exe
 
 # Python local environments
 **/.venv/
