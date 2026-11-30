@@ -241,6 +241,7 @@ function apiAccessGate(req, res, next) {
   }
   if (
     req.path.endsWith('/sync-patient') ||
+    req.path.endsWith('/sync-stream') ||
     req.path.endsWith('/notify-patient') ||
     req.path.endsWith('/version') ||
     req.path.endsWith('/auth/login') ||
@@ -251,7 +252,7 @@ function apiAccessGate(req, res, next) {
   }
   const clientIp = requestClientIp(req);
   const companion = companionSessions.get(clientIp);
-  if (companion?.active && Date.now() - companion.timestamp <= 15000) {
+  if (companion?.active && Date.now() - companion.timestamp <= 35000) {
     const replacedManual = clearManualSession(req, res);
     if (replacedManual) {
       audit.record({
@@ -270,6 +271,18 @@ function apiAccessGate(req, res, next) {
   if (manual) {
     req.assistantSession = { user: manual.user, displayName: manual.displayName, authType: 'manual' };
     return next();
+  }
+  const companionToken = String(req.get('x-companion-token') || '').trim();
+  if (companionToken) {
+    const auth = authenticateCompanionToken(companionToken, clientIp);
+    if (auth.valid) {
+      req.assistantSession = {
+        user: companion?.user || auth.deviceName || 'companion',
+        computer: companion?.computer || auth.deviceName || '',
+        authType: 'companion-token'
+      };
+      return next();
+    }
   }
   audit.record({ requestId: req.requestId, action: 'API_SESSION_REQUIRED', clientIp, outcome: 'denied' });
   return res.status(423).json({ success: false, locked: true, error: 'ต้องเปิดและเข้าสู่ระบบ HOSxP พร้อม Companion ก่อนใช้งาน' });

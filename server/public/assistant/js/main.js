@@ -116,11 +116,22 @@ document.addEventListener('DOMContentLoaded', () => {
     checkActiveSessionOnce();
   }
 
-  // เริ่ม Polling เช็คคนไข้ปัจจุบันจาก HOSxP Real-Time (ทุก 1.0 วิ)
+  // เริ่ม Real-Time SSE + Backup Polling เช็คคนไข้ปัจจุบันจาก HOSxP
   startActiveSessionPolling();
 
-  // เมื่อหน้าต่างได้รับ Focus ให้เช็คซิงค์ทันที
+  // เมื่อหน้าต่างได้รับ Focus หรือกลับมาแสดงผล ให้เช็คซิงค์ทันที
   window.addEventListener('focus', checkActiveSessionOnce);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkActiveSessionOnce();
+    }
+  });
+  window.addEventListener('beforeunload', () => {
+    if (state.syncEventSource) {
+      try { state.syncEventSource.close(); } catch (_) {}
+      state.syncEventSource = null;
+    }
+  });
 
   // ปุ่ม Refresh: รีเซ็ตโหมดค้นหาเอง และดึงคนไข้ปัจจุบันจาก HOSxP ทันที
   document.getElementById('btnRefresh')?.addEventListener('click', () => {
@@ -200,71 +211,137 @@ document.addEventListener('DOMContentLoaded', () => {
   setupFontScaler();
 });
 
-// ─── 2. Polling คอยตรวจว่าแพทย์เปลี่ยนคนไข้ใน HOSxP หรือไม่ ───
+// ─── 2. Real-Time SSE + Backup Polling คอยตรวจว่าแพทย์เปลี่ยนคนไข้ใน HOSxP หรือไม่ ───
+function connectSyncStream() {
+  if (typeof EventSource !== 'function') return;
+  if (state.syncReconnectTimer) {
+    clearTimeout(state.syncReconnectTimer);
+    state.syncReconnectTimer = null;
+  }
+  if (state.syncEventSource) {
+    try { state.syncEventSource.close(); } catch (_) {}
+    state.syncEventSource = null;
+  }
+  try {
+    const es = new EventSource('/api/sync-stream');
+    state.syncEventSource = es;
+    es.addEventListener('sync', (ev) => {
+      try {
+        handleSyncData(JSON.parse(ev.data));
+      } catch (err) {
+        console.warn('[Assistant] Invalid SSE sync payload:', err);
+      }
+    });
+    es.onerror = () => {
+      if (state.syncEventSource === es) {
+        try { es.close(); } catch (_) {}
+        state.syncEventSource = null;
+      }
+      if (!state.syncReconnectTimer) {
+        state.syncReconnectTimer = setTimeout(() => {
+          state.syncReconnectTimer = null;
+          connectSyncStream();
+        }, 3000);
+      }
+    };
+  } catch (err) {
+    console.warn('[Assistant] SSE connect error:', err);
+    if (!state.syncReconnectTimer) {
+      state.syncReconnectTimer = setTimeout(() => {
+        state.syncReconnectTimer = null;
+        connectSyncStream();
+      }, 3000);
+    }
+  }
+}
+
 function startActiveSessionPolling() {
+  connectSyncStream();
   if (state.pollTimer) clearInterval(state.pollTimer);
-  state.pollTimer = setInterval(checkActiveSessionOnce, 1000);
+  state.pollTimer = setInterval(checkActiveSessionOnce, 4000);
+}
+
+function handleSyncData(data) {
+  if (!data) return;
+  if (data.sessionActive) {
+    state.consecutiveInactivePolls = 0;
+    state.lastSessionHeartbeatAt = Date.now();
+    setAssistantSessionActive(true, data.user || '', data.authMode || '');
+  } else if (state.assistantSessionActive) {
+    state.consecutiveInactivePolls += 1;
+    if (state.consecutiveInactivePolls >= 2) {
+      setAssistantSessionActive(false, '', '');
+      setSyncState(false, 'รอ HOSxP');
+    }
+    return;
+  } else {
+    state.consecutiveInactivePolls = 0;
+    setAssistantSessionActive(false, '', '');
+    setSyncState(false, 'รอ HOSxP');
+    return;
+  }
+
+  if (data.authMode === 'manual') { setSyncState(true, 'เข้าสู่ระบบแล้ว'); return; }
+
+  // 1. ตรวจจับการกดไอคอนพี่หมอบน HOSxP โดยตรง (Event-driven Click Tracking)
+  const isIconClick = (data.last_click_id && data.last_click_id > state.lastHandledClickId);
+  if (isIconClick) {
+    state.lastHandledClickId = data.last_click_id;
+    state.isManualSearchActive = false; // ยกเลิกสถานะค้นหาเองทันทีเมื่อคลิกไอคอนพี่หมอ
+    const targetVn = data.last_click_vn || data.vn;
+    if (targetVn) {
+      state.lastHosxpVn = targetVn;
+      loadPatientData(targetVn);
+    }
+    return;
+  }
+
+  const currentHosxpVn = data.vn || null;
+  const hosxpPatientChanged = (currentHosxpVn && currentHosxpVn !== state.lastHosxpVn);
+
+  // 2. เมื่อแพทย์เลือกคนไข้ "คนใหม่จริง" ในโปรแกรม HOSxP (VN เปลี่ยนจากคนไข้เดิมใน HOSxP)
+  if (hosxpPatientChanged) {
+    console.log(`[Assistant] New patient chosen in HOSxP: ${currentHosxpVn} (was ${state.lastHosxpVn})`);
+    state.lastHosxpVn = currentHosxpVn;
+    state.isManualSearchActive = false; // เมื่อหมอเลือกคนไข้ใหม่ใน HOSxP ให้สลับตามทันที
+    loadPatientData(currentHosxpVn, data.hn || null);
+  } else if (!state.currentVn && currentHosxpVn) {
+    // หน้าต่างเพิ่งเปิดขึ้นมาครั้งแรก
+    state.lastHosxpVn = currentHosxpVn;
+    loadPatientData(currentHosxpVn, data.hn || null);
+  } else if (!state.isManualSearchActive && currentHosxpVn && currentHosxpVn !== state.currentVn) {
+    loadPatientData(currentHosxpVn, data.hn || null);
+  } else if (data.live_diag !== undefined && data.live_diag !== state.currentLiveDiag) {
+    state.currentLiveDiag = data.live_diag || '';
+    if (state.currentPatientData && (!state.isManualSearchActive || state.currentVn === currentHosxpVn)) {
+      renderDrugAndHerbs(
+        state.currentPatientData.patient || {},
+        state.currentPatientData.screening || {},
+        state.currentPatientData.labs || [],
+        state.currentPatientData.diagnoses || [],
+        state.currentPatientData.medications || [],
+        state.currentPatientData.visit || {},
+        state.currentPatientData.recentMeds30d || []
+      );
+    }
+  }
 }
 
 async function checkActiveSessionOnce() {
   try {
     const res = await fetch('/api/sync-patient');
     if (!res.ok) {
-      if (state.assistantSessionActive) setAssistantSessionActive(false);
+      if (state.assistantSessionActive) {
+        state.consecutiveInactivePolls += 1;
+        if (state.consecutiveInactivePolls >= 2) setAssistantSessionActive(false);
+      }
       return;
     }
     const data = await res.json();
-    if (!data) return;
-    if (data.sessionActive) state.lastSessionHeartbeatAt = Date.now();
-    setAssistantSessionActive(Boolean(data.sessionActive), data.user || '', data.authMode || '');
-    if (!data.sessionActive) { setSyncState(false, 'รอ HOSxP'); return; }
-    if (data.authMode === 'manual') { setSyncState(true, 'เข้าสู่ระบบแล้ว'); return; }
-
-    // 1. ตรวจจับการกดไอคอนพี่หมอบน HOSxP โดยตรง (Event-driven Click Tracking)
-    const isIconClick = (data.last_click_id && data.last_click_id > state.lastHandledClickId);
-    if (isIconClick) {
-      state.lastHandledClickId = data.last_click_id;
-      state.isManualSearchActive = false; // ยกเลิกสถานะค้นหาเองทันทีเมื่อคลิกไอคอนพี่หมอ
-      const targetVn = data.last_click_vn || data.vn;
-      if (targetVn) {
-        state.lastHosxpVn = targetVn;
-        loadPatientData(targetVn);
-      }
-      return;
-    }
-
-    const currentHosxpVn = data.vn || null;
-    const hosxpPatientChanged = (currentHosxpVn && currentHosxpVn !== state.lastHosxpVn);
-
-    // 2. เมื่อแพทย์เลือกคนไข้ "คนใหม่จริง" ในโปรแกรม HOSxP (VN เปลี่ยนจากคนไข้เดิมใน HOSxP)
-    if (hosxpPatientChanged) {
-      console.log(`[Assistant] New patient chosen in HOSxP: ${currentHosxpVn} (was ${state.lastHosxpVn})`);
-      state.lastHosxpVn = currentHosxpVn;
-      state.isManualSearchActive = false; // เมื่อหมอเลือกคนไข้ใหม่ใน HOSxP ให้สลับตามทันที
-      loadPatientData(currentHosxpVn, data.hn || null);
-    } else if (!state.currentVn && currentHosxpVn) {
-      // หน้าต่างเพิ่งเปิดขึ้นมาครั้งแรก
-      state.lastHosxpVn = currentHosxpVn;
-      loadPatientData(currentHosxpVn, data.hn || null);
-    } else if (!state.isManualSearchActive && currentHosxpVn && currentHosxpVn !== state.currentVn) {
-      loadPatientData(currentHosxpVn, data.hn || null);
-    } else if (data.live_diag !== undefined && data.live_diag !== state.currentLiveDiag) {
-      state.currentLiveDiag = data.live_diag || '';
-      if (state.currentPatientData && (!state.isManualSearchActive || state.currentVn === currentHosxpVn)) {
-        renderDrugAndHerbs(
-          state.currentPatientData.patient || {},
-          state.currentPatientData.screening || {},
-          state.currentPatientData.labs || [],
-          state.currentPatientData.diagnoses || [],
-          state.currentPatientData.medications || [],
-          state.currentPatientData.visit || {},
-          state.currentPatientData.recentMeds30d || []
-        );
-      }
-    }
+    handleSyncData(data);
   } catch (err) {
     // ออฟไลน์
-    if (state.assistantSessionActive && Date.now() - state.lastSessionHeartbeatAt > 15000) setAssistantSessionActive(false);
+    if (state.assistantSessionActive && Date.now() - state.lastSessionHeartbeatAt > 35000) setAssistantSessionActive(false);
   }
 }
 
