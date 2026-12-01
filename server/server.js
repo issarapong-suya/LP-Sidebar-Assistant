@@ -13,16 +13,23 @@ const app = express();
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
 const PRODUCT_VERSION = '1';
-const PRODUCT_BUILD = '20261130.01';
+const PRODUCT_BUILD = '20261201.01';
 const companionSessions = new Map();
 const manualSessions = new Map();
 const setupAdminSessions = new Map();
 const enrollmentCodes = new Map();
 const enrollmentAttempts = new Map();
 const ENROLLMENT_TTL_MS = 30 * 60 * 1000;
+const COMPANION_SESSION_TTL_MS = 35000;
+const DEVICE_ID_RE = /^[a-zA-Z0-9._-]{4,100}$/;
 app.disable('x-powered-by');
 app.set('trust proxy', false);
-app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+  crossOriginOpenerPolicy: false,
+  originAgentCluster: false
+}));
 app.use((req, res, next) => {
   req.requestId = crypto.randomUUID();
   res.set('X-Request-ID', req.requestId);
@@ -309,6 +316,78 @@ function persistConfig(config) {
   fs.renameSync(tempPath, db.CONFIG_PATH);
 }
 
+function sanitizeDeviceId(value) {
+  const trimmed = String(value || '').trim();
+  return DEVICE_ID_RE.test(trimmed) ? trimmed : '';
+}
+
+function getPairedDeviceId(req) {
+  const fromHeader = sanitizeDeviceId(req.get?.('x-device-id'));
+  if (fromHeader) return fromHeader;
+  const fromQuery = sanitizeDeviceId(req.query?.device);
+  if (fromQuery) return fromQuery;
+  const cookie = String(req.headers?.cookie || '')
+    .split(';')
+    .map(part => part.trim())
+    .find(part => part.startsWith('doctor_device_id='));
+  if (cookie) {
+    const raw = cookie.slice('doctor_device_id='.length);
+    let decoded = raw;
+    try { decoded = decodeURIComponent(raw); } catch (_) {}
+    const fromCookie = sanitizeDeviceId(decoded);
+    if (fromCookie) return fromCookie;
+  }
+  return '';
+}
+
+function resolveSessionKeyForRequest(req, sessions = companionSessions, patients = null) {
+  const pairedId = getPairedDeviceId(req);
+  if (pairedId) {
+    return { key: pairedId, paired: true, ambiguous: false };
+  }
+  const ip = requestClientIp(req);
+  const now = Date.now();
+  const activeKeys = new Set();
+  if (sessions) {
+    for (const [key, session] of sessions) {
+      if (!session) continue;
+      const sIp = session.clientIp || session.client_ip || '';
+      if (sIp === ip && session.active && (now - session.timestamp <= COMPANION_SESSION_TTL_MS)) {
+        activeKeys.add(key);
+      }
+    }
+  }
+  if (patients) {
+    for (const [key, state] of patients) {
+      if (!state) continue;
+      const pIp = state.client_ip || state.clientIp || '';
+      if (pIp === ip && state.session_active && (now - state.timestamp <= COMPANION_SESSION_TTL_MS)) {
+        activeKeys.add(key);
+      }
+    }
+  }
+  if (activeKeys.size === 1) {
+    return { key: Array.from(activeKeys)[0], paired: false, ambiguous: false };
+  }
+  if (activeKeys.size >= 2) {
+    return { key: null, paired: false, ambiguous: true };
+  }
+  if (patients) {
+    const recentKeys = new Set();
+    for (const [key, state] of patients) {
+      if (!state) continue;
+      const pIp = state.client_ip || state.clientIp || '';
+      if (pIp === ip && (now - state.timestamp <= COMPANION_SESSION_TTL_MS)) {
+        recentKeys.add(key);
+      }
+    }
+    if (recentKeys.size === 1) {
+      return { key: Array.from(recentKeys)[0], paired: false, ambiguous: false };
+    }
+  }
+  return { key: null, paired: false, ambiguous: false };
+}
+
 function enrollmentHash(code) {
   return crypto.createHash('sha256').update(String(code || '').trim().toLowerCase()).digest('hex');
 }
@@ -316,7 +395,12 @@ function enrollmentHash(code) {
 function createInstallTicket(ip) {
   const now = Date.now();
   for (const [hash, entry] of enrollmentCodes) {
-    if (entry.expiresAt <= now || entry.used || entry.ip === ip) enrollmentCodes.delete(hash);
+    if (entry.expiresAt <= now || entry.used) enrollmentCodes.delete(hash);
+  }
+  while (enrollmentCodes.size >= 500) {
+    const oldestKey = enrollmentCodes.keys().next().value;
+    if (!oldestKey) break;
+    enrollmentCodes.delete(oldestKey);
   }
   const ticket = crypto.randomBytes(16).toString('hex');
   enrollmentCodes.set(enrollmentHash(ticket), { expiresAt: now + ENROLLMENT_TTL_MS, used: false, ip });
@@ -349,6 +433,22 @@ function companionDeviceRecords(config = db.getConfig()) {
 
 app.get('/health', (req, res) => res.json({ status: 'ok', configured: !!db.getConfig(), productVersion: PRODUCT_VERSION, build: PRODUCT_BUILD, time: new Date().toISOString() }));
 app.get('/api/version', (req, res) => res.json({ product: 'Sidebar Doctor Assistant', version: PRODUCT_VERSION, build: PRODUCT_BUILD }));
+app.get('/api/pair-device', (req, res) => {
+  const config = db.getConfig();
+  if (!config) return res.status(503).send('Server ยังไม่ได้ตั้งค่า');
+  if (!isAllowed(req, config)) {
+    audit.record({ requestId: req.requestId, action: 'API_ACCESS_DENIED', clientIp: requestClientIp(req), outcome: 'denied' });
+    return res.status(403).send('เครื่องนี้ไม่ได้อยู่ในวงเครือข่ายที่อนุญาต');
+  }
+  const d = sanitizeDeviceId(req.query.d);
+  if (!d) {
+    return res.status(400).send('รหัสอุปกรณ์ไม่ถูกต้อง');
+  }
+  const secure = requestIsSecure(req) ? '; Secure' : '';
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.set('Set-Cookie', `doctor_device_id=${encodeURIComponent(d)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${secure}`);
+  return res.redirect(302, '/assistant/');
+});
 
 app.all('/api/setup/auto-detect-labs', localSetupOnly, async (req, res) => {
   let tempConn = null;
@@ -697,7 +797,16 @@ app.get('/api/setup/companion/devices', localSetupOnly, (req, res) => {
   const sessions = Array.from(companionSessions.values());
   const now = Date.now();
   const registered = companionDeviceRecords().map(device => {
-    const active = !device.revokedAt ? sessions.find(s => (s.deviceId === device.id || s.computer === device.name) && s.active && (now - s.timestamp <= 25000)) : null;
+    const active = !device.revokedAt
+      ? sessions.find(s =>
+          s.active &&
+          (now - s.timestamp <= COMPANION_SESSION_TTL_MS) &&
+          (
+            (s.deviceId && s.deviceId === device.id) ||
+            (s.computer && s.computer === device.name && (!device.localIp || !s.localIp || s.localIp === device.localIp))
+          )
+        )
+      : null;
     return {
       id: device.id,
       name: device.name,
@@ -712,11 +821,16 @@ app.get('/api/setup/companion/devices', localSetupOnly, (req, res) => {
 
   // Include any actively connected companion session not yet in the registered list
   for (const session of sessions) {
-    if (session.active && (now - session.timestamp <= 25000)) {
-      const already = registered.some(d => !d.revokedAt && (d.id === session.deviceId || d.name === session.computer));
+    if (session.active && (now - session.timestamp <= COMPANION_SESSION_TTL_MS)) {
+      const already = registered.some(d =>
+        !d.revokedAt && (
+          (session.deviceId && d.id === session.deviceId) ||
+          (session.computer && d.name === session.computer && (!d.localIp || !session.localIp || d.localIp === session.localIp))
+        )
+      );
       if (!already) {
         registered.unshift({
-          id: session.deviceId || `session-${session.clientIp || 'device'}`,
+          id: session.deviceId || `session-${session.localIp || session.clientIp || 'device'}`,
           name: session.computer || `Workstation ${session.localIp || session.clientIp}`,
           createdAt: new Date(session.timestamp).toISOString(),
           revokedAt: null,
@@ -766,16 +880,34 @@ app.get('/api/install/status', (req, res) => {
   const config = db.getConfig();
   if (!config) return res.status(503).json({ success: false, error: 'Server ยังไม่ได้ตั้งค่า' });
   const ip = requestClientIp(req);
-  const session = companionSessions.get(ip);
-  const isConnected = Boolean(session?.active && (Date.now() - session.timestamp <= 25000));
+  const now = Date.now();
+  const requestedDeviceId = sanitizeDeviceId(req.query.d) || getPairedDeviceId(req);
+  let session = null;
+  if (requestedDeviceId) {
+    const direct = companionSessions.get(requestedDeviceId);
+    if (direct?.active && (now - direct.timestamp <= COMPANION_SESSION_TTL_MS)) {
+      session = direct;
+    }
+  }
+  if (!session) {
+    for (const candidate of companionSessions.values()) {
+      if (candidate?.active && candidate.clientIp === ip && (now - candidate.timestamp <= COMPANION_SESSION_TTL_MS)) {
+        if (!session || candidate.timestamp > session.timestamp) {
+          session = candidate;
+        }
+      }
+    }
+  }
+  const isConnected = Boolean(session);
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.json({
     success: true,
     ip,
     connected: isConnected,
+    deviceId: isConnected ? (session.deviceId || '') : '',
     workstation: isConnected ? (session.computer || '') : '',
     user: isConnected ? (session.user || '') : '',
-    timestamp: Date.now()
+    timestamp: now
   });
 });
 
@@ -788,7 +920,8 @@ app.post('/api/setup/companion/devices/:id/revoke', localSetupOnly, (req, res) =
       device.revokedAt = new Date().toISOString();
       persistConfig(config);
       const sessions = req.app.get('companionSessions');
-      for (const [ip, session] of sessions) if (session.deviceId === device.id) sessions.delete(ip);
+      sessions.delete(device.id);
+      for (const [key, session] of sessions) if (session.deviceId === device.id) sessions.delete(key);
       audit.record({ requestId: req.requestId, action: 'COMPANION_DEVICE_REVOKED', actor: 'local-setup', workstation: device.name, outcome: 'success' });
     }
     res.json({ success: true, devices: companionDeviceRecords(config).map(item => ({ id: item.id, name: item.name, createdAt: item.createdAt, revokedAt: item.revokedAt || null })) });
@@ -804,7 +937,10 @@ app.post('/api/install/enroll', (req, res) => {
   const ip = requestClientIp(req);
   if (!isLocal(req) && !secureForEnrollment(req)) return res.status(426).json({ success: false, error: 'การลงทะเบียนจากเครื่องอื่นต้องใช้ HTTPS เพื่อปกป้อง token' });
   const now = Date.now();
-  const attempts = enrollmentAttempts.get(ip) || { count: 0, resetAt: now + 10 * 60 * 1000 };
+  const name = String(req.body?.deviceName || '').replace(/[\r\n\0]/g, ' ').trim().slice(0, 100) || 'HOSxP workstation';
+  const localIp = String(req.body?.localIp || '').trim().slice(0, 50);
+  const rateLimitKey = `${ip}:${name.toLowerCase()}`;
+  const attempts = enrollmentAttempts.get(rateLimitKey) || { count: 0, resetAt: now + 10 * 60 * 1000 };
   if (attempts.resetAt <= now) { attempts.count = 0; attempts.resetAt = now + 10 * 60 * 1000; }
   if (attempts.count >= 8) return res.status(429).json({ success: false, error: 'ลองลงทะเบียนหลายครั้งเกินไป กรุณารอ 10 นาที' });
   const ticket = String(req.body?.ticket || '').trim().toLowerCase();
@@ -812,36 +948,62 @@ app.post('/api/install/enroll', (req, res) => {
   const ticketEntry = enrollmentCodes.get(ticketHash);
   if (!/^[a-f0-9]{32}$/.test(ticket) || !ticketEntry || ticketEntry.used || ticketEntry.expiresAt <= now || ticketEntry.ip !== ip) {
     attempts.count += 1;
-    enrollmentAttempts.set(ip, attempts);
+    enrollmentAttempts.set(rateLimitKey, attempts);
     audit.record({ requestId: req.requestId, action: 'COMPANION_ENROLLMENT_REJECTED', clientIp: ip, outcome: 'denied' });
     return res.status(401).json({ success: false, error: 'ลิงก์ติดตั้งหมดอายุหรือใช้ไปแล้ว กรุณาดาวน์โหลด Companion ใหม่จากหน้า Install' });
   }
   ticketEntry.used = true;
   enrollmentCodes.delete(ticketHash);
   attempts.count += 1;
-  enrollmentAttempts.set(ip, attempts);
-  const name = String(req.body?.deviceName || '').replace(/[\r\n\0]/g, ' ').trim().slice(0, 100) || 'HOSxP workstation';
-  const localIp = String(req.body?.localIp || '').trim().slice(0, 50);
+  enrollmentAttempts.set(rateLimitKey, attempts);
   const token = crypto.randomBytes(32).toString('hex');
-  const device = {
-    id: crypto.randomUUID(),
-    name,
-    clientIp: ip,
-    localIp: localIp || ip,
-    tokenHash: crypto.createHash('sha256').update(token).digest('hex'),
-    createdAt: new Date(now).toISOString(),
-    revokedAt: null
-  };
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const resolvedLocalIp = localIp || ip;
   config.security = config.security || {};
   config.security.companionDevices = companionDeviceRecords(config);
-  config.security.companionDevices.push(device);
+  const requestedDeviceId = sanitizeDeviceId(req.body?.deviceId);
+  const revokedConflict = requestedDeviceId && config.security.companionDevices.some(item => item.id === requestedDeviceId && item.revokedAt);
+  const deviceId = (requestedDeviceId && !revokedConflict) ? requestedDeviceId : crypto.randomUUID();
+  const existing = config.security.companionDevices.find(item =>
+    !item.revokedAt && (
+      item.id === deviceId ||
+      (item.autoRegistered && item.name === name && (item.localIp || '') === resolvedLocalIp)
+    )
+  );
+  let device;
+  let previousSnapshot = null;
+  if (existing) {
+    previousSnapshot = { ...existing };
+    existing.id = deviceId;
+    existing.name = name;
+    existing.clientIp = ip;
+    existing.localIp = resolvedLocalIp;
+    existing.tokenHash = tokenHash;
+    delete existing.autoRegistered;
+    device = existing;
+  } else {
+    device = {
+      id: deviceId,
+      name,
+      clientIp: ip,
+      localIp: resolvedLocalIp,
+      tokenHash,
+      createdAt: new Date(now).toISOString(),
+      revokedAt: null
+    };
+    config.security.companionDevices.push(device);
+  }
   try {
     persistConfig(config);
     audit.record({ requestId: req.requestId, action: 'COMPANION_DEVICE_ENROLLED', actor: name, workstation: name, clientIp: ip, outcome: 'success' });
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({ success: true, token, deviceId: device.id, deviceName: device.name, productVersion: PRODUCT_VERSION, build: PRODUCT_BUILD });
   } catch (error) {
-    config.security.companionDevices = config.security.companionDevices.filter(item => item.id !== device.id);
+    if (previousSnapshot) {
+      Object.assign(existing, previousSnapshot);
+    } else {
+      config.security.companionDevices = config.security.companionDevices.filter(item => item.id !== device.id);
+    }
     res.status(500).json({ success: false, error: 'บันทึกอุปกรณ์ไม่สำเร็จ กรุณาลองเปิด Companion อีกครั้ง' });
   }
 });
@@ -1059,10 +1221,11 @@ app.use('/api', (req, res, next) => {
     return res.status(403).json({ success: false, error: 'เครื่องนี้ไม่ได้อยู่ในวงเครือข่ายที่อนุญาต' });
   }
   // These endpoints carry Companion's short-lived HOSxP session heartbeat, report lock state, or submit feedback.
-  if (req.path.endsWith('/sync-patient') || req.path.endsWith('/sync-stream') || req.path.endsWith('/notify-patient') || req.path.endsWith('/version') || req.path.endsWith('/auth/login') || req.path.endsWith('/auth/logout') || req.path.endsWith('/feedback')) return next();
+  if (req.path.endsWith('/sync-patient') || req.path.endsWith('/sync-stream') || req.path.endsWith('/notify-patient') || req.path.endsWith('/pair-device') || req.path.endsWith('/version') || req.path.endsWith('/auth/login') || req.path.endsWith('/auth/logout') || req.path.endsWith('/feedback')) return next();
   const clientIp = requestClientIp(req);
-  const companion = companionSessions.get(clientIp);
-  if (companion?.active && Date.now() - companion.timestamp <= 35000) {
+  const resolved = resolveSessionKeyForRequest(req, companionSessions, req.app.get('activePatients'));
+  const companion = resolved.key ? companionSessions.get(resolved.key) : null;
+  if (companion?.active && Date.now() - companion.timestamp <= COMPANION_SESSION_TTL_MS) {
     const replacedManual = clearManualSession(req, res);
     if (replacedManual) audit.record({ requestId: req.requestId, action: 'HOSXP_MANUAL_SESSION_REPLACED_BY_COMPANION', actor: replacedManual.user, workstation: companion.computer, clientIp, outcome: 'success' });
     req.assistantSession = { ...companion, authType: 'companion' };
@@ -1085,7 +1248,7 @@ app.use('/api', (req, res, next) => {
       return next();
     }
   }
-  if (!companion || !companion.active || Date.now() - companion.timestamp > 35000) {
+  if (!companion || !companion.active || Date.now() - companion.timestamp > COMPANION_SESSION_TTL_MS) {
     audit.record({ requestId: req.requestId, action: 'API_SESSION_REQUIRED', clientIp: requestClientIp(req), outcome: 'denied' });
     return res.status(423).json({ success: false, locked: true, error: 'ต้องเปิดและเข้าสู่ระบบ HOSxP พร้อม Companion ก่อนใช้งาน' });
   }
@@ -1096,12 +1259,18 @@ app.use('/api', (req, res, next) => {
 // All clinical endpoints are owned by this product; no Paperless or Writer routes are mounted.
 const assistantApi = require('./routes/assistant');
 app.set('companionSessions', companionSessions);
+app.set('activePatients', assistantApi.activePatients);
 app.set('manualSessions', manualSessions);
 app.set('getManualSession', getManualSession);
 app.set('clearManualSession', clearManualSession);
 app.set('setSessionCookie', setSessionCookie);
 app.set('requestClientIp', requestClientIp);
 app.set('requestIsSecure', requestIsSecure);
+app.set('sanitizeDeviceId', sanitizeDeviceId);
+app.set('getPairedDeviceId', getPairedDeviceId);
+app.set('resolveSessionKeyForRequest', resolveSessionKeyForRequest);
+app.set('persistConfig', persistConfig);
+app.set('companionDeviceRecords', companionDeviceRecords);
 app.set('productVersion', PRODUCT_VERSION);
 app.set('productBuild', PRODUCT_BUILD);
 app.set('companionToken', () => db.getConfig()?.security?.companionToken || '');

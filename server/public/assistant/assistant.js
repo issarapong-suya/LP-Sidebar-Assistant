@@ -39,7 +39,7 @@ let lastSessionHeartbeatAt = 0;
 let assistantAuthMode = '';
 let assistantSessionUser = '';
 
-function setAssistantSessionActive(active, user = '', authMode = '') {
+function setAssistantSessionActive(active, user = '', authMode = '', lockReasonMessage = '') {
   const wasActive = assistantSessionActive;
   const previousAuthMode = assistantAuthMode;
   const locked = !active;
@@ -49,7 +49,11 @@ function setAssistantSessionActive(active, user = '', authMode = '') {
   document.body.classList.toggle('session-locked', locked);
   const overlay = document.getElementById('sessionLockOverlay');
   const message = document.getElementById('sessionLockMessage');
-  if (message) message.textContent = locked ? 'เข้าสู่ระบบด้วยบัญชี HOSxP' : (authMode === 'manual' ? `เข้าสู่ระบบแล้ว · ${user}` : `ตรวจพบ session HOSxP · ${user}`);
+  if (message) {
+    message.textContent = locked
+      ? (lockReasonMessage || 'เข้าสู่ระบบด้วยบัญชี HOSxP')
+      : (authMode === 'manual' ? `เข้าสู่ระบบแล้ว · ${user}` : `ตรวจพบ session HOSxP · ${user}`);
+  }
   const logoutButton = document.getElementById('btnSessionLogout');
   if (logoutButton) logoutButton.hidden = !(active && authMode === 'manual');
   if (locked) {
@@ -699,6 +703,11 @@ function startActiveSessionPolling() {
 
 function handleSyncData(data) {
   if (!data) return;
+  const lockReasonMessage = data.needsPairing
+    ? 'ตรวจพบหลายเครื่องผ่าน Gateway เดียวกัน · กรุณาคลิก "ไอคอนพี่หมอ" มุมจอเพื่อเชื่อมกับเครื่องนี้ หรือเข้าสู่ระบบด้วยบัญชี HOSxP'
+    : (data.uacBlocked
+      ? 'พบ HOSxP เปิดอยู่แต่อ่านชื่อผู้ใช้ไม่ได้ (อาจเปิด HOSxP แบบ Administrator) · กรุณาเข้าสู่ระบบด้านล่างหรือเปิด HOSxP แบบปกติ'
+      : '');
   if (data.sessionActive) {
     consecutiveInactivePolls = 0;
     lastSessionHeartbeatAt = Date.now();
@@ -706,13 +715,13 @@ function handleSyncData(data) {
   } else if (assistantSessionActive) {
     consecutiveInactivePolls += 1;
     if (consecutiveInactivePolls >= 2) {
-      setAssistantSessionActive(false, '', '');
+      setAssistantSessionActive(false, '', '', lockReasonMessage);
       setSyncState(false, 'รอ HOSxP');
     }
     return;
   } else {
     consecutiveInactivePolls = 0;
-    setAssistantSessionActive(false, '', '');
+    setAssistantSessionActive(false, '', '', lockReasonMessage);
     setSyncState(false, 'รอ HOSxP');
     return;
   }

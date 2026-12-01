@@ -10,7 +10,10 @@ const auditLog = require('../audit-log');
 const router = express.Router();
 const activePatients = new Map();
 const sseClients = new Map();
+const unpairedSseClients = new Map();
+const autoRegisteredDevices = new Set();
 const COMPANION_SESSION_TTL_MS = 35000;
+router.activePatients = activePatients;
 const loginAttempts = new Map();
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
@@ -151,31 +154,98 @@ router.post('/auth/logout', (req, res) => {
   res.json({ success: true });
 });
 
-function buildSyncPayloadForIp(ip, req = null, res = null) {
-  const state = activePatients.get(ip) || (ip === '127.0.0.1' ? activePatients.get('127.0.0.1') : null);
-  const alive = Boolean(state && state.session_active && Date.now() - state.timestamp < COMPANION_SESSION_TTL_MS);
+function buildSyncPayloadForDeviceKey(deviceKey) {
+  const state = deviceKey ? activePatients.get(deviceKey) : null;
+  const now = Date.now();
+  const alive = Boolean(state && state.session_active && now - state.timestamp < COMPANION_SESSION_TTL_MS);
+  const uacBlocked = Boolean(!alive && state && state.uac_blocked && now - state.timestamp < COMPANION_SESSION_TTL_MS);
+  return {
+    vn: alive ? state.vn || null : null,
+    hn: alive ? state.hn || null : null,
+    user: alive ? state.user || '' : '',
+    live_diag: alive ? state.live_diag || '' : '',
+    last_click_id: state?.last_click_id || 0,
+    last_click_vn: state?.last_click_vn || '',
+    isLive: !!(alive && state.vn),
+    sessionActive: !!alive,
+    needsPairing: false,
+    uacBlocked,
+    deviceId: deviceKey || '',
+    authMode: alive ? 'companion' : '',
+    timestamp: now
+  };
+}
+
+function buildSyncPayloadForRequest(req, res = null) {
+  const ip = clientIp(req);
+  const resolveSessionKey = req.app?.get('resolveSessionKeyForRequest');
+  const sessions = req.app?.get('companionSessions');
+  const resolved = typeof resolveSessionKey === 'function'
+    ? resolveSessionKey(req, sessions, activePatients)
+    : { key: ip, paired: false, ambiguous: false };
+
+  if (resolved.ambiguous) {
+    const getManual = req.app?.get('getManualSession');
+    const manual = typeof getManual === 'function' ? getManual(req, false) : null;
+    if (manual) {
+      return {
+        vn: null,
+        hn: null,
+        user: manual.displayName || manual.user,
+        live_diag: '',
+        last_click_id: 0,
+        last_click_vn: '',
+        isLive: false,
+        sessionActive: true,
+        needsPairing: false,
+        uacBlocked: false,
+        deviceId: '',
+        authMode: 'manual',
+        timestamp: Date.now()
+      };
+    }
+    return {
+      vn: null,
+      hn: null,
+      user: '',
+      live_diag: '',
+      last_click_id: 0,
+      last_click_vn: '',
+      isLive: false,
+      sessionActive: false,
+      needsPairing: true,
+      uacBlocked: false,
+      deviceId: '',
+      authMode: '',
+      timestamp: Date.now()
+    };
+  }
+
+  const deviceKey = resolved.key || '';
+  const state = deviceKey ? activePatients.get(deviceKey) : null;
+  const now = Date.now();
+  const alive = Boolean(state && state.session_active && now - state.timestamp < COMPANION_SESSION_TTL_MS);
+  const uacBlocked = Boolean(!alive && state && state.uac_blocked && now - state.timestamp < COMPANION_SESSION_TTL_MS);
   let manual = null;
-  if (req) {
-    if (alive) {
-      const clearManual = req.app?.get('clearManualSession');
-      if (typeof clearManual === 'function') {
-        manual = clearManual(req, res && !res.headersSent ? res : null);
-        if (manual) {
-          auditLog.record({
-            requestId: req.requestId,
-            action: 'HOSXP_MANUAL_SESSION_REPLACED_BY_COMPANION',
-            actor: manual.user,
-            workstation: state.computer,
-            clientIp: ip,
-            outcome: 'success'
-          });
-        }
+  if (alive) {
+    const clearManual = req.app?.get('clearManualSession');
+    if (typeof clearManual === 'function') {
+      manual = clearManual(req, res && !res.headersSent ? res : null);
+      if (manual) {
+        auditLog.record({
+          requestId: req.requestId,
+          action: 'HOSXP_MANUAL_SESSION_REPLACED_BY_COMPANION',
+          actor: manual.user,
+          workstation: state.computer,
+          clientIp: ip,
+          outcome: 'success'
+        });
       }
-    } else {
-      const getManual = req.app?.get('getManualSession');
-      if (typeof getManual === 'function') {
-        manual = getManual(req, false);
-      }
+    }
+  } else {
+    const getManual = req.app?.get('getManualSession');
+    if (typeof getManual === 'function') {
+      manual = getManual(req, false);
     }
   }
   if (manual && !alive) {
@@ -188,8 +258,11 @@ function buildSyncPayloadForIp(ip, req = null, res = null) {
       last_click_vn: '',
       isLive: false,
       sessionActive: true,
+      needsPairing: false,
+      uacBlocked: false,
+      deviceId: deviceKey,
       authMode: 'manual',
-      timestamp: Date.now()
+      timestamp: now
     };
   }
   return {
@@ -201,8 +274,11 @@ function buildSyncPayloadForIp(ip, req = null, res = null) {
     last_click_vn: state?.last_click_vn || '',
     isLive: !!(alive && state.vn),
     sessionActive: !!alive,
+    needsPairing: false,
+    uacBlocked,
+    deviceId: deviceKey,
     authMode: alive ? 'companion' : '',
-    timestamp: Date.now()
+    timestamp: now
   };
 }
 
@@ -215,34 +291,81 @@ function sendSseSync(res, payload) {
   }
 }
 
-function pushSyncToIp(ip) {
-  const targets = new Set();
-  const direct = sseClients.get(ip);
-  if (direct) {
-    for (const clientRes of direct) targets.add(clientRes);
-  }
-  if (ip === '127.0.0.1') {
-    const local = sseClients.get('127.0.0.1');
-    if (local) {
-      for (const clientRes of local) targets.add(clientRes);
+function pushSyncForDevice(deviceKey, ip) {
+  const pairedSet = sseClients.get(deviceKey);
+  if (pairedSet && pairedSet.size > 0) {
+    for (const clientRes of pairedSet) {
+      if (clientRes.writableEnded || clientRes.destroyed) continue;
+      const payload = clientRes.req
+        ? buildSyncPayloadForRequest(clientRes.req, null)
+        : buildSyncPayloadForDeviceKey(deviceKey);
+      sendSseSync(clientRes, payload);
     }
   }
-  if (targets.size === 0) return;
-  for (const clientRes of targets) {
-    if (clientRes.writableEnded || clientRes.destroyed) continue;
-    const payload = buildSyncPayloadForIp(ip, clientRes.req || null, null);
-    sendSseSync(clientRes, payload);
+  const unpairedSet = unpairedSseClients.get(ip);
+  if (unpairedSet && unpairedSet.size > 0) {
+    for (const clientRes of unpairedSet) {
+      if (clientRes.writableEnded || clientRes.destroyed) continue;
+      if (!clientRes.req) continue;
+      const payload = buildSyncPayloadForRequest(clientRes.req, null);
+      sendSseSync(clientRes, payload);
+    }
+  }
+}
+
+function maybeAutoRegisterDevice(req, { deviceKey, computerName, clientIp: ip, localIp }) {
+  if (!deviceKey || autoRegisteredDevices.has(deviceKey)) return;
+  const config = getConfig();
+  if (!config || config.security?.allowInsecureEnrollment === false) return;
+  const persistConfig = req.app?.get('persistConfig');
+  if (typeof persistConfig !== 'function') return;
+  config.security = config.security || {};
+  const devices = Array.isArray(config.security.companionDevices) ? config.security.companionDevices : [];
+  config.security.companionDevices = devices;
+  const resolvedLocalIp = localIp || ip;
+  const existing = devices.find(d =>
+    d.id === deviceKey ||
+    (!d.revokedAt && d.name === computerName && (d.localIp || '') === resolvedLocalIp)
+  );
+  if (existing) {
+    autoRegisteredDevices.add(deviceKey);
+    return;
+  }
+  devices.push({
+    id: deviceKey,
+    name: computerName.slice(0, 100),
+    clientIp: ip,
+    localIp: resolvedLocalIp,
+    tokenHash: '',
+    createdAt: new Date().toISOString(),
+    revokedAt: null,
+    autoRegistered: true
+  });
+  try {
+    persistConfig(config);
+    autoRegisteredDevices.add(deviceKey);
+    auditLog.record({
+      requestId: req.requestId,
+      action: 'COMPANION_DEVICE_AUTO_REGISTERED',
+      actor: computerName,
+      workstation: computerName,
+      clientIp: ip,
+      outcome: 'success'
+    });
+  } catch (err) {
+    console.warn('[assistant] auto-register device failed:', err.code || err.message || 'error');
   }
 }
 
 router.get('/sync-patient', (req, res) => {
-  const ip = clientIp(req);
-  res.json(buildSyncPayloadForIp(ip, req, res));
+  res.json(buildSyncPayloadForRequest(req, res));
 });
 
 router.get('/sync-stream', (req, res) => {
   const ip = clientIp(req);
-  const initialPayload = buildSyncPayloadForIp(ip, req, res);
+  const getPairedDeviceId = req.app?.get('getPairedDeviceId');
+  const pairedId = typeof getPairedDeviceId === 'function' ? getPairedDeviceId(req) : '';
+  const initialPayload = buildSyncPayloadForRequest(req, res);
 
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -250,8 +373,10 @@ router.get('/sync-stream', (req, res) => {
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
 
-  if (!sseClients.has(ip)) sseClients.set(ip, new Set());
-  sseClients.get(ip).add(res);
+  const bucketMap = pairedId ? sseClients : unpairedSseClients;
+  const bucketKey = pairedId || ip;
+  if (!bucketMap.has(bucketKey)) bucketMap.set(bucketKey, new Set());
+  bucketMap.get(bucketKey).add(res);
 
   sendSseSync(res, initialPayload);
 
@@ -266,10 +391,10 @@ router.get('/sync-stream', (req, res) => {
 
   const cleanup = () => {
     clearInterval(keepaliveTimer);
-    const set = sseClients.get(ip);
+    const set = bucketMap.get(bucketKey);
     if (set) {
       set.delete(res);
-      if (set.size === 0) sseClients.delete(ip);
+      if (set.size === 0) bucketMap.delete(bucketKey);
     }
   };
   req.on('close', cleanup);
@@ -285,8 +410,23 @@ router.post('/notify-patient', express.json({ limit: '32kb' }), (req, res) => {
     auditLog.record({ requestId: req.requestId, action: 'COMPANION_HEARTBEAT_REJECTED', clientIp: ip, outcome: 'denied' });
     return res.status(401).json({ success: false, error: 'Companion ไม่ได้รับอนุญาต' });
   }
+  const sanitizeDeviceId = req.app?.get('sanitizeDeviceId') || ((v) => {
+    const s = String(v || '').trim();
+    return /^[a-zA-Z0-9._-]{4,100}$/.test(s) ? s : '';
+  });
+  const authDeviceId = String(companionAuth.deviceId || '').trim();
+  const hasEnrolledDeviceId = Boolean(authDeviceId && !authDeviceId.startsWith('lan-'));
+  const bodyDeviceId = sanitizeDeviceId(body.device_id || body.deviceId || req.get('x-device-id'));
+  const reportedComputer = String(body.computer || '').trim();
+  const localIp = String(body.ip || body.localIp || '').trim();
+  const computerName = reportedComputer
+    || (hasEnrolledDeviceId ? companionAuth.deviceName : '')
+    || ('Workstation ' + (localIp || ip));
+  const fallbackSlug = `dev-${computerName}-${localIp || ip}`.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 100);
+  const deviceKey = hasEnrolledDeviceId ? authDeviceId : (bodyDeviceId || fallbackSlug);
+
   const sessionActive = body.session_active === true && Boolean(String(body.user || '').trim());
-  const previous = activePatients.get(ip) || {};
+  const previous = activePatients.get(deviceKey) || {};
   const isClick = body.trigger === 'click' || body.click_id;
   const newVn = sessionActive ? String(body.vn || '') : '';
   const newHn = sessionActive ? String(body.hn || '') : '';
@@ -303,43 +443,40 @@ router.post('/notify-patient', express.json({ limit: '32kb' }), (req, res) => {
     liveDiag = String(previous.live_diag || '');
   }
 
-  const reportedComputer = String(body.computer || '').trim();
-  const localIp = String(body.ip || '').trim();
-  const computerName = reportedComputer || companionAuth.deviceName || ('Workstation ' + (localIp || ip));
-
   const state = {
     vn: newVn, hn: newHn, user: sessionActive ? String(body.user || '').slice(0, 100) : '',
     live_diag: liveDiag,
     computer: computerName.slice(0, 100),
-    device_id: companionAuth.deviceId || '',
+    device_id: deviceKey,
     client_ip: ip,
     local_ip: localIp,
+    uac_blocked: Boolean(body.uac_blocked),
     session_active: sessionActive,
     last_click_id: Number(body.click_id) || (isClick ? Date.now() : previous.last_click_id || 0),
     last_click_vn: isClick ? String(body.vn || '') : previous.last_click_vn || '',
     timestamp: Date.now()
   };
   const sessionChanged = Boolean(previous.session_active) !== sessionActive || (sessionActive && previous.user !== state.user);
-  activePatients.set(ip, state);
+  activePatients.set(deviceKey, state);
   const sessions = req.app.get('companionSessions');
   if (sessionActive) {
-    sessions.set(ip, {
+    sessions.set(deviceKey, {
       active: true,
       user: state.user,
       computer: state.computer,
-      deviceId: state.device_id,
+      deviceId: deviceKey,
       clientIp: ip,
       localIp: localIp,
       timestamp: state.timestamp
     });
   } else {
-    sessions.delete(ip);
+    sessions.delete(deviceKey);
   }
-  if (ip === '127.0.0.1') activePatients.set('127.0.0.1', state);
-  pushSyncToIp(ip);
+  maybeAutoRegisterDevice(req, { deviceKey, computerName: state.computer, clientIp: ip, localIp });
+  pushSyncForDevice(deviceKey, ip);
   if (sessionChanged) auditLog.record({ requestId: req.requestId, action: sessionActive ? 'HOSXP_SESSION_STARTED' : 'HOSXP_SESSION_ENDED', actor: state.user || previous.user, workstation: state.computer, clientIp: ip, outcome: 'success' });
   if (patientChanged && (previous.vn || previous.hn || state.vn || state.hn)) auditLog.record({ requestId: req.requestId, action: state.vn || state.hn ? 'PATIENT_CONTEXT_SELECTED' : 'PATIENT_CONTEXT_CLEARED', actor: state.user || previous.user, workstation: state.computer || previous.computer, clientIp: ip, resourceType: state.vn || previous.vn ? 'visit' : 'patient', resourceRef: state.vn || previous.vn || state.hn || previous.hn, outcome: 'success' });
-  res.json({ success: true, vn: state.vn, timestamp: state.timestamp, last_click_id: state.last_click_id });
+  res.json({ success: true, deviceId: deviceKey, vn: state.vn, timestamp: state.timestamp, last_click_id: state.last_click_id });
 });
 
 router.get('/visit-data/:vn', async (req, res) => {
@@ -1310,7 +1447,7 @@ router.post('/feedback', express.json({ limit: '64kb' }), async (req, res) => {
     message: message.slice(0, 2000),
     contact: String(body.contact || '').trim().slice(0, 100),
     user: req.assistantSession?.user || body.user || 'Guest',
-    version: `${req.app?.get('productVersion') || 'v1'} · Build ${req.app?.get('productBuild') || '20261130.01'}`,
+    version: `${req.app?.get('productVersion') || 'v1'} · Build ${req.app?.get('productBuild') || '20261201.01'}`,
     currentTab: String(body.currentTab || '').slice(0, 80),
     clientIp: ip
   };
