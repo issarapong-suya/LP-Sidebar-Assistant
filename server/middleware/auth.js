@@ -11,6 +11,8 @@ const setupAdminSessions = new Map();
 const enrollmentCodes = new Map();
 const enrollmentAttempts = new Map();
 const ENROLLMENT_TTL_MS = 30 * 60 * 1000;
+const COMPANION_SESSION_TTL_MS = 35000;
+const DEVICE_ID_RE = /^[a-zA-Z0-9._-]{4,100}$/;
 
 function cleanIp(value) {
   let ip = String(value || '').split(',')[0].trim();
@@ -113,6 +115,78 @@ function persistConfig(config) {
   fs.renameSync(tempPath, db.CONFIG_PATH);
 }
 
+function sanitizeDeviceId(value) {
+  const trimmed = String(value || '').trim();
+  return DEVICE_ID_RE.test(trimmed) ? trimmed : '';
+}
+
+function getPairedDeviceId(req) {
+  const fromHeader = sanitizeDeviceId(req.get?.('x-device-id'));
+  if (fromHeader) return fromHeader;
+  const fromQuery = sanitizeDeviceId(req.query?.device);
+  if (fromQuery) return fromQuery;
+  const cookie = String(req.headers?.cookie || '')
+    .split(';')
+    .map(part => part.trim())
+    .find(part => part.startsWith('doctor_device_id='));
+  if (cookie) {
+    const raw = cookie.slice('doctor_device_id='.length);
+    let decoded = raw;
+    try { decoded = decodeURIComponent(raw); } catch (_) {}
+    const fromCookie = sanitizeDeviceId(decoded);
+    if (fromCookie) return fromCookie;
+  }
+  return '';
+}
+
+function resolveSessionKeyForRequest(req, sessions = companionSessions, patients = null) {
+  const pairedId = getPairedDeviceId(req);
+  if (pairedId) {
+    return { key: pairedId, paired: true, ambiguous: false };
+  }
+  const ip = requestClientIp(req);
+  const now = Date.now();
+  const activeKeys = new Set();
+  if (sessions) {
+    for (const [key, session] of sessions) {
+      if (!session) continue;
+      const sIp = session.clientIp || session.client_ip || '';
+      if (sIp === ip && session.active && (now - session.timestamp <= COMPANION_SESSION_TTL_MS)) {
+        activeKeys.add(key);
+      }
+    }
+  }
+  if (patients) {
+    for (const [key, state] of patients) {
+      if (!state) continue;
+      const pIp = state.client_ip || state.clientIp || '';
+      if (pIp === ip && state.session_active && (now - state.timestamp <= COMPANION_SESSION_TTL_MS)) {
+        activeKeys.add(key);
+      }
+    }
+  }
+  if (activeKeys.size === 1) {
+    return { key: Array.from(activeKeys)[0], paired: false, ambiguous: false };
+  }
+  if (activeKeys.size >= 2) {
+    return { key: null, paired: false, ambiguous: true };
+  }
+  if (patients) {
+    const recentKeys = new Set();
+    for (const [key, state] of patients) {
+      if (!state) continue;
+      const pIp = state.client_ip || state.clientIp || '';
+      if (pIp === ip && (now - state.timestamp <= COMPANION_SESSION_TTL_MS)) {
+        recentKeys.add(key);
+      }
+    }
+    if (recentKeys.size === 1) {
+      return { key: Array.from(recentKeys)[0], paired: false, ambiguous: false };
+    }
+  }
+  return { key: null, paired: false, ambiguous: false };
+}
+
 function enrollmentHash(code) {
   return crypto.createHash('sha256').update(String(code || '').trim().toLowerCase()).digest('hex');
 }
@@ -120,7 +194,12 @@ function enrollmentHash(code) {
 function createInstallTicket(ip) {
   const now = Date.now();
   for (const [hash, entry] of enrollmentCodes) {
-    if (entry.expiresAt <= now || entry.used || entry.ip === ip) enrollmentCodes.delete(hash);
+    if (entry.expiresAt <= now || entry.used) enrollmentCodes.delete(hash);
+  }
+  while (enrollmentCodes.size >= 500) {
+    const oldestKey = enrollmentCodes.keys().next().value;
+    if (!oldestKey) break;
+    enrollmentCodes.delete(oldestKey);
   }
   const ticket = crypto.randomBytes(16).toString('hex');
   enrollmentCodes.set(enrollmentHash(ticket), { expiresAt: now + ENROLLMENT_TTL_MS, used: false, ip });
@@ -243,6 +322,7 @@ function apiAccessGate(req, res, next) {
     req.path.endsWith('/sync-patient') ||
     req.path.endsWith('/sync-stream') ||
     req.path.endsWith('/notify-patient') ||
+    req.path.endsWith('/pair-device') ||
     req.path.endsWith('/version') ||
     req.path.endsWith('/auth/login') ||
     req.path.endsWith('/auth/logout') ||
@@ -251,8 +331,9 @@ function apiAccessGate(req, res, next) {
     return next();
   }
   const clientIp = requestClientIp(req);
-  const companion = companionSessions.get(clientIp);
-  if (companion?.active && Date.now() - companion.timestamp <= 35000) {
+  const resolved = resolveSessionKeyForRequest(req, companionSessions, req.app?.get('activePatients'));
+  const companion = resolved.key ? companionSessions.get(resolved.key) : null;
+  if (companion?.active && Date.now() - companion.timestamp <= COMPANION_SESSION_TTL_MS) {
     const replacedManual = clearManualSession(req, res);
     if (replacedManual) {
       audit.record({
@@ -294,10 +375,14 @@ module.exports = {
   setupAdminSessions,
   enrollmentCodes,
   enrollmentAttempts,
+  COMPANION_SESSION_TTL_MS,
   cleanIp,
   isLocal,
   requestClientIp,
   requestIsSecure,
+  sanitizeDeviceId,
+  getPairedDeviceId,
+  resolveSessionKeyForRequest,
   ipMatchesRule,
   isAllowed,
   getManualSession,

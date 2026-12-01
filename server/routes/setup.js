@@ -9,6 +9,7 @@ const audit = require('../audit-log');
 const {
   companionSessions,
   setupAdminSessions,
+  COMPANION_SESSION_TTL_MS,
   isLocal,
   requestClientIp,
   requestIsSecure,
@@ -245,7 +246,16 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
     const sessions = Array.from(companionSessions.values());
     const now = Date.now();
     const registered = companionDeviceRecords().map(device => {
-      const active = !device.revokedAt ? sessions.find(s => (s.deviceId === device.id || s.computer === device.name) && s.active && (now - s.timestamp <= 25000)) : null;
+      const active = !device.revokedAt
+        ? sessions.find(s =>
+            s.active &&
+            (now - s.timestamp <= COMPANION_SESSION_TTL_MS) &&
+            (
+              (s.deviceId && s.deviceId === device.id) ||
+              (s.computer && s.computer === device.name && (!device.localIp || !s.localIp || s.localIp === device.localIp))
+            )
+          )
+        : null;
       return {
         id: device.id,
         name: device.name,
@@ -259,11 +269,16 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
     });
 
     for (const session of sessions) {
-      if (session.active && (now - session.timestamp <= 25000)) {
-        const already = registered.some(d => !d.revokedAt && (d.id === session.deviceId || d.name === session.computer));
+      if (session.active && (now - session.timestamp <= COMPANION_SESSION_TTL_MS)) {
+        const already = registered.some(d =>
+          !d.revokedAt && (
+            (session.deviceId && d.id === session.deviceId) ||
+            (session.computer && d.name === session.computer && (!d.localIp || !session.localIp || d.localIp === session.localIp))
+          )
+        );
         if (!already) {
           registered.unshift({
-            id: session.deviceId || `session-${session.clientIp || 'device'}`,
+            id: session.deviceId || `session-${session.localIp || session.clientIp || 'device'}`,
             name: session.computer || `Workstation ${session.localIp || session.clientIp}`,
             createdAt: new Date(session.timestamp).toISOString(),
             revokedAt: null,
@@ -306,8 +321,9 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
       if (!device.revokedAt) {
         device.revokedAt = new Date().toISOString();
         persistConfig(config);
-        for (const [ip, session] of companionSessions) {
-          if (session.deviceId === device.id) companionSessions.delete(ip);
+        companionSessions.delete(device.id);
+        for (const [key, session] of companionSessions) {
+          if (session.deviceId === device.id) companionSessions.delete(key);
         }
         audit.record({ requestId: req.requestId, action: 'COMPANION_DEVICE_REVOKED', actor: 'local-setup', workstation: device.name, outcome: 'success' });
       }

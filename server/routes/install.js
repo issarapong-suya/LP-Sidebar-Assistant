@@ -10,8 +10,11 @@ const {
   companionSessions,
   enrollmentCodes,
   enrollmentAttempts,
+  COMPANION_SESSION_TTL_MS,
   isLocal,
   requestClientIp,
+  sanitizeDeviceId,
+  getPairedDeviceId,
   isAllowed,
   persistConfig,
   enrollmentHash,
@@ -53,16 +56,34 @@ function createInstallRouter({ rootDir, productVersion, productBuild }) {
     const config = db.getConfig();
     if (!config) return res.status(503).json({ success: false, error: 'Server ยังไม่ได้ตั้งค่า' });
     const ip = requestClientIp(req);
-    const session = companionSessions.get(ip);
-    const isConnected = Boolean(session?.active && (Date.now() - session.timestamp <= 25000));
+    const now = Date.now();
+    const requestedDeviceId = sanitizeDeviceId(req.query.d) || getPairedDeviceId(req);
+    let session = null;
+    if (requestedDeviceId) {
+      const direct = companionSessions.get(requestedDeviceId);
+      if (direct?.active && (now - direct.timestamp <= COMPANION_SESSION_TTL_MS)) {
+        session = direct;
+      }
+    }
+    if (!session) {
+      for (const candidate of companionSessions.values()) {
+        if (candidate?.active && candidate.clientIp === ip && (now - candidate.timestamp <= COMPANION_SESSION_TTL_MS)) {
+          if (!session || candidate.timestamp > session.timestamp) {
+            session = candidate;
+          }
+        }
+      }
+    }
+    const isConnected = Boolean(session);
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({
       success: true,
       ip,
       connected: isConnected,
+      deviceId: isConnected ? (session.deviceId || '') : '',
       workstation: isConnected ? (session.computer || '') : '',
       user: isConnected ? (session.user || '') : '',
-      timestamp: Date.now()
+      timestamp: now
     });
   });
 
@@ -74,7 +95,10 @@ function createInstallRouter({ rootDir, productVersion, productBuild }) {
     if (!isLocal(req) && !secureForEnrollment(req)) return res.status(426).json({ success: false, error: 'การลงทะเบียนจากเครื่องอื่นต้องใช้ HTTPS เพื่อปกป้อง token' });
 
     const now = Date.now();
-    const attempts = enrollmentAttempts.get(ip) || { count: 0, resetAt: now + 10 * 60 * 1000 };
+    const name = String(req.body?.deviceName || '').replace(/[\r\n\0]/g, ' ').trim().slice(0, 100) || 'HOSxP workstation';
+    const localIp = String(req.body?.localIp || '').trim().slice(0, 50);
+    const rateLimitKey = `${ip}:${name.toLowerCase()}`;
+    const attempts = enrollmentAttempts.get(rateLimitKey) || { count: 0, resetAt: now + 10 * 60 * 1000 };
     if (attempts.resetAt <= now) { attempts.count = 0; attempts.resetAt = now + 10 * 60 * 1000; }
     if (attempts.count >= 8) return res.status(429).json({ success: false, error: 'ลองลงทะเบียนหลายครั้งเกินไป กรุณารอ 10 นาที' });
 
@@ -83,7 +107,7 @@ function createInstallRouter({ rootDir, productVersion, productBuild }) {
     const ticketEntry = enrollmentCodes.get(ticketHash);
     if (!/^[a-f0-9]{32}$/.test(ticket) || !ticketEntry || ticketEntry.used || ticketEntry.expiresAt <= now || ticketEntry.ip !== ip) {
       attempts.count += 1;
-      enrollmentAttempts.set(ip, attempts);
+      enrollmentAttempts.set(rateLimitKey, attempts);
       audit.record({ requestId: req.requestId, action: 'COMPANION_ENROLLMENT_REJECTED', clientIp: ip, outcome: 'denied' });
       return res.status(401).json({ success: false, error: 'ลิงก์ติดตั้งหมดอายุหรือใช้ไปแล้ว กรุณาดาวน์โหลด Companion ใหม่จากหน้า Install' });
     }
@@ -91,30 +115,56 @@ function createInstallRouter({ rootDir, productVersion, productBuild }) {
     ticketEntry.used = true;
     enrollmentCodes.delete(ticketHash);
     attempts.count += 1;
-    enrollmentAttempts.set(ip, attempts);
+    enrollmentAttempts.set(rateLimitKey, attempts);
 
-    const name = String(req.body?.deviceName || '').replace(/[\r\n\0]/g, ' ').trim().slice(0, 100) || 'HOSxP workstation';
-    const localIp = String(req.body?.localIp || '').trim().slice(0, 50);
     const token = crypto.randomBytes(32).toString('hex');
-    const device = {
-      id: crypto.randomUUID(),
-      name,
-      clientIp: ip,
-      localIp: localIp || ip,
-      tokenHash: crypto.createHash('sha256').update(token).digest('hex'),
-      createdAt: new Date(now).toISOString(),
-      revokedAt: null
-    };
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const resolvedLocalIp = localIp || ip;
     config.security = config.security || {};
     config.security.companionDevices = companionDeviceRecords(config);
-    config.security.companionDevices.push(device);
+    const requestedDeviceId = sanitizeDeviceId(req.body?.deviceId);
+    const revokedConflict = requestedDeviceId && config.security.companionDevices.some(item => item.id === requestedDeviceId && item.revokedAt);
+    const deviceId = (requestedDeviceId && !revokedConflict) ? requestedDeviceId : crypto.randomUUID();
+    const existing = config.security.companionDevices.find(item =>
+      !item.revokedAt && (
+        item.id === deviceId ||
+        (item.autoRegistered && item.name === name && (item.localIp || '') === resolvedLocalIp)
+      )
+    );
+    let device;
+    let previousSnapshot = null;
+    if (existing) {
+      previousSnapshot = { ...existing };
+      existing.id = deviceId;
+      existing.name = name;
+      existing.clientIp = ip;
+      existing.localIp = resolvedLocalIp;
+      existing.tokenHash = tokenHash;
+      delete existing.autoRegistered;
+      device = existing;
+    } else {
+      device = {
+        id: deviceId,
+        name,
+        clientIp: ip,
+        localIp: resolvedLocalIp,
+        tokenHash,
+        createdAt: new Date(now).toISOString(),
+        revokedAt: null
+      };
+      config.security.companionDevices.push(device);
+    }
     try {
       persistConfig(config);
       audit.record({ requestId: req.requestId, action: 'COMPANION_DEVICE_ENROLLED', actor: name, workstation: name, clientIp: ip, outcome: 'success' });
       res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
       res.json({ success: true, token, deviceId: device.id, deviceName: device.name, productVersion, build: productBuild });
     } catch (_) {
-      config.security.companionDevices = config.security.companionDevices.filter(item => item.id !== device.id);
+      if (previousSnapshot) {
+        Object.assign(existing, previousSnapshot);
+      } else {
+        config.security.companionDevices = config.security.companionDevices.filter(item => item.id !== device.id);
+      }
       res.status(500).json({ success: false, error: 'บันทึกอุปกรณ์ไม่สำเร็จ กรุณาลองเปิด Companion อีกครั้ง' });
     }
   });
