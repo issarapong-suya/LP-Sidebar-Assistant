@@ -134,7 +134,7 @@
       </div>
       <a class="audit-link" href="/setup/companion/">จัดการ Companion</a>
       <a class="audit-link" href="/setup/audit/">ประวัติการใช้งาน</a>
-      <div class="build-chip">PRODUCT v1&nbsp; · &nbsp;BUILD 20261109.01</div>
+      <div class="build-chip" id="topBuildChip">PRODUCT v1</div>
     </div>
   </header>
 
@@ -253,7 +253,7 @@
         </div>
       </section>
       <div id="status" class="info-box db-status" role="status" style="margin-top:15px"></div>
-      <footer class="page-footer"><span>Sidebar Doctor Assistant · Product v1 · Build 20261109.01</span><a href="/assistant/">กลับไปหน้า Assistant ↗</a></footer>
+      <footer class="page-footer"><span id="footerBuildInfo">Sidebar Doctor Assistant · Product v1</span><a href="/assistant/">กลับไปหน้า Assistant ↗</a></footer>
     </section>
   </main>
 
@@ -678,6 +678,17 @@ async function loadSetupStatus() {
 
 // ตรวจสอบเซสชันและโหลดสถานะเมื่อเปิดหน้าเว็บ
 checkAdminSession().then(() => loadSetupStatus());
+
+fetch('/api/version', { cache: 'no-store' })
+  .then(r => r.json())
+  .then(info => {
+    if (!info?.version || !info?.build) return;
+    const chip = document.getElementById('topBuildChip');
+    if (chip) chip.textContent = `PRODUCT v${info.version} · BUILD ${info.build}`;
+    const footer = document.getElementById('footerBuildInfo');
+    if (footer) footer.textContent = `Sidebar Doctor Assistant · Product v${info.version} · Build ${info.build}`;
+  })
+  .catch(() => {});
 </script>
 </body>
 </html>
