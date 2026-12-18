@@ -266,7 +266,7 @@
       </div>
       <a class="audit-link" href="/setup/companion/">จัดการ Companion <span class="en-term">(Devices)</span></a>
       <a class="audit-link" href="/setup/audit/">ประวัติการใช้งาน <span class="en-term">(Audit Log)</span></a>
-      <div class="build-chip">PRODUCT v1&nbsp; · &nbsp;BUILD 20261109.01</div>
+      <div class="build-chip" id="topBuildChip">PRODUCT v1</div>
     </div>
   </header>
 
@@ -660,7 +660,7 @@
       </section>
 
       <footer class="page-footer">
-        <span>Sidebar Doctor Assistant · Product v1 · Build 20261109.01</span>
+        <span id="footerBuildInfo">Sidebar Doctor Assistant · Product v1</span>
         <a href="/assistant/">กลับไปหน้า Assistant (Back to Assistant) ↗</a>
       </footer>
     </section>
@@ -1793,6 +1793,18 @@ async function loadSetupStatus() {
 
 // Render initial chip list immediately so UI is populated even before fetch completes
 syncSubnetsToInput();
+
+// ดึงเลขเวอร์ชันและ Build จริงจาก Server อัตโนมัติ (ไม่ hardcode)
+fetch('/api/version', { cache: 'no-store' })
+  .then(r => r.json())
+  .then(info => {
+    if (!info?.version || !info?.build) return;
+    const chip = el('topBuildChip');
+    if (chip) chip.textContent = `PRODUCT v${info.version} · BUILD ${info.build}`;
+    const footer = el('footerBuildInfo');
+    if (footer) footer.textContent = `Sidebar Doctor Assistant · Product v${info.version} · Build ${info.build}`;
+  })
+  .catch(() => {});
 
 // ตรวจสอบเซสชันและโหลดสถานะเมื่อเปิดหน้าเว็บ
 checkAdminSession().then(() => loadSetupStatus());
