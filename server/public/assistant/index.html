@@ -192,6 +192,32 @@
       </div>
     </section>
 
+    <!-- ─── On-Demand Local AI Assistant (ซ่อนอัตโนมัติหากไม่ได้เปิดใช้ใน Setup) ─── -->
+    <section class="local-ai-card" id="localAiCard" aria-label="Local AI Assistant" hidden>
+      <div class="local-ai-head">
+        <div class="local-ai-title">
+          <span aria-hidden="true">🤖</span>
+          <span>Local AI ผู้ช่วยแพทย์ (On-Premise)</span>
+        </div>
+        <span class="local-ai-badge" id="localAiModelBadge">LAN Only</span>
+      </div>
+      <div class="local-ai-actions">
+        <button type="button" class="btn-ai-task" id="btnAiSummary360">✨ สรุปประวัติ 360°</button>
+        <button type="button" class="btn-ai-task" id="btnAiCounseling">💬 ร่างคำแนะนำผู้ป่วย</button>
+      </div>
+      <div class="local-ai-output-wrap" id="localAiOutputWrap" hidden>
+        <div class="local-ai-toolbar">
+          <span class="local-ai-status" id="localAiStatus"></span>
+          <div class="local-ai-tool-btns">
+            <button type="button" class="btn-ai-mini" id="btnAiStop" hidden>⏹ หยุด</button>
+            <button type="button" class="btn-ai-mini" id="btnAiCopy" hidden>📋 คัดลอก</button>
+          </div>
+        </div>
+        <div class="local-ai-output" id="localAiOutput"></div>
+        <div class="local-ai-disclaimer">ตัด HN/VN/CID และชื่อ-สกุลออกก่อนประมวลผลภายใน LAN รพ. เท่านั้น · เพื่อให้แพทย์พิจารณาตัดสินใจ ไม่ใช่การสั่งการรักษาอัตโนมัติ</div>
+      </div>
+    </section>
+
     <!-- 1. ไต & สัญญาณชีพ -->
     <section class="card-section" id="secRenal">
       <div class="section-title">

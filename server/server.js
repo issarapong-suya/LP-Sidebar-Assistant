@@ -19,6 +19,7 @@ const {
 const { createSetupRouter } = require('./routes/setup');
 const { createInstallRouter } = require('./routes/install');
 const assistantApi = require('./routes/assistant');
+const aiApi = require('./routes/ai');
 
 const app = express();
 const ROOT = __dirname;
@@ -117,6 +118,8 @@ app.use('/install', installNetworkOnly, express.static(path.join(PUBLIC, 'instal
 
 // Protected Clinical Assistant API
 app.use('/api', apiAccessGate);
+app.use('/api/assistant/ai', aiApi);
+app.use('/api/ai', aiApi);
 app.use('/api/assistant', assistantApi);
 app.use('/api', assistantApi);
 

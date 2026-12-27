@@ -1,0 +1,182 @@
+/* server/public/assistant/css/ai-panel.css — On-Demand Local AI Assistant Panel */
+.local-ai-card {
+  background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 68%);
+  border: 1px solid #99f6e4;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.06);
+}
+
+.local-ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.local-ai-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f766e;
+}
+
+.local-ai-badge {
+  font-size: 10px;
+  font-weight: 700;
+  color: #0d9488;
+  background: #ccfbf1;
+  border: 1px solid #5eead4;
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.local-ai-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.btn-ai-task {
+  appearance: none;
+  border: 1px solid #0f766e;
+  background: #ffffff;
+  color: #0f766e;
+  border-radius: 9px;
+  padding: 7px 9px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+.btn-ai-task:hover:not(:disabled) {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.btn-ai-task.active {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.btn-ai-task:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.local-ai-output-wrap {
+  margin-top: 9px;
+  border-top: 1px dashed #99f6e4;
+  padding-top: 8px;
+}
+
+.local-ai-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.local-ai-status {
+  font-size: 11px;
+  font-weight: 600;
+  color: #0f766e;
+}
+
+.local-ai-status.error {
+  color: #b91c1c;
+}
+
+.local-ai-tool-btns {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.btn-ai-mini {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-ai-mini:hover {
+  background: #f1f5f9;
+}
+
+.local-ai-output {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.58;
+  color: #1e293b;
+  max-height: 360px;
+  overflow-y: auto;
+  word-break: break-word;
+}
+
+.local-ai-output p {
+  margin: 0 0 6px 0;
+}
+
+.local-ai-output p:last-child {
+  margin-bottom: 0;
+}
+
+.local-ai-output ul {
+  margin: 3px 0 7px 16px;
+  padding: 0;
+}
+
+.local-ai-output li {
+  margin-bottom: 3px;
+}
+
+.local-ai-output strong {
+  color: #0f172a;
+}
+
+.local-ai-output em {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.local-ai-cursor {
+  display: inline-block;
+  width: 6px;
+  height: 12px;
+  background: #0d9488;
+  margin-left: 2px;
+  vertical-align: middle;
+  animation: aiBlink 0.9s infinite;
+}
+
+@keyframes aiBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.local-ai-disclaimer {
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: #64748b;
+  line-height: 1.4;
+}

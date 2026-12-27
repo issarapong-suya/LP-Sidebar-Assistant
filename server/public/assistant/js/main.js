@@ -12,6 +12,7 @@ import {
   openHerbModal, closeHerbModal, setupPillCalcChips,
   setupCopyPeButton, setupFloatingTooltip, setupFontScaler, setupFeedbackModal
 } from './ui-utils.js';
+import { setupLocalAiPanel, refreshLocalAiStatus, resetAiPanel } from './ai-panel.js';
 
 // Bind global handlers used by inline HTML attributes
 window.toggleLabOrder = toggleLabOrder;
@@ -41,6 +42,7 @@ function setAssistantSessionActive(active, user = '', authMode = '', lockReasonM
   const logoutButton = document.getElementById('btnSessionLogout');
   if (logoutButton) logoutButton.hidden = !(active && authMode === 'manual');
   if (locked) {
+    resetAiPanel();
     state.assistantSessionUser = '';
     state.currentVn = null; state.currentHn = null; state.currentPatientName = ''; state.currentPatientData = null; state.currentPatientMeds = [];
     state.currentLiveDiag = ''; state.lastHosxpVn = null; state.isManualSearchActive = false;
@@ -109,6 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   setupAudioAlerts();
   setupFeedbackModal();
+  setupLocalAiPanel();
   const urlParams = new URLSearchParams(window.location.search);
   const qVn = urlParams.get('vn');
   const qHn = urlParams.get('hn');
@@ -273,9 +276,11 @@ function handleSyncData(data) {
       ? 'พบ HOSxP เปิดอยู่แต่อ่านชื่อผู้ใช้ไม่ได้ (อาจเปิด HOSxP แบบ Administrator) · กรุณาเข้าสู่ระบบด้านล่างหรือเปิด HOSxP แบบปกติ'
       : '');
   if (data.sessionActive) {
+    const wasLocked = !state.assistantSessionActive;
     state.consecutiveInactivePolls = 0;
     state.lastSessionHeartbeatAt = Date.now();
     setAssistantSessionActive(true, data.user || '', data.authMode || '');
+    if (wasLocked) refreshLocalAiStatus();
   } else if (state.assistantSessionActive) {
     state.consecutiveInactivePolls += 1;
     if (state.consecutiveInactivePolls >= 2) {
@@ -362,6 +367,7 @@ async function loadPatientData(vn, hn) {
   const isChanged = (state.currentVn !== vn);
   if (isChanged) {
     state.currentLiveDiag = '';
+    resetAiPanel();
   }
   state.currentVn = vn;
   state.currentHn = hn || null;

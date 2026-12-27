@@ -201,6 +201,45 @@
                 <div class="field-help" style="margin-top:4px;">เปิดให้ผู้ดูแลระบบ IT สามารถเปิดหน้าตั้งค่าจากคอมพิวเตอร์ในวง LAN ที่อนุญาตได้ โดยระบบจะบังคับให้ยืนยันตัวตนด้วยชื่อผู้ใช้และรหัสผ่านสิทธิ์ Administrator ของ HOSxP ก่อนดูหรือแก้ไขข้อมูล</div>
               </div>
             </div>
+            <div class="section-label" style="margin-top:25px">Local AI (On-Premise — Optional)</div>
+            <div class="form-grid" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
+              <div class="field full">
+                <label style="display:flex; align-items:center; gap:9px; cursor:pointer; font-weight:700; color:#0f2738;">
+                  <input type="checkbox" id="localAiEnabled" style="width:18px; height:18px; cursor:pointer; accent-color:#0f766e;">
+                  เปิดใช้งาน Local AI ผู้ช่วยสรุปประวัติ 360° และร่างคำแนะนำผู้ป่วย (ภายใน LAN รพ. เท่านั้น)
+                </label>
+                <div class="field-help" style="margin-top:4px;">ปิดไว้เป็นค่าเริ่มต้น (รพ. ที่ไม่มีเครื่อง AI จะซ่อนปุ่มอัตโนมัติ) ระบบจะตัด HN, VN, CID และชื่อ-สกุลออกก่อนส่งเสมอ</div>
+              </div>
+              <div class="field">
+                <label for="localAiEngine">Engine</label>
+                <select id="localAiEngine">
+                  <option value="vllm">vLLM (แนะนำสำหรับ 5–30 เครื่อง)</option>
+                  <option value="ollama">Ollama (เหมาะสำหรับ Pilot)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="localAiEndpoint">Local AI URL (LAN เท่านั้น)</label>
+                <input id="localAiEndpoint" placeholder="เช่น http://192.168.1.50:8000" autocomplete="off">
+                <div class="field-help">vLLM พอร์ต 8000 · Ollama พอร์ต 11434 (บล็อก Public Cloud อัตโนมัติ)</div>
+              </div>
+              <div class="field">
+                <label for="localAiModel">ชื่อโมเดล (Model Name)</label>
+                <input id="localAiModel" placeholder="เช่น Qwen/Qwen3-32B หรือ qwen2.5:32b" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="localAiApiKey">API Key / Bearer Token (ถ้ามี)</label>
+                <input id="localAiApiKey" type="password" autocomplete="new-password" placeholder="เว้นว่างเพื่อใช้ค่าเดิม">
+                <div class="field-help" id="localAiKeyHelp">เก็บไว้บน Server เท่านั้น ไม่ส่งไปยัง Browser</div>
+              </div>
+              <div class="field">
+                <label for="localAiTimeoutMs">Timeout (มิลลิวินาที)</label>
+                <input id="localAiTimeoutMs" type="number" min="5000" max="120000" step="1000" value="45000">
+              </div>
+              <div class="field" style="display:flex; flex-direction:column; justify-content:flex-end;">
+                <button type="button" class="btn btn-test" id="btnTestLocalAi" style="height:44px;">🔌 ทดสอบการเชื่อมต่อ Local AI</button>
+              </div>
+              <div class="field full" id="localAiTestStatus" style="display:none; padding:10px 12px; border-radius:8px; font-size:12.5px;"></div>
+            </div>
             <div class="info-box" style="margin-top:22px; background:#f0fdfa; border:1px solid #99f6e4;"><span class="info-icon" style="color:#0f766e;">💡</span><div style="color:#115e59;"><b>ความปลอดภัยหน้า Setup:</b> เมื่อบันทึกการตั้งค่าระบบครั้งแรกเสร็จสิ้นแล้ว การเข้าใช้งานหน้า Setup จากคอมพิวเตอร์เครื่องอื่นในวง LAN จะต้องเข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่านสิทธิ์ Administrator จาก HOSxP เท่านั้น จึงจะสามารถดูหรือแก้ไขข้อมูลได้</div></div>
             <div class="actions"><button type="button" class="btn btn-ghost" data-back>← ย้อนกลับ</button><div class="actions-right"><button type="button" class="btn btn-quick-save" data-quick-save><span class="btn-icon">💾</span>บันทึกหน้านี้</button><button type="button" class="btn btn-primary" data-next>ถัดไป <span class="btn-icon">→</span></button></div></div>
           </div>
@@ -314,6 +353,14 @@ function form(){
       database: el('dbName').value,
       user: el('dbUser').value,
       password: el('dbPassword').value
+    },
+    localAi: {
+      enabled: el('localAiEnabled').checked,
+      engine: el('localAiEngine').value,
+      endpoint: el('localAiEndpoint').value.trim(),
+      model: el('localAiModel').value.trim(),
+      apiKey: el('localAiApiKey').value.trim(),
+      timeoutMs: Number(el('localAiTimeoutMs').value) || 45000
     }
   };
 }
@@ -624,6 +671,16 @@ async function loadSetupStatus() {
     el('allowedLanSubnets').value = (config.security?.allowedLanSubnets || ['127.0.0.1','::1']).join(',');
     el('allowInsecureEnrollment').checked = config.security?.allowInsecureEnrollment !== false;
     el('allowRemoteSetup').checked = config.security?.allowRemoteSetup !== false;
+    if (config.localAi) {
+      el('localAiEnabled').checked = Boolean(config.localAi.enabled);
+      el('localAiEngine').value = config.localAi.engine || 'vllm';
+      el('localAiEndpoint').value = (config.localAi.endpoint && config.localAi.endpoint !== '***') ? config.localAi.endpoint : '';
+      el('localAiModel').value = config.localAi.model || '';
+      el('localAiTimeoutMs').value = config.localAi.timeoutMs || 45000;
+      if (config.localAi.hasApiKey) {
+        el('localAiKeyHelp').textContent = 'มี API Key บันทึกไว้แล้ว (เว้นว่างเพื่อใช้ค่าเดิม)';
+      }
+    }
     el('dbHost').value = config.hosxp?.host || '';
     el('dbPort').value = config.hosxp?.port || 3306;
     el('dbName').value = config.hosxp?.database || '';
@@ -675,6 +732,34 @@ async function loadSetupStatus() {
     console.error('loadSetupStatus error', err);
   }
 }
+
+el('btnTestLocalAi')?.addEventListener('click', async () => {
+  const btn = el('btnTestLocalAi');
+  const box = el('localAiTestStatus');
+  btn.disabled = true;
+  btn.textContent = '◌ กำลังทดสอบ...';
+  try {
+    const data = await request('/api/setup/test-ai');
+    box.style.display = 'block';
+    box.style.background = '#ecfdf5';
+    box.style.border = '1px solid #6ee7b7';
+    box.style.color = '#065f46';
+    const modelList = (data.models || []).slice(0, 6).join(', ') || 'ไม่พบรายการโมเดล';
+    if (!el('localAiModel').value.trim() && data.suggestedModel) {
+      el('localAiModel').value = data.suggestedModel;
+    }
+    box.textContent = `✅ เชื่อมต่อ Local AI สำเร็จ (${data.latencyMs} ms) · พบโมเดล: ${modelList}`;
+  } catch (err) {
+    box.style.display = 'block';
+    box.style.background = '#fef2f2';
+    box.style.border = '1px solid #fca5a5';
+    box.style.color = '#991b1b';
+    box.textContent = '❌ ' + (err.message || 'เชื่อมต่อไม่สำเร็จ');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔌 ทดสอบการเชื่อมต่อ Local AI';
+  }
+});
 
 // ตรวจสอบเซสชันและโหลดสถานะเมื่อเปิดหน้าเว็บ
 checkAdminSession().then(() => loadSetupStatus());

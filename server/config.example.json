@@ -23,5 +23,13 @@
       "platelet": [],
       "uacr": []
     }
+  },
+  "localAi": {
+    "enabled": false,
+    "engine": "vllm",
+    "endpoint": "http://192.168.1.50:8000",
+    "model": "Qwen/Qwen3-32B",
+    "apiKey": "",
+    "timeoutMs": 45000
   }
 }

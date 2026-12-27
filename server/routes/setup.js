@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const express = require('express');
 const db = require('../db');
 const audit = require('../audit-log');
+const { testAiConnection } = require('../services/local-ai');
 const {
   companionSessions,
   setupAdminSessions,
@@ -237,6 +238,14 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
           creatinineLabCode: config.schema?.creatinineLabCode || '155',
           searchCharset: config.schema?.searchCharset || 'tis620',
           labTrendCodes: config.schema?.labTrendCodes || {}
+        },
+        localAi: {
+          enabled: Boolean(config.localAi?.enabled),
+          engine: config.localAi?.engine || 'vllm',
+          endpoint: authenticated ? (config.localAi?.endpoint || '') : (config.localAi?.endpoint ? '***' : ''),
+          model: config.localAi?.model || '',
+          hasApiKey: Boolean(config.localAi?.apiKey),
+          timeoutMs: Number(config.localAi?.timeoutMs) || 45000
         }
       } : null
     });
@@ -396,6 +405,22 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
     }
   });
 
+  router.post('/api/setup/test-ai', localSetupOnly, async (req, res) => {
+    try {
+      const incoming = req.body?.localAi || {};
+      const previous = db.getConfig();
+      const apiKey = String(incoming.apiKey || '').trim() || String(previous?.localAi?.apiKey || '');
+      const result = await testAiConnection({
+        endpoint: incoming.endpoint,
+        model: incoming.model,
+        apiKey
+      });
+      res.json(result);
+    } catch (error) {
+      res.status(400).json({ success: false, error: `ตรวจสอบ Local AI ไม่ผ่าน: ${error.message}` });
+    }
+  });
+
   router.post('/api/setup/save', localSetupOnly, async (req, res) => {
     try {
       const body = req.body || {};
@@ -449,7 +474,27 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
             }
             return result;
           })()
-        }
+        },
+        localAi: (() => {
+          const submitted = body.localAi;
+          const previous = old?.localAi || {};
+          if (!submitted || typeof submitted !== 'object') return previous;
+          const engine = ['vllm', 'ollama'].includes(String(submitted.engine || '').toLowerCase())
+            ? String(submitted.engine).toLowerCase()
+            : (previous.engine || 'vllm');
+          const endpoint = String(submitted.endpoint || '').trim().replace(/\/+$/, '').slice(0, 200);
+          const model = String(submitted.model || '').trim().slice(0, 120);
+          const apiKey = String(submitted.apiKey || '').trim() || String(previous.apiKey || '');
+          const timeoutMs = Math.min(Math.max(Number(submitted.timeoutMs) || Number(previous.timeoutMs) || 45000, 5000), 120000);
+          return {
+            enabled: Boolean(submitted.enabled),
+            engine,
+            endpoint,
+            model,
+            apiKey,
+            timeoutMs
+          };
+        })()
       };
       await db.closePool();
       fs.mkdirSync(path.dirname(db.CONFIG_PATH), { recursive: true });
