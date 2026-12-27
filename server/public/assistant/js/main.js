@@ -359,6 +359,26 @@ async function checkActiveSessionOnce() {
   }
 }
 
+// ปิด Modal และ Dropdown ของคนไข้เดิมอัตโนมัติเมื่อเลือกคนไข้ใหม่
+function closePatientModals() {
+  if (typeof closeHistoryModal === 'function') {
+    closeHistoryModal();
+  } else {
+    const histModal = document.getElementById('historyModal');
+    if (histModal) histModal.style.display = 'none';
+  }
+  if (typeof closeHerbModal === 'function') {
+    closeHerbModal();
+  } else {
+    const herbModal = document.getElementById('herbModal');
+    if (herbModal) herbModal.style.display = 'none';
+  }
+  const visitDropdown = document.getElementById('visitDropdownList');
+  if (visitDropdown) visitDropdown.style.display = 'none';
+  const searchDropdown = document.getElementById('searchDropdownList');
+  if (searchDropdown) searchDropdown.style.display = 'none';
+}
+
 // ─── 3. โหลดข้อมูลคลินิกและผลแล็บจาก Server ───
 async function loadPatientData(vn, hn) {
   if (!vn) return;
@@ -368,14 +388,13 @@ async function loadPatientData(vn, hn) {
   if (isChanged) {
     state.currentLiveDiag = '';
     resetAiPanel();
+    // เคลียร์ Modal ประวัติ/สมุนไพรของคนไข้เดิมไม่ให้ค้างบังหน้าจอเมื่อเปลี่ยนคนไข้
+    closePatientModals();
   }
   state.currentVn = vn;
   state.currentHn = hn || null;
 
   setSyncState(true, state.isManualSearchActive ? 'ค้นหาเอง' : 'กำลังโหลด...');
-  state.currentHn = hn || null;
-
-  setSyncState(true, 'กำลังโหลด...');
 
   try {
     const res = await fetch(`/api/assistant/visit-data/${encodeURIComponent(vn)}`);

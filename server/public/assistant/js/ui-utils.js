@@ -86,6 +86,7 @@ function showPatientAlertToast(ctx) {
       <div class="toast-actions">
         <button class="btn-toast-link" data-target="secRenal">ไต & สัญญาณชีพ</button>
         ${labCount > 0 ? '<button class="btn-toast-link" data-target="secLabs">ผลแล็บ</button>' : ''}
+        ${isOnWarfarin ? '<button class="btn-toast-link" data-target="secDrugs">ความปลอดภัยด้านยา</button>' : ''}
         ${(herb.herbs?.length > 0 || herb.instruments?.length > 0) ? '<button class="btn-toast-link" data-target="secHerbs">สมุนไพร / อุปกรณ์</button>' : ''}
       </div>
     </div>

@@ -336,7 +336,16 @@ async function checkChronicCareGap(db, visit, screening, egfr, config) {
         JOIN lab_order lo ON lh.lab_order_number = lo.lab_order_number
         JOIN lab_items li ON lo.lab_items_code = li.lab_items_code
         WHERE lh.hn = ?
-          AND (lo.lab_items_code IN (${uacrCodes.map(() => '?').join(',')}) OR li.lab_items_name LIKE '%uacr%' OR li.lab_items_name LIKE '%microalbumin%')
+          AND (
+            lo.lab_items_code IN (${uacrCodes.map(() => '?').join(',')})
+            OR li.lab_items_name LIKE '%uacr%'
+            OR li.lab_items_name LIKE '%u-acr%'
+            OR li.lab_items_name LIKE '%microalbumin%'
+            OR li.lab_items_name LIKE '%micro albumin%'
+            OR li.lab_items_name LIKE '%albumin/cr%'
+            OR li.lab_items_name LIKE '%alb/cr%'
+            OR li.lab_items_name LIKE '%urine acr%'
+          )
           AND lo.lab_order_result IS NOT NULL AND lo.lab_order_result != ''
         ORDER BY lh.order_date DESC
         LIMIT 1
@@ -752,6 +761,206 @@ async function buildVisitPayload(db, vn, config) {
   };
 }
 
+const KEY_HISTORY_LAB_RE = /creatinine|egfr|clcr|hba1c|a1c|fbs|glucose|fpg|ldl|uacr|u-acr|microalb|albumin\/cr|alb\/cr|potassium|^k(?:\s*\(|$)|sodium|^na(?:\s*\(|$)|bun|uric|sgot|\bast\b|sgpt|\balt\b|bilirubin|albumin|wbc|white blood|hemoglobin|\bhb\b|hematocrit|\bhct\b|platelet|\bplt\b|urine|protein|ketone|\bua\b|cxr|chest|sputum|\bafb\b|\btb\b|genexpert|troponin|lactate|d-dimer|dengue|ns1|tsh|ft4/i;
+
+/**
+ * Fetches lightweight longitudinal clinical history for on-demand Local AI analysis only.
+ * Never called during standard GET /visit-data/:vn so regular sidebar loads stay fast.
+ */
+async function fetchLongitudinalHistory(db, visit, vn, config) {
+  const empty = { pastVisits: [], historicalLabs: [], historicalVitals: [], pastMeds: [] };
+  if (!db || !visit?.hn) return empty;
+
+  const hn = String(visit.hn);
+  const currentVn = String(vn || visit.vn || '');
+  const currentAn = String(visit.an || '');
+  const visitDate = String(visit.vstdate || new Date().toISOString().slice(0, 10));
+
+  const queryPastVisits = async () => {
+    try {
+      const [rows] = await db.execute(`
+        SELECT DATE_FORMAT(o.vstdate, '%Y-%m-%d') AS vstdate,
+               IFNULL(k.department, 'OPD') AS department_name,
+               IFNULL(s.cc, '') AS cc,
+               LEFT(IFNULL(s.hpi, ''), 160) AS hpi,
+               IFNULL(o.diag_text, '') AS diag_text,
+               (
+                 SELECT GROUP_CONCAT(
+                   DISTINCT CONCAT(od.icd10, IF(i.name IS NOT NULL AND i.name != '', CONCAT(' ', LEFT(i.name, 45)), ''))
+                   ORDER BY od.diagtype SEPARATOR '; '
+                 )
+                 FROM ovstdiag od
+                 LEFT JOIN icd101 i ON od.icd10 = i.code
+                 WHERE od.vn = o.vn
+               ) AS icd10_list
+        FROM ovst o
+        LEFT JOIN kskdepartment k ON o.main_dep = k.depcode
+        LEFT JOIN opdscreen s ON o.vn = s.vn
+        WHERE o.hn = ?
+          AND o.vn != ?
+          AND o.vstdate <= ?
+        ORDER BY o.vstdate DESC, o.vsttime DESC
+        LIMIT 8
+      `, [hn, currentVn, visitDate]);
+
+      return rows.map(r => ({
+        vstdate: r.vstdate,
+        vstdate_thai: thaiDate(r.vstdate),
+        department: String(r.department_name || 'OPD').trim(),
+        cc: String(r.cc || '').trim(),
+        hpi: String(r.hpi || '').trim().slice(0, 160),
+        diag_text: String(r.diag_text || '').trim(),
+        icd10_list: String(r.icd10_list || '').trim()
+      }));
+    } catch (err) {
+      console.warn('[clinical-engine] fetchLongitudinalHistory pastVisits error:', err.code || err.name || 'error');
+      return [];
+    }
+  };
+
+  const queryHistoricalLabs = async () => {
+    try {
+      const [rows] = await db.execute(`
+        SELECT DATE_FORMAT(lh.order_date, '%Y-%m-%d') AS order_date,
+               lh.order_time,
+               IFNULL(lh.form_name, '') AS form_name,
+               IFNULL(li.lab_items_name, lo.lab_items_code) AS lab_items_name,
+               lo.lab_order_result,
+               IFNULL(li.lab_items_unit, '') AS lab_items_unit,
+               IFNULL(lo.lab_items_normal_value_ref, IFNULL(li.lab_items_normal_value, '')) AS normal_value,
+               lo.abnormal_result,
+               lo.critical_result
+        FROM lab_head lh
+        JOIN lab_order lo ON lh.lab_order_number = lo.lab_order_number
+        LEFT JOIN lab_items li ON lo.lab_items_code = li.lab_items_code
+        WHERE lh.hn = ?
+          AND IFNULL(lh.vn, '') != ?
+          AND (IFNULL(lh.vn, '') != ? OR ? = '')
+          AND lh.confirm_report = 'Y'
+          AND lh.order_date <= ?
+          AND lo.lab_order_result IS NOT NULL
+          AND lo.lab_order_result != ''
+        ORDER BY lh.order_date DESC, lh.order_time DESC, lh.lab_order_number DESC
+        LIMIT 180
+      `, [hn, currentVn, currentAn, currentAn, visitDate]);
+
+      const mapped = rows.map((r, idx) => ({
+        idx,
+        order_date: r.order_date,
+        order_date_thai: thaiDate(r.order_date),
+        form_name: String(r.form_name || '').trim(),
+        lab_items_name: String(r.lab_items_name || '').trim(),
+        lab_order_result: String(r.lab_order_result || '').trim(),
+        lab_items_unit: String(r.lab_items_unit || '').trim(),
+        normal_value: String(r.normal_value || '').trim(),
+        abnormal_result: r.abnormal_result === 'Y' ? 'Y' : 'N',
+        critical_result: r.critical_result === 'Y' ? 'Y' : 'N',
+        abnormal: r.abnormal_result === 'Y',
+        critical: r.critical_result === 'Y'
+      }));
+
+      let selected = mapped;
+      if (mapped.length > 60) {
+        const tier1 = [];
+        const tier2 = [];
+        const tier3 = [];
+        for (const item of mapped) {
+          if (item.critical || item.abnormal) {
+            tier1.push(item);
+          } else if (KEY_HISTORY_LAB_RE.test(item.lab_items_name) || KEY_HISTORY_LAB_RE.test(item.form_name)) {
+            tier2.push(item);
+          } else {
+            tier3.push(item);
+          }
+        }
+        selected = [...tier1, ...tier2, ...tier3].slice(0, 60).sort((a, b) => a.idx - b.idx);
+      }
+
+      return selected.map(({ idx, ...rest }) => rest);
+    } catch (err) {
+      console.warn('[clinical-engine] fetchLongitudinalHistory historicalLabs error:', err.code || err.name || 'error');
+      return [];
+    }
+  };
+
+  const queryHistoricalVitals = async () => {
+    try {
+      const [rows] = await db.execute(`
+        SELECT DATE_FORMAT(o.vstdate, '%Y-%m-%d') AS vstdate,
+               s.bps, s.bpd, s.pulse, s.rr, s.temperature, s.bw, s.bmi, s.spo2, s.fbs
+        FROM opdscreen s
+        JOIN ovst o ON o.vn = s.vn
+        WHERE o.hn = ?
+          AND o.vn != ?
+          AND o.vstdate <= ?
+          AND (s.bps > 0 OR s.bpd > 0 OR s.pulse > 0 OR s.temperature > 0 OR s.bw > 0 OR s.spo2 > 0 OR s.fbs > 0)
+        ORDER BY o.vstdate DESC, o.vsttime DESC
+        LIMIT 6
+      `, [hn, currentVn, visitDate]);
+
+      return rows.map(r => ({
+        vstdate: r.vstdate,
+        vstdate_thai: thaiDate(r.vstdate),
+        bps: r.bps || null,
+        bpd: r.bpd || null,
+        pulse: r.pulse || null,
+        rr: r.rr || null,
+        temperature: r.temperature || null,
+        bw: r.bw || null,
+        bmi: r.bmi || null,
+        spo2: r.spo2 || null,
+        fbs: r.fbs || null
+      }));
+    } catch (err) {
+      console.warn('[clinical-engine] fetchLongitudinalHistory historicalVitals error:', err.code || err.name || 'error');
+      return [];
+    }
+  };
+
+  const queryPastMeds = async () => {
+    try {
+      const [rows] = await db.execute(`
+        SELECT DATE_FORMAT(o.vstdate, '%Y-%m-%d') AS vstdate,
+               d.name, d.strength, d.units, SUM(o.qty) AS total_qty,
+               CONCAT(IFNULL(u.name1,''),' ',IFNULL(u.name2,''),' ',IFNULL(u.name3,'')) AS drug_usage,
+               DATEDIFF(?, o.vstdate) AS days_ago
+        FROM opitemrece o
+        JOIN drugitems d ON o.icode = d.icode
+        LEFT JOIN drugusage u ON o.drugusage = u.drugusage
+        WHERE o.hn = ?
+          AND o.vn != ?
+          AND o.vstdate BETWEEN DATE_SUB(?, INTERVAL 90 DAY) AND ?
+        GROUP BY o.vstdate, o.icode, d.name, d.strength, d.units, u.name1, u.name2, u.name3
+        ORDER BY o.vstdate DESC, d.name ASC
+        LIMIT 20
+      `, [visitDate, hn, currentVn, visitDate, visitDate]);
+
+      return rows.map(r => ({
+        vstdate: r.vstdate,
+        vstdate_thai: thaiDate(r.vstdate),
+        daysAgo: Number(r.days_ago),
+        name: String(r.name || '').trim(),
+        strength: String(r.strength || '').trim(),
+        units: String(r.units || '').trim(),
+        qty: Number(r.total_qty),
+        usage: String(r.drug_usage || '').trim() || '-'
+      }));
+    } catch (err) {
+      console.warn('[clinical-engine] fetchLongitudinalHistory pastMeds error:', err.code || err.name || 'error');
+      return [];
+    }
+  };
+
+  const [pastVisits, historicalLabs, historicalVitals, pastMeds] = await Promise.all([
+    queryPastVisits(),
+    queryHistoricalLabs(),
+    queryHistoricalVitals(),
+    queryPastMeds()
+  ]);
+
+  return { pastVisits, historicalLabs, historicalVitals, pastMeds };
+}
+
 module.exports = {
   thaiDate,
   thaiDateShort,
@@ -767,5 +976,6 @@ module.exports = {
   fetchRecentMeds30d,
   evaluateSepsisQsofa,
   evaluateDengueAlert,
-  buildVisitPayload
+  buildVisitPayload,
+  fetchLongitudinalHistory
 };

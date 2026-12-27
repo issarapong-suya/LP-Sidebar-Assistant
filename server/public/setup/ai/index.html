@@ -136,7 +136,7 @@
 
         <div class="field">
           <label for="localAiMaxTokens">ความยาวคำตอบสูงสุด (Max Tokens)</label>
-          <input id="localAiMaxTokens" type="number" min="200" max="2048" step="50" value="700">
+          <input id="localAiMaxTokens" type="number" min="200" max="2048" step="50" value="1200">
           <div class="help">แนะนำ 600–800 tokens เพื่อให้กระชับและตอบจบไวหน้าห้องตรวจ</div>
         </div>
       </div>
@@ -194,7 +194,7 @@
           model: el('localAiModel').value.trim(),
           apiKey: el('localAiApiKey').value.trim(),
           timeoutMs: Number(el('localAiTimeoutMs').value) || 90000,
-          maxTokens: Number(el('localAiMaxTokens').value) || 700
+          maxTokens: Number(el('localAiMaxTokens').value) || 1200
         }
       };
     }
@@ -224,7 +224,7 @@
         el('localAiEndpoint').value = (ai.endpoint && ai.endpoint !== '***') ? ai.endpoint : '';
         el('localAiModel').value = ai.model || '';
         el('localAiTimeoutMs').value = ai.timeoutMs || 90000;
-        el('localAiMaxTokens').value = ai.maxTokens || 700;
+        el('localAiMaxTokens').value = ai.maxTokens || 1200;
         if (ai.hasApiKey) {
           el('localAiKeyHelp').textContent = 'มี API Key บันทึกไว้แล้ว (เว้นว่างเพื่อคงค่าเดิม)';
         }

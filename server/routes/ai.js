@@ -4,7 +4,7 @@ const express = require('express');
 const { getPool, getConfig } = require('../db');
 const auditLog = require('../audit-log');
 const { requestClientIp } = require('../middleware/auth');
-const { buildVisitPayload } = require('../services/clinical-engine');
+const { buildVisitPayload, fetchLongitudinalHistory } = require('../services/clinical-engine');
 const {
   VALID_TASKS,
   getLocalAiConfig,
@@ -72,8 +72,23 @@ router.post('/analyze', express.json({ limit: '16kb' }), async (req, res) => {
     return res.status(404).json({ success: false, error: 'ไม่พบ Visit ในฐานข้อมูล HOSxP' });
   }
 
+  // Fetch longitudinal clinical history on demand (only for Local AI, never slows /visit-data)
+  let history = { pastVisits: [], historicalLabs: [], historicalVitals: [], pastMeds: [] };
+  try {
+    history = await fetchLongitudinalHistory(getPool(), visitResult.payload.visit, vn, config);
+  } catch (histErr) {
+    console.warn('[local-ai] Failed to fetch longitudinal history:', histErr.code || histErr.name || 'error');
+  }
+
+  const historyCounts = {
+    pastVisits: Array.isArray(history?.pastVisits) ? history.pastVisits.length : 0,
+    historicalLabs: Array.isArray(history?.historicalLabs) ? history.historicalLabs.length : 0,
+    historicalVitals: Array.isArray(history?.historicalVitals) ? history.historicalVitals.length : 0,
+    pastMeds: Array.isArray(history?.pastMeds) ? history.pastMeds.length : 0
+  };
+
   // Strictly de-identify clinical context before sending to Local AI server
-  const safeContext = sanitizeClinicalContext(visitResult.payload, liveDiag);
+  const safeContext = sanitizeClinicalContext(visitResult.payload, liveDiag, history);
 
   // Switch to SSE stream response
   res.set({
@@ -92,7 +107,8 @@ router.post('/analyze', express.json({ limit: '16kb' }), async (req, res) => {
     task,
     model: aiCfg.model,
     engine: aiCfg.engine,
-    deidentified: true
+    deidentified: true,
+    historyCounts
   });
 
   try {

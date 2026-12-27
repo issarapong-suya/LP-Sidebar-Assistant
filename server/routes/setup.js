@@ -310,7 +310,7 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
           model: config.localAi?.model || '',
           hasApiKey: Boolean(config.localAi?.apiKey),
           timeoutMs: Number(config.localAi?.timeoutMs) || 90000,
-          maxTokens: Number(config.localAi?.maxTokens) || 700,
+          maxTokens: Number(config.localAi?.maxTokens) || 1200,
           temperature: Number.isFinite(Number(config.localAi?.temperature)) ? Number(config.localAi.temperature) : 0.2
         }
       } : null
@@ -508,7 +508,7 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
         ? ''
         : (String(submitted.apiKey || '').trim() || String(previous.apiKey || ''));
       const timeoutMs = Math.min(Math.max(Number(submitted.timeoutMs) || Number(previous.timeoutMs) || 90000, 10000), 180000);
-      const maxTokens = Math.min(Math.max(Number(submitted.maxTokens) || Number(previous.maxTokens) || 700, 200), 2048);
+      const maxTokens = Math.min(Math.max(Number(submitted.maxTokens) || Number(previous.maxTokens) || 1200, 200), 2048);
       const temperature = Number.isFinite(Number(submitted.temperature))
         ? Math.min(Math.max(Number(submitted.temperature), 0), 1.0)
         : (Number.isFinite(Number(previous.temperature)) ? Number(previous.temperature) : 0.2);

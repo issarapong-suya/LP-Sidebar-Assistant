@@ -74,15 +74,6 @@ function renderAssistant(d, isChanged = false) {
   if (depPill) depPill.textContent = depName;
 
   document.getElementById('patientAge').textContent = `อายุ: ${patient.age_text || (patient.age ? patient.age + ' ปี' : '-')}`;
-  
-  const qWrap = document.getElementById('patientQueueWrap');
-  const qText = document.getElementById('patientQueueText');
-  if (visit.oqueue) {
-    if (qWrap) qWrap.style.display = 'inline';
-    if (qText) qText.textContent = `คิว: ${visit.oqueue}`;
-  } else {
-    if (qWrap) qWrap.style.display = 'none';
-  }
 
   document.getElementById('patientVn').textContent = visit.vn || state.currentVn;
   const vnDtEl = document.getElementById('patientVnDatetime');
@@ -260,14 +251,18 @@ function renderAssistant(d, isChanged = false) {
     }
   }
 
-  // 3. แสดงรายการยาเดิมที่ได้รับในรอบ 30 วัน (Drug Overlap Check)
+  // 3. แสดงรายการยาเดิมที่ได้รับในรอบ 30 วัน (ขยายแสดงไว้เลยเป็นค่าเริ่มต้น)
   const recentMedsCard = document.getElementById('recentMedsCard');
   const recentMedsCount = document.getElementById('recentMedsCount');
   const recentMedsList = document.getElementById('recentMedsList');
+  const recentMedsBody = document.getElementById('recentMedsBody');
+  const recentMedsArrow = document.getElementById('recentMedsArrow');
   if (recentMedsCard && recentMedsCount && recentMedsList) {
     const list = d.recentMeds30d || [];
     if (list.length > 0) {
       recentMedsCard.style.display = 'block';
+      if (recentMedsBody) recentMedsBody.style.display = 'block';
+      recentMedsArrow?.classList.add('open');
       recentMedsCount.textContent = list.length;
       recentMedsList.innerHTML = list.map(m => `
         <div class="recent-med-item">
@@ -468,28 +463,36 @@ function renderRenalAndVitals(patient, screening, labs) {
   };
 }
 
-// ─── 4.2 แจ้งเตือนผลแล็บผิดปกติแบบย่อ/ขยายตามใบสั่งตรวจ (Collapsible Accordion by Form) ───
+// ─── 4.2 ผลตรวจแล็บทุกรายการแบบย่อ/ขยายตามใบสั่งตรวจ (ไฮไลท์สีผิดปกติ/เฝ้าระวัง + ขอบกระพริบเมื่อวิกฤต) ───
 function renderSingleLabItem(l) {
-  let flagHtml = '';
+  let rowClass = 'lab-normal';
+  let flagHtml = '<span class="lab-flag normal">ปกติ</span>';
+
   if (l.eval.isCritical) {
-    flagHtml = '<span class="lab-flag critical">🚨 CRITICAL</span>';
-  } else if (l.eval.direction === 'high') {
-    flagHtml = '<span class="lab-flag high">🔺 HIGH</span>';
-  } else if (l.eval.direction === 'low') {
-    flagHtml = '<span class="lab-flag low">🔻 LOW</span>';
-  } else {
+    rowClass = 'lab-critical';
+    flagHtml = '<span class="lab-flag critical">🚨 วิกฤต</span>';
+  } else if (l.eval.isAbnormal && l.eval.direction === 'high') {
+    rowClass = 'lab-abnormal lab-high';
+    flagHtml = '<span class="lab-flag high">🔺 สูง</span>';
+  } else if (l.eval.isAbnormal && l.eval.direction === 'low') {
+    rowClass = 'lab-abnormal lab-low';
+    flagHtml = '<span class="lab-flag low">🔻 ต่ำ</span>';
+  } else if (l.eval.isAbnormal) {
+    rowClass = 'lab-abnormal lab-abnormal-text';
     flagHtml = '<span class="lab-flag abnormal">⚠️ ผิดปกติ</span>';
+  } else if (l.eval.isWatch) {
+    rowClass = 'lab-watch';
+    flagHtml = '<span class="lab-flag watch">👀 เฝ้าระวัง</span>';
   }
 
   const normHtml = l.eval.normalValue ? ('<span class="lab-normal-ref">(ปกติ: ' + escapeHtml(l.eval.normalValue) + ')</span>') : '';
 
   return (
-    '<div class="lab-item abnormal clickable-lab" onclick="openLabHistory(\'' + escapeHtml(l.item_name || '') + '\')" title="คลิกดูแนวโน้มผลแล็บ ' + escapeHtml(l.item_name || '') + ' ย้อนหลัง 10 ครั้ง">' +
+    '<div class="lab-item ' + rowClass + ' clickable-lab" onclick="openLabHistory(\'' + escapeHtml(l.item_name || '') + '\')" title="คลิกดูแนวโน้มผลแล็บ ' + escapeHtml(l.item_name || '') + ' ย้อนหลัง 10 ครั้ง">' +
       '<span class="lab-name">' + escapeHtml(l.item_name || 'Lab') + normHtml + '</span>' +
       '<div class="lab-vals">' +
         '<span class="lab-val">' + escapeHtml(l.result) + ' ' + escapeHtml(l.unit || '') + '</span>' +
         flagHtml +
-        '<span class="btn-lab-item-chart" title="ดูกราฟเปรียบเทียบย้อนหลัง">📈 10 ครั้ง</span>' +
       '</div>' +
     '</div>'
   );
@@ -516,6 +519,7 @@ function toggleAllLabOrders() {
   const cards = document.querySelectorAll('.lab-order-card');
   if (cards.length === 0) return;
   const anyClosed = Array.from(cards).some(c => !c.classList.contains('open'));
+  const btn = document.getElementById('btnToggleAllLabs');
   cards.forEach((c, idx) => {
     const body = c.querySelector('.lab-order-body');
     const chevron = c.querySelector('.lab-order-chevron');
@@ -535,6 +539,9 @@ function toggleAllLabOrders() {
       }
     }
   });
+  if (btn) {
+    btn.textContent = anyClosed ? '📂' : '📁';
+  }
 };
 
 function renderLabAlerts(labGroups, flatLabs) {
@@ -548,13 +555,23 @@ function renderLabAlerts(labGroups, flatLabs) {
   }];
 
   const orderCards = [];
+  let totalItemCount = 0;
   let totalAbnormalCount = 0;
+  let totalCritCount = 0;
+  let totalWatchCount = 0;
+
+  const labPriority = (l) => {
+    if (l.eval.isCritical) return 0;
+    if (l.eval.isAbnormal) return 1;
+    if (l.eval.isWatch) return 2;
+    return 3;
+  };
 
   groups.forEach((group, groupIdx) => {
     const formName = group.form_name || 'ใบสั่งตรวจแล็บ';
     const dateText = group.order_date_thai || group.order_date || '';
     const timeText = group.order_time ? (group.order_time + ' น.') : '';
-    const items = (group.items || []).map(it => ({
+    const items = (group.items || []).filter(it => String(it.result || '').trim() !== '').map(it => ({
       item_code: it.code || it.lab_items_code,
       item_name: it.name || it.item_name || '',
       result: it.result || '',
@@ -567,10 +584,16 @@ function renderLabAlerts(labGroups, flatLabs) {
       form_name: formName
     })).map(l => ({ ...l, eval: evaluateLabResult(l) }));
 
-    const abnormalItems = items.filter(l => l.eval.isAbnormal);
-    if (abnormalItems.length > 0) {
-      totalAbnormalCount += abnormalItems.length;
-      const critCount = abnormalItems.filter(l => l.eval.isCritical).length;
+    if (items.length > 0) {
+      items.sort((a, b) => labPriority(a) - labPriority(b));
+      const critCount = items.filter(l => l.eval.isCritical).length;
+      const abnormalOnlyCount = items.filter(l => l.eval.isAbnormal && !l.eval.isCritical).length;
+      const watchCount = items.filter(l => l.eval.isWatch).length;
+      totalItemCount += items.length;
+      totalCritCount += critCount;
+      totalAbnormalCount += (critCount + abnormalOnlyCount);
+      totalWatchCount += watchCount;
+
       orderCards.push({
         idx: orderCards.length,
         orderNumber: group.lab_order_number || groupIdx,
@@ -578,31 +601,52 @@ function renderLabAlerts(labGroups, flatLabs) {
         dateText: dateText,
         timeText: timeText,
         critCount: critCount,
-        abnormalItems: abnormalItems,
-        isExpanded: (orderCards.length === 0 || critCount > 0)
+        abnormalOnlyCount: abnormalOnlyCount,
+        watchCount: watchCount,
+        allItems: items,
+        isExpanded: (orderCards.length === 0 || critCount > 0 || abnormalOnlyCount > 0)
       });
     }
   });
 
-  if (badge) badge.textContent = totalAbnormalCount;
+  if (badge) {
+    if (totalItemCount === 0) {
+      badge.textContent = '0';
+      badge.style.background = '#64748b';
+    } else if (totalCritCount > 0) {
+      badge.textContent = `วิกฤต ${totalCritCount} · ผิดปกติ ${totalAbnormalCount}/${totalItemCount}`;
+      badge.style.background = '#dc2626';
+    } else if (totalAbnormalCount > 0) {
+      badge.textContent = `ผิดปกติ ${totalAbnormalCount}/${totalItemCount}`;
+      badge.style.background = '#ea580c';
+    } else if (totalWatchCount > 0) {
+      badge.textContent = `เฝ้าระวัง ${totalWatchCount}/${totalItemCount}`;
+      badge.style.background = '#ca8a04';
+    } else {
+      badge.textContent = `${totalItemCount} ปกติ`;
+      badge.style.background = '#059669';
+    }
+  }
 
-  if (totalAbnormalCount === 0 || orderCards.length === 0) {
+  if (totalItemCount === 0 || orderCards.length === 0) {
     if (btnToggleAll) btnToggleAll.style.display = 'none';
-    container.innerHTML = 
+    container.innerHTML =
       '<div class="empty-state" style="padding: 10px 12px; text-align: center;">' +
-        '<div>ไม่มีผลแล็บวิกฤต/ผิดปกติใน Visit นี้</div>' +
-        '<button type="button" class="btn-open-lab-trend-empty" onclick="openGeneralLabHistory()" title="คลิกเพื่อดูกราฟประวัติผลแล็บ">📈 ดูกราฟประวัติผลแล็บ</button>' +
+        '<div>ยังไม่มีผลแล็บใน Visit นี้</div>' +
+        '<button type="button" class="btn-open-lab-trend-empty" onclick="openGeneralLabHistory()" title="คลิกเพื่อดูกราฟแลป">📈 ดูกราฟแลป</button>' +
       '</div>';
     return 0;
   }
 
   if (btnToggleAll) {
-    btnToggleAll.style.display = orderCards.length > 1 ? 'inline-block' : 'none';
+    btnToggleAll.style.display = orderCards.length > 1 ? 'inline-flex' : 'none';
+    const anyClosed = orderCards.some(c => !c.isExpanded);
+    btnToggleAll.textContent = anyClosed ? '📁' : '📂';
   }
 
   container.innerHTML = orderCards.map(card => {
     return (
-      '<div class="lab-order-card ' + (card.isExpanded ? 'open' : '') + '" id="labOrderCard_' + card.idx + '">' +
+      '<div class="lab-order-card ' + (card.isExpanded ? 'open' : '') + (card.critCount > 0 ? ' has-critical' : '') + '" id="labOrderCard_' + card.idx + '">' +
         '<div class="lab-order-header" onclick="toggleLabOrder(' + card.idx + ')" title="คลิกเพื่อย่อ/ขยายใบสั่งตรวจนี้">' +
           '<div class="lab-order-header-left">' +
             '<span class="lab-order-chevron">' + (card.isExpanded ? '▼' : '▶') + '</span>' +
@@ -612,12 +656,14 @@ function renderLabAlerts(labGroups, flatLabs) {
           '</div>' +
           '<div class="lab-order-header-right">' +
             (card.critCount > 0 ? ('<span class="lab-pill-crit">🚨 วิกฤต ' + card.critCount + '</span>') : '') +
-            '<span class="lab-pill-count">' + card.abnormalItems.length + ' รายการ</span>' +
+            (card.abnormalOnlyCount > 0 ? ('<span class="lab-pill-warn">⚠️ ผิดปกติ ' + card.abnormalOnlyCount + '</span>') : '') +
+            (card.watchCount > 0 ? ('<span class="lab-pill-watch">👀 เฝ้าระวัง ' + card.watchCount + '</span>') : '') +
+            '<span class="lab-pill-count">' + card.allItems.length + ' รายการ</span>' +
           '</div>' +
         '</div>' +
         '<div class="lab-order-body" style="display: ' + (card.isExpanded ? 'block' : 'none') + ';">' +
           '<div class="lab-items-list">' +
-            card.abnormalItems.map(renderSingleLabItem).join('') +
+            card.allItems.map(renderSingleLabItem).join('') +
           '</div>' +
         '</div>' +
       '</div>'
@@ -854,6 +900,11 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
     drugAlertBox.style.display = 'none';
   }
 
+  const drugSectionEmpty = document.getElementById('drugSectionEmpty');
+  if (drugSectionEmpty) {
+    drugSectionEmpty.style.display = (allAlerts.length === 0 && past30Meds.length === 0) ? 'block' : 'none';
+  }
+
   // ══════════════════════════════════════════════════════════════════
   // ─── กฎความปลอดภัยเข้มงวด: ตรวจสอบภาวะเสี่ยงต่อการใช้สมุนไพร ───
   // (หากผู้ป่วยมีภาวะเสี่ยง ระบบจะงดแนะนำยาสมุนไพรทุกชนิดทันที)
@@ -1015,7 +1066,8 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
 
   // 2. ระบบกระดูกและกล้ามเนื้อ (Musculoskeletal / Pain / LBP / Cervicalgia / Knee OA)
   const isNeckOrHead = /ปวดท้ายทอย|ท้ายทอย|ปวดคอ|ต้นคอ|cervical|neck|m54\.?2|บ่า|สะบัก|trapezius|tension\s*headache|g44\.?2/i.test(allClinical);
-  const isLowBack = /ปวดหลัง|ปวดเอว|low\s*back|lbp|lumbar|lumbago|sciatica|m54\.?5|m54\.?4|m51/i.test(allClinical);
+  // ป้องกันการจับคู่ผิดพลาด เช่น "ปวดหลังเท้า", "ปวดหลังมือ", "ปวดหลังเข่า", "ปวดหลังกิน/ทาน/คลอด/ผ่าตัด"
+  const isLowBack = /ปวดหลัง(?!เท้า|มือ|นิ้ว|ฝ่า|เข่า|น่อง|แขน|ขา|ข้อ|คอ|บ่า|ไหล่|หู|ใบหู|ตา|กระบอกตา|ศีรษะ|หัว|อก|หน้าอก|ลิ้นปี่|ท้อง|กระเพาะ|กิน|ทาน|รับประทาน|อาหาร|ดื่ม|คลอด|ผ่าตัด|ฉีด|ถอนฟัน|ทำแผล|จาก|ปัสสาวะ|ถ่าย|ตื่น)|ปวดบั้นเอว|ปวดเอว|ปวดสะเอว|หลังยอก|เอวยอก|low\s*back|\blbp\b|\blumbar\b|lumbago|sciatica|m54\.?5|m54\.?4|m51/i.test(allClinical);
   const isKnee = /เข่า|knee|osteoarthr|oa\s*knee|m17/i.test(allClinical);
   const isGeneralPain = /pain|myalgia|ปวดเมื่อย|กล้ามเนื้อ|m54|m79/i.test(allClinical);
 

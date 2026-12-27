@@ -73,6 +73,29 @@ function setUiGenerating(generating, statusText = '', isError = false) {
   }
 }
 
+function setHistoryMetaLabel(historyCounts) {
+  const metaEl = document.getElementById('localAiHistoryMeta');
+  if (!metaEl) return;
+  if (!historyCounts || typeof historyCounts !== 'object') {
+    metaEl.textContent = '';
+    metaEl.hidden = true;
+    return;
+  }
+  const pastVisits = Number(historyCounts.pastVisits) || 0;
+  const historicalLabs = Number(historyCounts.historicalLabs) || 0;
+  const historicalVitals = Number(historyCounts.historicalVitals) || 0;
+  const pastMeds = Number(historyCounts.pastMeds) || 0;
+  const parts = [];
+  if (pastVisits > 0) parts.push(`Visit ย้อนหลัง ${pastVisits} ครั้ง`);
+  if (historicalLabs > 0) parts.push(`ผลแล็บ ${historicalLabs} รายการ`);
+  if (historicalVitals > 0) parts.push(`สัญญาณชีพ ${historicalVitals} ครั้ง`);
+  if (pastMeds > 0) parts.push(`ยาเดิม ${pastMeds} รายการ`);
+  metaEl.textContent = parts.length > 0
+    ? `วิเคราะห์จาก: ${parts.join(' · ')}`
+    : 'วิเคราะห์จาก: ข้อมูล Visit ปัจจุบัน (ไม่พบประวัติย้อนหลัง)';
+  metaEl.hidden = false;
+}
+
 export function resetAiPanel() {
   if (activeController) {
     try { activeController.abort(); } catch (_) {}
@@ -84,6 +107,7 @@ export function resetAiPanel() {
   const outputEl = document.getElementById('localAiOutput');
   if (outputWrap) outputWrap.hidden = true;
   if (outputEl) outputEl.innerHTML = '';
+  setHistoryMetaLabel(null);
   setUiGenerating(false, '');
 }
 
@@ -108,6 +132,7 @@ async function runAiTask(task) {
   const outputEl = document.getElementById('localAiOutput');
   if (outputWrap) outputWrap.hidden = false;
   if (outputEl) outputEl.innerHTML = renderSafeMarkdown('', true);
+  setHistoryMetaLabel(null);
 
   const label = task === 'patient_counseling' ? 'กำลังร่างคำแนะนำผู้ป่วย...' : 'กำลังสรุปประวัติ 360°...';
   setUiGenerating(true, label);
@@ -161,6 +186,7 @@ async function runAiTask(task) {
         if (currentEvent === 'meta') {
           const shortModel = String(payload.model || aiModel || '').split('/').pop();
           setUiGenerating(true, `${label} (${shortModel})`);
+          if (payload.historyCounts) setHistoryMetaLabel(payload.historyCounts);
         } else if (currentEvent === 'token' && typeof payload.text === 'string') {
           lastPlainText += payload.text;
           if (outputEl) {

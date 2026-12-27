@@ -420,6 +420,7 @@ function evaluateLabResult(l) {
 
   let isAbnormal = false;
   let isCritical = !!l.critical;
+  let isWatch = false;
   let direction = ''; // 'high', 'low', 'critical', 'abnormal'
 
   // 1. ตรวจสอบสถานะโดยตรงจาก HOSxP (lab_order.abnormal_result หรือ critical_result)
@@ -445,6 +446,11 @@ function evaluateLabResult(l) {
       } else if (!isNaN(max) && val > max) {
         isAbnormal = true;
         direction = 'high';
+      } else if (!isNaN(min) && !isNaN(max) && max > min) {
+        const margin = (max - min) * 0.05;
+        if (val <= min + margin || val >= max - margin) {
+          isWatch = true;
+        }
       }
     } else {
       // รูปแบบ < X หรือ <= X
@@ -454,6 +460,8 @@ function evaluateLabResult(l) {
         if (!isNaN(max) && val > max) {
           isAbnormal = true;
           direction = 'high';
+        } else if (!isNaN(max) && max > 0 && val >= max * 0.9) {
+          isWatch = true;
         }
       }
       // รูปแบบ > X หรือ >= X
@@ -463,6 +471,8 @@ function evaluateLabResult(l) {
         if (!isNaN(min) && val < min) {
           isAbnormal = true;
           direction = 'low';
+        } else if (!isNaN(min) && min > 0 && val <= min * 1.1) {
+          isWatch = true;
         }
       }
     }
@@ -470,9 +480,11 @@ function evaluateLabResult(l) {
 
   // 3. ตรวจสอบผลเชิงคุณภาพ (Qualitative / Text Results)
   if (!hasNum || isNaN(val)) {
-    if (/positive|reactive|detected|พบเชื้อ|trace|[1-4]\+/i.test(resultStr)) {
+    if (/positive|reactive|detected|พบเชื้อ|[1-4]\+/i.test(resultStr)) {
       isAbnormal = true;
       direction = 'abnormal';
+    } else if (/trace|borderline|equivocal|weakly/i.test(resultStr)) {
+      isWatch = true;
     }
   }
 
@@ -482,30 +494,35 @@ function evaluateLabResult(l) {
     if (!/gap/i.test(name) && (/potassium/i.test(name) || /^\s*k(\+)?\s*$/i.test(name) || /^\s*k\s*\(/i.test(name))) {
       if (val < 3.5) { isAbnormal = true; direction = 'low'; if (val < 2.8) isCritical = true; }
       else if (val > 5.1) { isAbnormal = true; direction = 'high'; if (val > 6.0) isCritical = true; }
+      else if (val <= 3.6 || val >= 4.9) { isWatch = true; }
     } else if (/gap with k|anion gap/i.test(name)) {
-      // Anion Gap with K+ เป็นดัชนีคำนวณ ไม่ใช่ Potassium (K)
-      // ไม่เตือนค่าต่ำเพราะไม่ใช่ K และไม่มีนัยสำคัญทางคลินิก เตือนเฉพาะ High Anion Gap Metabolic Acidosis (>= 28)
       if (val >= 28) { isAbnormal = true; direction = 'high'; isCritical = true; }
     } else if (!/gap/i.test(name) && (/sodium/i.test(name) || /^\s*na(\+)?\s*$/i.test(name) || /^\s*na\s*\(/i.test(name))) {
       if (val < 135) { isAbnormal = true; direction = 'low'; if (val < 125) isCritical = true; }
       else if (val > 145) { isAbnormal = true; direction = 'high'; if (val > 155) isCritical = true; }
-    } else if (/creatinine|\bcr\b/i.test(name) && !/crp|clearance/i.test(name)) {
+      else if (val <= 136 || val >= 144) { isWatch = true; }
+    } else if (/creatinine|\bcr\b/i.test(name) && !/crp|clearance|ratio|albumin|uacr/i.test(name)) {
       if (val > 1.2) { isAbnormal = true; direction = 'high'; if (val >= 2.5) isCritical = true; }
+      else if (val >= 1.05) { isWatch = true; }
     } else if (/bun\b/i.test(name)) {
       if (val > 20) { isAbnormal = true; direction = 'high'; }
+      else if (val >= 18) { isWatch = true; }
     } else if (/fbs|glucose|fpg\b/i.test(name)) {
       if (val < 70) { isAbnormal = true; direction = 'low'; if (val < 50) isCritical = true; }
       else if (val >= 126) { isAbnormal = true; direction = 'high'; if (val >= 300) isCritical = true; }
+      else if (val >= 100) { isWatch = true; }
     } else if (/hba1c/i.test(name)) {
       if (val > 7.0) { isAbnormal = true; direction = 'high'; }
+      else if (val >= 6.5) { isWatch = true; }
     } else if (/uric/i.test(name)) {
       if (val > 7.0) { isAbnormal = true; direction = 'high'; }
+      else if (val >= 6.5) { isWatch = true; }
     } else if (/sgot|ast\b/i.test(name)) {
       if (val > 40) { isAbnormal = true; direction = 'high'; if (val > 200) isCritical = true; }
     } else if (/sgpt|alt\b/i.test(name)) {
       if (val > 40) { isAbnormal = true; direction = 'high'; if (val > 200) isCritical = true; }
     } else if (/wbc/i.test(name) && !/ua|urine/i.test(name)) {
-      const isScaled = (val < 100); // หากเป็นหน่วย x10^3/uL เช่น 3.62
+      const isScaled = (val < 100);
       const minWbc = isScaled ? 4.0 : 4000;
       const maxWbc = isScaled ? 11.0 : 11000;
       if (val < minWbc) { isAbnormal = true; direction = 'low'; }
@@ -513,31 +530,38 @@ function evaluateLabResult(l) {
     } else if (/platelet/i.test(name)) {
       if (val < 140000) { isAbnormal = true; direction = 'low'; if (val < 50000) isCritical = true; }
       else if (val > 450000) { isAbnormal = true; direction = 'high'; }
+      else if (val <= 160000) { isWatch = true; }
     } else if (/\bhb\b|hemoglobin/i.test(name)) {
       if (val < 12.0) { isAbnormal = true; direction = 'low'; if (val < 8.0) isCritical = true; }
       else if (val > 17.5) { isAbnormal = true; direction = 'high'; }
     } else if (/hct|hematocrit/i.test(name)) {
       if (val < 36.0) { isAbnormal = true; direction = 'low'; if (val < 25.0) isCritical = true; }
       else if (val > 52.0) { isAbnormal = true; direction = 'high'; }
+      else if (val <= 37.5) { isWatch = true; }
     } else if (/cholesterol|chol\b/i.test(name) && !/hdl|ldl/i.test(name)) {
       if (val > 200) { isAbnormal = true; direction = 'high'; }
     } else if (/triglyceride|tg\b/i.test(name)) {
       if (val > 150) { isAbnormal = true; direction = 'high'; if (val >= 500) isCritical = true; }
     } else if (/\bldl\b/i.test(name)) {
       if (val > 130) { isAbnormal = true; direction = 'high'; }
-    } else if (/urine protein|protein\s*\(u\)|microalbumin/i.test(name)) {
+      else if (val >= 100) { isWatch = true; }
+    } else if (/urine protein|protein\s*\(u\)|microalbumin|uacr/i.test(name)) {
       if (/positive|[1-4]\+/i.test(resultStr) || val > 30) {
         isAbnormal = true;
         direction = 'high';
+      } else if (val >= 20) {
+        isWatch = true;
       }
     }
   }
 
+  if (isAbnormal) isWatch = false;
   if (isAbnormal && !direction) direction = 'high';
 
   return {
     isAbnormal,
     isCritical,
+    isWatch,
     direction,
     normalValue: normStr
   };

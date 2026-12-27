@@ -129,19 +129,25 @@ async function fetchAndRenderHistory(type, limit) {
   if (labChipsBar) {
     labChipsBar.style.display = (type.startsWith('lab_')) ? 'flex' : 'none';
     if (type.startsWith('lab_')) {
-      const rawLabKey = type.replace('lab_', '').toLowerCase();
-      const activeLabKey = (/^hematocrit\d*$|^hct\d*$/i.test(rawLabKey)) ? 'hct' :
+      const rawLabKey = type.replace('lab_', '').toLowerCase().trim();
+      const activeLabKey = (/^cbc/i.test(rawLabKey)) ? 'cbc' :
+                           (/^hematocrit\d*$|^hct\d*$/i.test(rawLabKey)) ? 'hct' :
                            (/^platelet|^plt/i.test(rawLabKey)) ? 'platelet' :
-                           (/^potassium|^k$/i.test(rawLabKey)) ? 'potassium' :
-                           (/^sodium|^na$/i.test(rawLabKey)) ? 'sodium' :
-                           (/^creatinine|^cr$/i.test(rawLabKey)) ? 'cr' :
+                           (/^potassium|^k$|^k\s*\(/i.test(rawLabKey)) ? 'potassium' :
+                           (/^sodium|^na$|^na\s*\(/i.test(rawLabKey)) ? 'sodium' :
+                           (/^uacr|^u-acr|microalbumin|albumin.*creatinine/i.test(rawLabKey)) ? 'uacr' :
+                           (/^creatinine|^cr$|^cr\s*\(/i.test(rawLabKey)) ? 'cr' :
                            (/^hba1c|^a1c$/i.test(rawLabKey)) ? 'hba1c' :
                            (/^ldl/i.test(rawLabKey)) ? 'ldl' :
-                           (/^uacr/i.test(rawLabKey)) ? 'uacr' :
+                           (/^bun\b/i.test(rawLabKey)) ? 'bun' :
+                           (/^sgot|^ast\b/i.test(rawLabKey)) ? 'ast' :
+                           (/^sgpt|^alt\b/i.test(rawLabKey)) ? 'alt' :
+                           (/^uric/i.test(rawLabKey)) ? 'uric' :
                            rawLabKey;
       labChipsBar.querySelectorAll('.btn-toggle-pill').forEach(btn => {
         const key = (btn.dataset.lab || '').toLowerCase();
-        btn.classList.toggle('active', activeLabKey === key || key.includes(activeLabKey) || activeLabKey.includes(key));
+        // ใช้การเทียบแบบตรงตัว (Exact Match) เพื่อป้องกันไม่ให้ 'uacr' ไปตรงกับ 'cr'
+        btn.classList.toggle('active', activeLabKey === key);
       });
     }
   }
@@ -658,7 +664,9 @@ async function fetchAndRenderHistory(type, limit) {
 
       const wrapLoadMore = document.getElementById('wrapTableLoadMore');
       if (list.length === 0) {
-        const displayLabName = (/^hematocrit\d*$|^hct\d*$/i.test(rawLabName)) ? 'Hct / Hematocrit' : rawLabName;
+        const displayLabName = (/^hematocrit\d*$|^hct\d*$/i.test(rawLabName)) ? 'Hct / Hematocrit' :
+                               (/^uacr$/i.test(rawLabName)) ? 'uACR / Microalbumin (รวมถึงโปรตีนในปัสสาวะ UA)' :
+                               rawLabName;
         tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px; color: #94a3b8;">ไม่พบประวัติผลตรวจแล็บ ${escapeHtml(displayLabName)}</td></tr>`;
         if (wrapLoadMore) wrapLoadMore.style.display = 'none';
         if (btnLoadMore) btnLoadMore.style.display = 'none';
@@ -669,10 +677,14 @@ async function fetchAndRenderHistory(type, limit) {
 
       renderHistoryTrendChart(type, list);
 
-      tbody.innerHTML = list.map(r => {
+      const fallbackNoticeRow = (json.fallbackSource === 'ua_protein')
+        ? `<tr><td colspan="5" style="background: #fffbeb; color: #92400e; font-size: 11.5px; padding: 7px 10px; border-bottom: 1px solid #fde68a;">ℹ️ ไม่พบประวัติตรวจ uACR เชิงปริมาณโดยตรง — แสดงประวัติผลตรวจโปรตีนในปัสสาวะ (UA) แทน</td></tr>`
+        : '';
+
+      tbody.innerHTML = fallbackNoticeRow + list.map(r => {
         const timeTip = r.order_time ? `🕒 เวลาสั่งตรวจแล็บ: ${r.order_time.slice(0, 5)} น.` : '🕒 เวลาสั่งตรวจแล็บ: ไม่ระบุ';
         const labEval = evaluateLabResult({
-          item_name: r.lab_items_name || labName,
+          item_name: r.lab_items_name || rawLabName,
           result: r.lab_order_result,
           normal_value: r.lab_items_normal_value,
           abnormal: r.abnormal_result === 'Y',
@@ -692,7 +704,7 @@ async function fetchAndRenderHistory(type, limit) {
         return `
           <tr class="${rowClass}">
             <td class="cell-date-tip" data-tooltip="${escapeHtml(timeTip)}">${escapeHtml(r.order_date_thai || r.order_date)}</td>
-            <td><b>${escapeHtml(r.lab_items_name || labName)}</b></td>
+            <td><b>${escapeHtml(r.lab_items_name || rawLabName)}</b></td>
             <td>${badgeHtml}</td>
             <td>${escapeHtml(r.lab_items_unit || '')}</td>
             <td style="color: #64748b;">${escapeHtml(r.lab_items_normal_value || '-')}</td>

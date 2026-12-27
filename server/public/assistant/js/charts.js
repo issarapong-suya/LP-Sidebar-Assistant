@@ -204,13 +204,13 @@ function renderHistoryTrendChart(type, data) {
         const isPltMatch = (/platelet|plt/i.test(itemLower) && /platelet|plt/i.test(targetKey));
         const isAstMatch = (/ast|sgot/i.test(itemLower) && /ast|sgot/i.test(targetKey));
         const isAltMatch = (/alt|sgpt/i.test(itemLower) && /alt|sgpt/i.test(targetKey));
-        const isCrMatch = (/creatinine|^cr\b/i.test(itemLower) && /creatinine|^cr\b/i.test(targetKey));
+        const isCrMatch = (/creatinine|^cr\b/i.test(itemLower) && !/uacr|albumin|ratio|urine/i.test(itemLower) && /^creatinine$|^cr$/i.test(targetKey));
         const isLdlMatch = (/^ldl|cholesterol.*ldl/i.test(itemLower) && /ldl/i.test(targetKey));
-        const isUacrMatch = (/uacr|microalbumin/i.test(itemLower) && /uacr|microalbumin/i.test(targetKey));
+        const isUacrMatch = (/uacr|u-acr|microalb|albumin.*creatinine|urine.*albumin/i.test(itemLower) && /uacr|microalb/i.test(targetKey));
         const isA1cMatch = (/a1c|hba1c/i.test(itemLower) && /a1c|hba1c/i.test(targetKey));
 
-        const matchesTarget = isHctMatch || isKMatch || isNaMatch || isPltMatch || isAstMatch || isAltMatch || isCrMatch || isLdlMatch || isUacrMatch || isA1cMatch ||
-          itemLower.includes(targetKey) || targetKey.includes(itemLower);
+        const isSubstringSafe = targetKey.length >= 3 && itemLower.length >= 3 && (itemLower.includes(targetKey) || targetKey.includes(itemLower));
+        const matchesTarget = isHctMatch || isKMatch || isNaMatch || isPltMatch || isAstMatch || isAltMatch || isCrMatch || isLdlMatch || isUacrMatch || isA1cMatch || isSubstringSafe;
 
         if (!matchesTarget) return;
         if (targetKey === 'wbc' && (itemLower.includes('ua') || itemLower.includes('urine'))) return;
