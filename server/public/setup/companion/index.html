@@ -6,6 +6,7 @@
   <link rel="icon" type="image/png" href="/doctor-icon.png">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="stylesheet" href="/fonts/prompt.css">
+  <script src="/vendor/sweetalert2/sweetalert2.all.min.js"></script>
   <style>
     :root{font-family:Prompt,"Segoe UI",Tahoma,sans-serif;color:#183247;background:#f3f7fa;--green:#08796e;--muted:#64748b;--line:#e2eaf0}
     *{box-sizing:border-box}body{margin:0;min-width:320px;background:radial-gradient(ellipse at 95% 0%,#dff3ee 0,transparent 34%),#f3f7fa}
@@ -134,10 +135,18 @@
   </main>
   <script>
     const el = id => document.getElementById(id);
+    const CompanionToast = Swal.mixin({
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      timer: 2600,
+      timerProgressBar: true
+    });
     let allDevices = [];
     let currentFilter = 'all';
     let searchQuery = '';
     let currentPage = 1;
+    let hasShownLoadError = false;
     const PAGE_SIZE = 5;
 
     async function api(url, options = {}) {
@@ -298,15 +307,39 @@
           delBtn.textContent = 'ลบรายการ';
           delBtn.title = 'ลบประวัติเครื่องที่เพิกถอนแล้วออกจากรายการ';
           delBtn.addEventListener('click', async () => {
-            if (!confirm(`ต้องการลบรายการของ ${device.name || 'เครื่องนี้'} ออกจากระบบใช่หรือไม่?`)) return;
+            const deviceLabel = device.name || 'เครื่องนี้';
+            const confirmResult = await Swal.fire({
+              icon: 'warning',
+              title: 'ยืนยันการลบรายการ (Delete Device)',
+              text: `ต้องการลบรายการของ "${deviceLabel}" ออกจากระบบใช่หรือไม่?`,
+              showCancelButton: true,
+              confirmButtonText: 'ลบรายการ (Delete)',
+              cancelButtonText: 'ยกเลิก (Cancel)',
+              confirmButtonColor: '#dc2626',
+              cancelButtonColor: '#64748b',
+              reverseButtons: true
+            });
+            if (!confirmResult.isConfirmed) return;
             delBtn.disabled = true;
             try {
               await api(`/api/setup/companion/devices/${encodeURIComponent(device.id)}/delete`, { method: 'POST', body: '{}' });
               allDevices = allDevices.filter(d => d.id !== device.id);
+              el('deviceStatus').className = 'status';
+              el('deviceStatus').textContent = '';
               updateCounts();
               renderPage();
+              CompanionToast.fire({
+                icon: 'success',
+                title: `ลบรายการ "${deviceLabel}" เรียบร้อย (Deleted)`
+              });
             } catch (err) {
-              alert(err.message);
+              Swal.fire({
+                icon: 'error',
+                title: 'ลบรายการไม่สำเร็จ (Delete Failed)',
+                text: err.message || 'ไม่สามารถลบรายการอุปกรณ์ได้',
+                confirmButtonText: 'ตกลง (OK)',
+                confirmButtonColor: '#08796e'
+              });
               delBtn.disabled = false;
             }
           });
@@ -316,14 +349,39 @@
           button.className = 'revoke';
           button.textContent = 'เพิกถอน';
           button.addEventListener('click', async () => {
-            if (!confirm(`เพิกถอนสิทธิ์ Companion ของ ${device.name || 'เครื่องนี้'} ใช่หรือไม่?`)) return;
+            const deviceLabel = device.name || 'เครื่องนี้';
+            const confirmResult = await Swal.fire({
+              icon: 'question',
+              title: 'ยืนยันการเพิกถอนสิทธิ์ (Revoke Device)',
+              text: `เพิกถอนสิทธิ์ Companion ของ "${deviceLabel}" ใช่หรือไม่? เครื่องนี้จะไม่สามารถเชื่อมต่อได้จนกว่าจะลงทะเบียนใหม่`,
+              showCancelButton: true,
+              confirmButtonText: 'เพิกถอนสิทธิ์ (Revoke)',
+              cancelButtonText: 'ยกเลิก (Cancel)',
+              confirmButtonColor: '#dc2626',
+              cancelButtonColor: '#64748b',
+              reverseButtons: true
+            });
+            if (!confirmResult.isConfirmed) return;
             button.disabled = true;
             try {
-              const result = await api(`/api/setup/companion/devices/${encodeURIComponent(device.id)}/revoke`, { method: 'POST', body: '{}' });
+              await api(`/api/setup/companion/devices/${encodeURIComponent(device.id)}/revoke`, { method: 'POST', body: '{}' });
+              el('deviceStatus').className = 'status';
+              el('deviceStatus').textContent = '';
               await loadDevices();
+              CompanionToast.fire({
+                icon: 'success',
+                title: `เพิกถอนสิทธิ์ "${deviceLabel}" เรียบร้อย (Revoked)`
+              });
             } catch (error) {
               el('deviceStatus').className = 'status error';
               el('deviceStatus').textContent = error.message;
+              Swal.fire({
+                icon: 'error',
+                title: 'เพิกถอนสิทธิ์ไม่สำเร็จ (Revoke Failed)',
+                text: error.message || 'ไม่สามารถเพิกถอนสิทธิ์อุปกรณ์ได้',
+                confirmButtonText: 'ตกลง (OK)',
+                confirmButtonColor: '#08796e'
+              });
               button.disabled = false;
             }
           });
@@ -377,11 +435,24 @@
       try {
         const data = await api('/api/setup/companion/devices');
         allDevices = data.devices || [];
+        hasShownLoadError = false;
+        el('deviceStatus').className = 'status';
+        el('deviceStatus').textContent = '';
         updateCounts();
         renderPage();
       } catch (error) {
         el('deviceStatus').className = 'status error';
         el('deviceStatus').textContent = error.message;
+        if (!hasShownLoadError) {
+          hasShownLoadError = true;
+          Swal.fire({
+            icon: 'error',
+            title: 'โหลดรายการอุปกรณ์ไม่สำเร็จ (Load Failed)',
+            text: error.message || 'ไม่สามารถดึงข้อมูลเครื่อง Companion ได้',
+            confirmButtonText: 'ตกลง (OK)',
+            confirmButtonColor: '#08796e'
+          });
+        }
       }
     }
 

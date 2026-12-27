@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0d766d">
+  <title>ตั้งค่า Local AI (On-Premise) · Sidebar Doctor Assistant</title>
+  <link rel="icon" type="image/png" href="/doctor-icon.png">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/fonts/prompt.css">
+  <script src="/vendor/sweetalert2/sweetalert2.all.min.js"></script>
+  <style>
+    :root{font-family:Prompt,"Segoe UI",Tahoma,sans-serif;color:#173247;background:#f3f7fa;--green:#08796e;--muted:#64748b;--line:#e2eaf0;--surface:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;min-width:320px;min-height:100vh;background:radial-gradient(ellipse at 95% 0%,#dff3ee 0,transparent 32%),#f3f7fa}
+    button,input,select{font:inherit}
+    .topbar{height:76px;background:#fff;border-bottom:1px solid #e6edf2;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,64px);position:sticky;top:0;z-index:5}
+    .brand{display:flex;align-items:center;gap:13px}
+    .brand-logo{width:46px;height:46px;border-radius:12px;object-fit:contain;box-shadow:0 4px 12px rgba(8,121,110,0.2);flex-shrink:0}
+    .brand-title{font-size:18px;font-weight:800;line-height:1.3;color:#0f2738}
+    .brand-sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+    .top-actions{display:flex;align-items:center;gap:10px}
+    .back-link{border:1px solid #dce8ed;border-radius:10px;background:#fff;color:#31566b;text-decoration:none;padding:9px 15px;font-size:13px;font-weight:650;transition:all .15s}
+    .back-link:hover{background:#f3faf8;border-color:#a6d3cb}
+    .build-chip{border:1px solid #d7e8e7;background:#f2fbf8;color:#39756e;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:650;white-space:nowrap}
+    main{width:min(980px,100%);margin:auto;padding:24px clamp(16px,3.5vw,40px) 46px}
+    .welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:4px 4px 18px}
+    .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#69899a;font-weight:700}
+    .welcome h1{font-size:clamp(24px,2.5vw,32px);letter-spacing:-.03em;margin:5px 0;font-weight:800;color:#0f2738}
+    .welcome p{margin:0;color:var(--muted);font-size:14px}
+    .optional-pill{border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:700;white-space:nowrap}
+    .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 32px #23415b0b;padding:24px 26px}
+    .toggle-box{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;margin-bottom:22px}
+    .toggle-copy b{display:block;font-size:15px;color:#0f2738}
+    .toggle-copy small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.5}
+    .switch{position:relative;display:inline-block;width:52px;height:30px;flex-shrink:0}
+    .switch input{opacity:0;width:0;height:0}
+    .slider{position:absolute;cursor:pointer;inset:0;background:#cbd5e1;border-radius:999px;transition:.2s}
+    .slider:before{content:"";position:absolute;height:24px;width:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+    .switch input:checked + .slider{background:var(--green)}
+    .switch input:checked + .slider:before{transform:translateX(22px)}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .field.full{grid-column:1/-1}
+    .field label{display:block;font-size:13px;font-weight:700;color:#334155;margin-bottom:6px}
+    .field input,.field select{width:100%;height:44px;border:1px solid #dce5eb;border-radius:10px;background:#fff;padding:0 13px;color:#1e3a4c;font-size:13.5px;outline:none}
+    .field input:focus,.field select:focus{border-color:#5fafa2;box-shadow:0 0 0 3px #238b7b18}
+    .help{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.45}
+    .model-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+    .model-chip{border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:650;cursor:pointer}
+    .model-chip:hover{background:#0f766e;color:#fff}
+    .notice{margin-top:18px;padding:13px 16px;border-radius:12px;border:1px solid #bae6fd;background:#f0f9ff;color:#0c4a6e;font-size:12.5px;line-height:1.6}
+    .status-box{margin-top:16px;padding:12px 15px;border-radius:10px;font-size:13px;display:none}
+    .status-box.ok{display:block;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46}
+    .status-box.err{display:block;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}
+    .actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid #edf1f4;flex-wrap:wrap}
+    .btn{height:44px;border-radius:10px;padding:0 20px;font-size:13.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .15s}
+    .btn-test{border:1px solid #08796e;background:#fff;color:#08796e}
+    .btn-test:hover:not(:disabled){background:#f0fdfa}
+    .btn-primary{border:1px solid #08796e;background:#08796e;color:#fff}
+    .btn-primary:hover:not(:disabled){background:#065f56}
+    .btn:disabled{opacity:.55;cursor:not-allowed}
+    .footnote{margin:16px 4px;color:#8b9aa8;font-size:12px;display:flex;justify-content:space-between;gap:12px}
+    @media(max-width:680px){.form-grid{grid-template-columns:1fr}.welcome{flex-direction:column;align-items:flex-start}.build-chip{display:none}}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/doctor-icon.png" class="brand-logo" alt="Doctor Assistant Logo">
+      <div>
+        <div class="brand-title">Sidebar Doctor Assistant</div>
+        <div class="brand-sub">ตั้งค่า Local AI (On-Premise · Optional)</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a class="back-link" href="/setup/">← กลับหน้าตั้งค่า</a>
+      <div class="build-chip" id="topBuildChip">PRODUCT v1</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="welcome">
+      <div>
+        <div class="eyebrow">OPTIONAL ADD-ON MODULE</div>
+        <h1>Local AI ผู้ช่วยแพทย์ (On-Premise)</h1>
+        <p>แยกการตั้งค่าออกจากขั้นตอนติดตั้งหลัก 1–4 เพื่อให้โรงพยาบาลที่ยังไม่มีเครื่อง AI ใช้งานระบบหลักได้ตามปกติ</p>
+      </div>
+      <div class="optional-pill">🔒 ทำงานเฉพาะ LAN รพ. เท่านั้น</div>
+    </section>
+
+    <section class="card">
+      <div class="toggle-box">
+        <div class="toggle-copy">
+          <b>เปิดใช้งาน Local AI ในหน้า Sidebar</b>
+          <small>เมื่อปิดไว้ ปุ่ม "สรุปประวัติ 360°" และ "ร่างคำแนะนำผู้ป่วย" จะถูกซ่อนอัตโนมัติในทุกห้องตรวจ</small>
+        </div>
+        <label class="switch" aria-label="เปิดใช้งาน Local AI">
+          <input type="checkbox" id="localAiEnabled">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="localAiEngine">Engine ที่ใช้บน AI Server</label>
+          <select id="localAiEngine">
+            <option value="ollama">Ollama (พอร์ตเริ่มต้น 11434 · ใช้ง่ายสำหรับ Pilot)</option>
+            <option value="vllm">vLLM (พอร์ตเริ่มต้น 8000 · แนะนำสำหรับ 5–30 เครื่อง)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="localAiEndpoint">Local AI URL (LAN ภายในเท่านั้น)</label>
+          <input id="localAiEndpoint" placeholder="เช่น http://192.168.1.50:11434" autocomplete="off">
+          <div class="help">ระบบจะบล็อกโดเมน Public Cloud อัตโนมัติเพื่อความปลอดภัยตาม PDPA</div>
+        </div>
+
+        <div class="field">
+          <label for="localAiModel">ชื่อโมเดล (Model Name)</label>
+          <input id="localAiModel" placeholder="เช่น qwen2.5:32b หรือ qwen3:30b-a3b" autocomplete="off">
+          <div class="model-chips" id="modelChips"></div>
+          <div class="help">💡 หากต้องการความเร็วสูงขึ้นในห้องตรวจ แนะนำโมเดล MoE เช่น <b>qwen3:30b-a3b</b> หรือ <b>qwen2.5:14b</b></div>
+        </div>
+
+        <div class="field">
+          <label for="localAiApiKey">API Key / Bearer Token (ถ้ามี)</label>
+          <input id="localAiApiKey" type="password" autocomplete="new-password" placeholder="เว้นว่างเพื่อคงค่าเดิม (Ollama ไม่ต้องใส่)">
+          <div class="help" id="localAiKeyHelp">เก็บไว้บน Server เท่านั้น ไม่ส่งไปยัง Browser</div>
+        </div>
+
+        <div class="field">
+          <label for="localAiTimeoutMs">Idle Timeout ระหว่างรอข้อความ (มิลลิวินาที)</label>
+          <input id="localAiTimeoutMs" type="number" min="10000" max="180000" step="5000" value="90000">
+          <div class="help">นับเวลาใหม่ทุกครั้งที่มีตัวอักษรไหลเข้ามา (ค่าแนะนำ: 90,000 ms = 90 วินาที)</div>
+        </div>
+
+        <div class="field">
+          <label for="localAiMaxTokens">ความยาวคำตอบสูงสุด (Max Tokens)</label>
+          <input id="localAiMaxTokens" type="number" min="200" max="2048" step="50" value="700">
+          <div class="help">แนะนำ 600–800 tokens เพื่อให้กระชับและตอบจบไวหน้าห้องตรวจ</div>
+        </div>
+      </div>
+
+      <div class="notice">
+        <b>🛡️ การคุ้มครองข้อมูลผู้ป่วย (PDPA):</b> ก่อนส่งข้อมูลไปยัง Local AI Server ระบบจะตัด <code>HN</code>, <code>VN</code>, <code>AN</code>, <code>CID</code>, ชื่อ-นามสกุล, วันเกิด, ชื่อแพทย์ และปิดบังเลขบัตร ปชช./เบอร์โทรในข้อความซักประวัติออกทั้งหมด และจะไม่บันทึกข้อความเวชระเบียนลง Audit Log
+      </div>
+
+      <div class="status-box" id="statusBox" role="status"></div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-test" id="btnTestAi">🔌 ทดสอบการเชื่อมต่อ &amp; ดึงรายชื่อโมเดล</button>
+        <button type="button" class="btn btn-primary" id="btnSaveAi">💾 บันทึกการตั้งค่า Local AI</button>
+      </div>
+    </section>
+
+    <div class="footnote">
+      <span>บันทึกแยกได้ทันทีโดยไม่ต้องทดสอบฐานข้อมูล HOSxP ซ้ำ</span>
+      <span>เข้าถึงได้เฉพาะเครื่อง Server หรือ HOSxP Admin ตามสิทธิ์หน้า Setup</span>
+    </div>
+  </main>
+
+  <script>
+    'use strict';
+    const el = id => document.getElementById(id);
+
+    function showStatus(msg, isOk) {
+      const box = el('statusBox');
+      box.className = 'status-box ' + (isOk ? 'ok' : 'err');
+      box.textContent = msg;
+    }
+
+    function renderModelChips(models) {
+      const wrap = el('modelChips');
+      wrap.replaceChildren();
+      (models || []).slice(0, 10).forEach(name => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'model-chip';
+        btn.textContent = name;
+        btn.addEventListener('click', () => {
+          el('localAiModel').value = name;
+          showStatus(`เลือกโมเดล "${name}" แล้ว กดบันทึกเพื่อใช้งาน`, true);
+        });
+        wrap.append(btn);
+      });
+    }
+
+    function collectPayload() {
+      return {
+        localAi: {
+          enabled: el('localAiEnabled').checked,
+          engine: el('localAiEngine').value,
+          endpoint: el('localAiEndpoint').value.trim(),
+          model: el('localAiModel').value.trim(),
+          apiKey: el('localAiApiKey').value.trim(),
+          timeoutMs: Number(el('localAiTimeoutMs').value) || 90000,
+          maxTokens: Number(el('localAiMaxTokens').value) || 700
+        }
+      };
+    }
+
+    async function loadVersion() {
+      try {
+        const r = await fetch('/api/version', { cache: 'no-store' });
+        const info = await r.json();
+        if (info?.version && info?.build) {
+          el('topBuildChip').textContent = `PRODUCT v${info.version} · BUILD ${info.build}`;
+        }
+      } catch (_) {}
+    }
+
+    async function loadStatus() {
+      try {
+        const r = await fetch('/api/setup/status', { cache: 'no-store' });
+        const data = await r.json();
+        if (data?.configured && !data.authenticated) {
+          showStatus('กรุณากลับไปเข้าสู่ระบบ HOSxP Admin ที่หน้าตั้งค่าหลักก่อนแก้ไขค่า Local AI', false);
+          return;
+        }
+        const ai = data?.config?.localAi;
+        if (!ai) return;
+        el('localAiEnabled').checked = Boolean(ai.enabled);
+        el('localAiEngine').value = ai.engine || 'ollama';
+        el('localAiEndpoint').value = (ai.endpoint && ai.endpoint !== '***') ? ai.endpoint : '';
+        el('localAiModel').value = ai.model || '';
+        el('localAiTimeoutMs').value = ai.timeoutMs || 90000;
+        el('localAiMaxTokens').value = ai.maxTokens || 700;
+        if (ai.hasApiKey) {
+          el('localAiKeyHelp').textContent = 'มี API Key บันทึกไว้แล้ว (เว้นว่างเพื่อคงค่าเดิม)';
+        }
+      } catch (err) {
+        showStatus('โหลดค่าการตั้งค่าไม่สำเร็จ: ' + (err.message || err), false);
+      }
+    }
+
+    el('btnTestAi').addEventListener('click', async () => {
+      const btn = el('btnTestAi');
+      btn.disabled = true;
+      btn.textContent = '◌ กำลังทดสอบ...';
+      try {
+        const r = await fetch('/api/setup/test-ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(collectPayload())
+        });
+        const data = await r.json();
+        if (r.status === 401 && data?.requireLogin) {
+          location.href = '/setup/';
+          return;
+        }
+        if (!r.ok || !data.success) throw new Error(data.error || 'เชื่อมต่อไม่สำเร็จ');
+        renderModelChips(data.models || []);
+        if (!el('localAiModel').value.trim() && data.suggestedModel) {
+          el('localAiModel').value = data.suggestedModel;
+        }
+        const modelText = (data.models || []).slice(0, 6).join(', ') || 'ไม่พบรายการโมเดล';
+        showStatus(`✅ เชื่อมต่อสำเร็จ (${data.latencyMs} ms) · พบโมเดล: ${modelText}`, true);
+      } catch (err) {
+        showStatus('❌ ' + (err.message || 'เชื่อมต่อไม่สำเร็จ'), false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔌 ทดสอบการเชื่อมต่อ & ดึงรายชื่อโมเดล';
+      }
+    });
+
+    el('btnSaveAi').addEventListener('click', async () => {
+      const btn = el('btnSaveAi');
+      btn.disabled = true;
+      btn.textContent = '◌ กำลังบันทึก...';
+      try {
+        const r = await fetch('/api/setup/save-ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(collectPayload())
+        });
+        const data = await r.json();
+        if (r.status === 401 && data?.requireLogin) {
+          location.href = '/setup/';
+          return;
+        }
+        if (!r.ok || !data.success) throw new Error(data.error || 'บันทึกไม่สำเร็จ');
+        el('localAiApiKey').value = '';
+        if (data.localAi?.hasApiKey) {
+          el('localAiKeyHelp').textContent = 'มี API Key บันทึกไว้แล้ว (เว้นว่างเพื่อคงค่าเดิม)';
+        }
+        showStatus(`✅ ${data.message} (${data.localAi.enabled ? `เปิดใช้งาน · ${data.localAi.model}` : 'ปิดใช้งานอยู่'})`, true);
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            toast: true, position: 'top-end', icon: 'success',
+            title: 'บันทึกการตั้งค่า Local AI แล้ว', showConfirmButton: false, timer: 2400
+          });
+        }
+      } catch (err) {
+        showStatus('❌ ' + (err.message || 'บันทึกไม่สำเร็จ'), false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 บันทึกการตั้งค่า Local AI';
+      }
+    });
+
+    loadVersion();
+    loadStatus();
+  </script>
+</body>
+</html>

@@ -106,6 +106,70 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
     }
   });
 
+  router.post('/api/setup/resolve-lab-names', localSetupOnly, async (req, res) => {
+    let tempConn = null;
+    try {
+      const rawCodes = Array.isArray(req.body?.codes) ? req.body.codes : [];
+      const codes = [...new Set(
+        rawCodes
+          .filter(code => code !== null && code !== undefined)
+          .map(code => String(code).trim())
+          .filter(code => /^[A-Za-z0-9._-]{1,30}$/.test(code))
+      )].slice(0, 100);
+
+      if (codes.length === 0) {
+        return res.json({ success: true, items: {} });
+      }
+
+      const placeholders = codes.map(() => '?').join(', ');
+      const sql = `SELECT lab_items_code, lab_items_name, lab_items_unit, lab_items_normal_value FROM lab_items WHERE lab_items_code IN (${placeholders})`;
+
+      let rows = [];
+      const h = req.body?.hosxp;
+      if (h?.host && h?.database && h?.user) {
+        const mysql = require('mysql2/promise');
+        const previous = db.getConfig();
+        const password = h.password || previous?.hosxp?.password || '';
+        tempConn = await mysql.createConnection({
+          host: String(h.host).trim(),
+          port: Number(h.port) || 3306,
+          database: String(h.database).trim(),
+          user: String(h.user).trim(),
+          password,
+          connectTimeout: 7000,
+          charset: 'utf8mb4'
+        });
+        const [resultRows] = await tempConn.execute(sql, codes);
+        rows = resultRows;
+      } else {
+        const pool = db.getPool();
+        const [resultRows] = await pool.execute(sql, codes);
+        rows = resultRows;
+      }
+
+      const items = {};
+      for (const row of rows) {
+        const code = String(row.lab_items_code ?? '').trim();
+        if (!code) continue;
+        items[code] = {
+          code,
+          name: String(row.lab_items_name || '').trim(),
+          unit: String(row.lab_items_unit || '').trim(),
+          normalValue: String(row.lab_items_normal_value || '').trim()
+        };
+      }
+
+      res.json({ success: true, items });
+    } catch (error) {
+      console.error('[setup] resolve-lab-names error:', error);
+      res.status(500).json({ success: false, error: 'ไม่สามารถดึงชื่อรายการแล็ปได้: ' + (error.message || error) });
+    } finally {
+      if (tempConn) {
+        try { await tempConn.end(); } catch (_) {}
+      }
+    }
+  });
+
   router.post('/api/setup/auth/login', async (req, res) => {
     const ip = requestClientIp(req);
     const username = String(req.body?.username || '').trim();
@@ -245,7 +309,9 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
           endpoint: authenticated ? (config.localAi?.endpoint || '') : (config.localAi?.endpoint ? '***' : ''),
           model: config.localAi?.model || '',
           hasApiKey: Boolean(config.localAi?.apiKey),
-          timeoutMs: Number(config.localAi?.timeoutMs) || 45000
+          timeoutMs: Number(config.localAi?.timeoutMs) || 90000,
+          maxTokens: Number(config.localAi?.maxTokens) || 700,
+          temperature: Number.isFinite(Number(config.localAi?.temperature)) ? Number(config.localAi.temperature) : 0.2
         }
       } : null
     });
@@ -418,6 +484,67 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
       res.json(result);
     } catch (error) {
       res.status(400).json({ success: false, error: `ตรวจสอบ Local AI ไม่ผ่าน: ${error.message}` });
+    }
+  });
+
+  router.post('/api/setup/save-ai', localSetupOnly, (req, res) => {
+    try {
+      const config = db.getConfig();
+      if (!config) {
+        return res.status(400).json({ success: false, error: 'กรุณาตั้งค่าการเชื่อมต่อฐานข้อมูล HOSxP ในหน้า Setup หลักให้เสร็จก่อน' });
+      }
+      const submitted = req.body?.localAi || {};
+      const previous = config.localAi || {};
+      const engine = ['vllm', 'ollama'].includes(String(submitted.engine || '').toLowerCase())
+        ? String(submitted.engine).toLowerCase()
+        : (previous.engine || 'vllm');
+      const endpoint = String(submitted.endpoint || '').trim().replace(/\/+$/, '').slice(0, 200);
+      if (endpoint) {
+        // Validate private LAN only via local-ai service
+        require('../services/local-ai').normalizeBaseUrl(endpoint);
+      }
+      const model = String(submitted.model || '').trim().slice(0, 120);
+      const apiKey = submitted.clearApiKey
+        ? ''
+        : (String(submitted.apiKey || '').trim() || String(previous.apiKey || ''));
+      const timeoutMs = Math.min(Math.max(Number(submitted.timeoutMs) || Number(previous.timeoutMs) || 90000, 10000), 180000);
+      const maxTokens = Math.min(Math.max(Number(submitted.maxTokens) || Number(previous.maxTokens) || 700, 200), 2048);
+      const temperature = Number.isFinite(Number(submitted.temperature))
+        ? Math.min(Math.max(Number(submitted.temperature), 0), 1.0)
+        : (Number.isFinite(Number(previous.temperature)) ? Number(previous.temperature) : 0.2);
+
+      if (submitted.enabled && (!endpoint || !model)) {
+        return res.status(400).json({ success: false, error: 'กรุณาระบุทั้ง URL และชื่อโมเดลก่อนเปิดใช้งาน Local AI' });
+      }
+
+      config.localAi = {
+        enabled: Boolean(submitted.enabled),
+        engine,
+        endpoint,
+        model,
+        apiKey,
+        timeoutMs,
+        maxTokens,
+        temperature
+      };
+      persistConfig(config);
+      audit.record({ requestId: req.requestId, action: 'LOCAL_AI_CONFIG_UPDATED', actor: 'local-setup', outcome: 'success' });
+      res.json({
+        success: true,
+        message: 'บันทึกการตั้งค่า Local AI เรียบร้อยแล้ว',
+        localAi: {
+          enabled: config.localAi.enabled,
+          engine: config.localAi.engine,
+          endpoint: config.localAi.endpoint,
+          model: config.localAi.model,
+          hasApiKey: Boolean(config.localAi.apiKey),
+          timeoutMs: config.localAi.timeoutMs,
+          maxTokens: config.localAi.maxTokens,
+          temperature: config.localAi.temperature
+        }
+      });
+    } catch (error) {
+      res.status(400).json({ success: false, error: `บันทึกการตั้งค่า Local AI ไม่สำเร็จ: ${error.message}` });
     }
   });
 

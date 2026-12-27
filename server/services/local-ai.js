@@ -65,8 +65,8 @@ function getLocalAiConfig(config) {
   const engine = ['vllm', 'ollama'].includes(String(raw.engine || '').toLowerCase())
     ? String(raw.engine).toLowerCase()
     : 'vllm';
-  const timeoutMs = Math.min(Math.max(Number(raw.timeoutMs) || 45000, 5000), 120000);
-  const maxTokens = Math.min(Math.max(Number(raw.maxTokens) || 900, 200), 2048);
+  const timeoutMs = Math.min(Math.max(Number(raw.timeoutMs) || 90000, 10000), 180000);
+  const maxTokens = Math.min(Math.max(Number(raw.maxTokens) || 700, 200), 2048);
   const temperature = Number.isFinite(Number(raw.temperature))
     ? Math.min(Math.max(Number(raw.temperature), 0), 1.0)
     : 0.2;
@@ -274,10 +274,11 @@ function buildMessages(task, safeContext) {
         'คุณคือผู้ช่วยแพทย์สรุปประวัติทางคลินิกแบบ 360 องศา (Clinical Summary Assistant) ทำงานภายในเครือข่ายโรงพยาบาลเท่านั้น',
         'กฎเหล็กด้านความปลอดภัย:',
         '1. อ้างอิงเฉพาะตัวเลข วันที่ ผลแล็บ ยา และอาการที่มีใน JSON เท่านั้น ห้ามคาดเดาหรือสร้างข้อมูลใหม่',
-        '2. หากข้อมูลใดไม่มีใน JSON (เช่น ไม่มีผล Cr, ไม่ทราบประวัติแพ้ยา) ให้ระบุตรงๆ ว่า "ไม่มีข้อมูลในระบบ"',
-        '3. ห้ามคำนวณหรือสั่งขนาดยาเอง หากต้องระวังเรื่องยาให้ระบุในเชิง "ข้อสังเกตให้แพทย์พิจารณา"',
-        '4. ตอบเป็นภาษาไทยที่กระชับ ชัดเจน แบบ Bullet Points อ่านจบได้ภายใน 15 วินาทีสำหรับห้องตรวจ OPD',
-        '5. ลงท้ายด้วยบรรทัดสั้นๆ ว่า: "_สรุปโดย Local AI เพื่อให้แพทย์พิจารณาตัดสินใจ ไม่ใช่การสั่งการรักษาอัตโนมัติ_"'
+        '2. แยกคำให้แม่นยำ: ใช้ "วิกฤต" เฉพาะค่าที่มี flag=CRITICAL หรือ Alert ระดับ critical เท่านั้น ส่วน flag=ABNORMAL ให้เรียกว่า "ผิดปกติ"',
+        '3. หากข้อมูลใดไม่มีใน JSON (เช่น ไม่มีผล Cr, ไม่ทราบประวัติแพ้ยา) ให้ระบุสั้นๆ ว่า "ไม่มีข้อมูล"',
+        '4. ห้ามคำนวณหรือสั่งขนาดยาเอง หากต้องระวังเรื่องยาให้ระบุในเชิง "ข้อสังเกตให้แพทย์พิจารณา"',
+        '5. ตอบภาษาไทยสั้นกระชับมากที่สุด (ไม่เกิน ~220 คำ) แบบ Bullet สั้นๆ เพื่อให้อ่านจบใน 10 วินาทีหน้าห้องตรวจ OPD',
+        '6. ลงท้ายด้วยบรรทัดสั้นๆ ว่า: "_สรุปโดย Local AI เพื่อให้แพทย์พิจารณาตัดสินใจ ไม่ใช่การสั่งการรักษาอัตโนมัติ_"'
       ].join('\n')
     },
     {
@@ -354,7 +355,23 @@ async function streamCompletion({ config, task, safeContext, signal, onToken }) 
   const messages = buildMessages(task, safeContext);
   const startedAt = Date.now();
   const controller = new AbortController();
-  const timeoutTimer = setTimeout(() => controller.abort(), aiCfg.timeoutMs);
+  const idleTimeoutMs = aiCfg.timeoutMs;
+  const maxTotalTimeoutMs = Math.max(idleTimeoutMs * 2, 180000);
+  let timeoutReason = 'idle';
+  let idleTimer = null;
+
+  const resetIdleTimer = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      timeoutReason = 'idle';
+      controller.abort();
+    }, idleTimeoutMs);
+  };
+  const totalTimer = setTimeout(() => {
+    timeoutReason = 'total';
+    controller.abort();
+  }, maxTotalTimeoutMs);
+  resetIdleTimer();
 
   const onExternalAbort = () => controller.abort();
   if (signal) {
@@ -385,6 +402,7 @@ async function streamCompletion({ config, task, safeContext, signal, onToken }) 
       throw new Error(`Local AI Server ตอบกลับ HTTP ${response.status}${errText ? `: ${errText.slice(0, 140)}` : ''}`);
     }
 
+    resetIdleTimer();
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
@@ -392,6 +410,7 @@ async function streamCompletion({ config, task, safeContext, signal, onToken }) 
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
+      resetIdleTimer();
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() || '';
@@ -438,11 +457,15 @@ async function streamCompletion({ config, task, safeContext, signal, onToken }) 
         abortErr.code = 'CLIENT_ABORTED';
         throw abortErr;
       }
-      throw new Error(`Local AI ตอบสนองเกินเวลา (${Math.round(aiCfg.timeoutMs / 1000)} วินาที)`);
+      const sec = Math.round((timeoutReason === 'total' ? maxTotalTimeoutMs : idleTimeoutMs) / 1000);
+      throw new Error(timeoutReason === 'total'
+        ? `Local AI ใช้เวลารวมเกินกำหนด (${sec} วินาที) ลองเปลี่ยนเป็นโมเดลที่เร็วขึ้น เช่น qwen3:30b-a3b หรือ qwen2.5:14b`
+        : `Local AI หยุดส่งข้อมูลเกินเวลา (${sec} วินาที)`);
     }
     throw err;
   } finally {
-    clearTimeout(timeoutTimer);
+    if (idleTimer) clearTimeout(idleTimer);
+    clearTimeout(totalTimer);
     if (signal) signal.removeEventListener('abort', onExternalAbort);
   }
 }
