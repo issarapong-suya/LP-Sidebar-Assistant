@@ -763,12 +763,267 @@ async function buildVisitPayload(db, vn, config) {
 
 const KEY_HISTORY_LAB_RE = /creatinine|egfr|clcr|hba1c|a1c|fbs|glucose|fpg|ldl|uacr|u-acr|microalb|albumin\/cr|alb\/cr|potassium|^k(?:\s*\(|$)|sodium|^na(?:\s*\(|$)|bun|uric|sgot|\bast\b|sgpt|\balt\b|bilirubin|albumin|wbc|white blood|hemoglobin|\bhb\b|hematocrit|\bhct\b|platelet|\bplt\b|urine|protein|ketone|\bua\b|cxr|chest|sputum|\bafb\b|\btb\b|genexpert|troponin|lactate|d-dimer|dengue|ns1|tsh|ft4/i;
 
+const CLINICAL_FOCUS_PROFILES = [
+  {
+    key: 'renal_ckd',
+    label: 'ไต/CKD',
+    icdPrefixes: ['N18', 'N17', 'N19', 'E112', 'E102', 'I12', 'I13', 'N04', 'N05'],
+    textRegex: /ckd|aki|ไต|creatinine|egfr|proteinuria|uacr|ขาบวม|บวมน้ำ|edema|dialysis|ฟอกไต|nephro/i,
+    labKeywords: ['creatinine', 'egfr', 'bun', 'potassium', 'sodium', 'bicarbonate', 'uacr', 'microalbumin', 'urine', 'albumin', 'calcium', 'phosphate', 'uric', 'hemoglobin', 'hct'],
+    quickQuestions: [
+      'แนวโน้มค่าไต (Cr/eGFR) ย้อนหลังเป็นอย่างไร?',
+      'มียาที่ต้องระวังหรือปรับขนาดตามค่าไตไหม?'
+    ]
+  },
+  {
+    key: 'dm_metabolic',
+    label: 'เบาหวาน/เมตาบอลิก',
+    icdPrefixes: ['E10', 'E11', 'E13', 'E14', 'E78', 'E66'],
+    textRegex: /เบาหวาน|diabetes|\bdm\b|hba1c|น้ำตาล|hyperglyc|hypoglyc|dka|dyslipid|ไขมัน|cholesterol|ldl|triglyceride|metformin|insulin/i,
+    labKeywords: ['hba1c', 'a1c', 'fbs', 'glucose', 'dtx', 'ldl', 'cholesterol', 'triglyceride', 'hdl', 'uacr', 'microalbumin', 'creatinine', 'egfr', 'potassium'],
+    quickQuestions: [
+      'แนวโน้ม HbA1c/FBS และไขมัน 1 ปีที่ผ่านมาเป็นอย่างไร?',
+      'มีรายการตรวจเบาหวานที่ค้างติดตาม (Care Gaps) อะไรบ้าง?'
+    ]
+  },
+  {
+    key: 'ht_cardio',
+    label: 'ความดัน/หัวใจ',
+    icdPrefixes: ['I10', 'I11', 'I12', 'I13', 'I20', 'I21', 'I25', 'I48', 'I50'],
+    textRegex: /ความดัน|hypertension|\bht\b|\bhtn\b|หัวใจ|chest pain|เจ็บหน้าอก|ใจสั่น|palpitation|heart failure|\bhf\b|\baf\b|warfarin|arrhythmia|เหนื่อยหอบ/i,
+    labKeywords: ['potassium', 'sodium', 'creatinine', 'egfr', 'ldl', 'cholesterol', 'troponin', 'inr', 'pt', 'bnp', 'hba1c', 'fbs', 'uacr'],
+    quickQuestions: [
+      'แนวโน้มความดันโลหิตและผลแล็บหัวใจ/ไตย้อนหลังเป็นอย่างไร?',
+      'มีข้อควรระวังเรื่องยาความดัน/Warfarin หรือเกลือแร่ไหม?'
+    ]
+  },
+  {
+    key: 'tb_respiratory',
+    label: 'วัณโรค/ทางเดินหายใจ',
+    icdPrefixes: ['A15', 'A16', 'A17', 'A18', 'A19', 'J18', 'J44', 'J45', 'J20', 'J06'],
+    textRegex: /วัณโรค|\btb\b|tuberculosis|afb|sputum|เสมหะ|ไอเรื้อรัง|ไอเป็นเลือด|hemoptysis|pneumonia|ปอดอักเสบ|copd|asthma|หอบหืด|irze|isoniazid|rifampicin|pyrazinamide|ethambutol|chest|cxr/i,
+    labKeywords: ['ast', 'sgot', 'alt', 'sgpt', 'bilirubin', 'alkaline', 'afb', 'sputum', 'tb', 'genexpert', 'cxr', 'chest', 'wbc', 'cbc', 'hemoglobin', 'hct', 'platelet', 'uric', 'creatinine', 'hiv'],
+    quickQuestions: [
+      'ค่าตับ (AST/ALT) และผลเสมหะ/TB ย้อนหลังมีจุดต้องเฝ้าระวังไหม?',
+      'น้ำหนักและอาการระบบทางเดินหายใจเปลี่ยนไปอย่างไรบ้าง?'
+    ]
+  },
+  {
+    key: 'infection_sepsis',
+    label: 'ติดเชื้อ/Sepsis',
+    icdPrefixes: ['A40', 'A41', 'R65', 'N390', 'N10', 'L03', 'K35', 'K81', 'K830'],
+    textRegex: /sepsis|septic|shock|ติดเชื้อ|ไข้สูง|หนาวสั่น|chills|uti|pyelonephritis|cellulitis|bacteremia|abscess|หนอง|qsofa|lactate/i,
+    labKeywords: ['wbc', 'neutrophil', 'pmn', 'cbc', 'platelet', 'lactate', 'creatinine', 'bilirubin', 'ua', 'urine', 'culture', 'crp', 'procalcitonin'],
+    quickQuestions: [
+      'สัญญาณชีพและผลแล็บการติดเชื้อมีเกณฑ์เสี่ยง Sepsis ไหม?',
+      'มีประวัติมา ER หรือแอดมิทก่อนหน้านี้ที่เกี่ยวกับการติดเชื้อไหม?'
+    ]
+  },
+  {
+    key: 'dengue_heme',
+    label: 'ไข้เลือดออก/โลหิตวิทยา',
+    icdPrefixes: ['A90', 'A91', 'A97', 'D50', 'D56', 'D64', 'D69'],
+    textRegex: /dengue|ไข้เลือดออก|dhf|dss|ns1|thrombocytopenia|เกล็ดเลือดต่ำ|hemoconcentration|anemia|ซีด|โลหิตจาง|thalassemia|เลือดออก|bleeding/i,
+    labKeywords: ['hct', 'hematocrit', 'platelet', 'plt', 'wbc', 'hemoglobin', 'hb', 'mcv', 'rdw', 'dengue', 'ns1', 'ast', 'alt', 'inr', 'pt', 'aptt'],
+    quickQuestions: [
+      'แนวโน้ม Hct และเกล็ดเลือดเทียบค่าเดิมเสี่ยงระยะวิกฤตไหม?',
+      'มียาที่ควรหลีกเลี่ยง (เช่น NSAIDs/Aspirin) ในเคสนี้ไหม?'
+    ]
+  },
+  {
+    key: 'gi_liver',
+    label: 'ทางเดินอาหาร/ตับ',
+    icdPrefixes: ['K21', 'K25', 'K29', 'K30', 'K70', 'K72', 'K74', 'K76', 'K80', 'K81', 'B18'],
+    textRegex: /ตับ|liver|hepatitis|cirrhosis|ตับแข็ง|ตัวเหลือง|ตาเหลือง|jaundice|ท้องมาน|ascites|ปวดท้อง|กระเพาะ|gerd|dyspepsia|ถ่ายดำ|melena|gi bleed|hbv|hcv/i,
+    labKeywords: ['ast', 'sgot', 'alt', 'sgpt', 'alp', 'alkaline', 'bilirubin', 'albumin', 'inr', 'pt', 'platelet', 'hemoglobin', 'hct', 'hbsag', 'hcv', 'amylase'],
+    quickQuestions: [
+      'แนวโน้มเอนไซม์ตับ (AST/ALT) และการทำงานของตับเป็นอย่างไร?',
+      'มียาที่มีพิษต่อตับหรือกระเพาะอาหารที่ควรระวังไหม?'
+    ]
+  },
+  {
+    key: 'msk_pain',
+    label: 'กระดูกและข้อ/ปวดกล้ามเนื้อ',
+    icdPrefixes: ['M10', 'M17', 'M19', 'M54', 'M79', 'M25'],
+    textRegex: /ปวดหลัง|ปวดข้อ|ปวดเข่า|ปวดกล้ามเนื้อ|เกาต์|gout|uric|osteoarthritis|low back|lumbar|sciatica|nsaid|allopurinol|colchicine|ortho/i,
+    labKeywords: ['uric', 'creatinine', 'egfr', 'potassium', 'ast', 'alt', 'cbc', 'hct'],
+    quickQuestions: [
+      'ค่าไตและประวัติยาเดิมปลอดภัยพอสำหรับยากลุ่ม NSAIDs/แก้ปวดไหม?',
+      'แนวโน้มค่า Uric Acid และอาการปวดย้อนหลังเป็นอย่างไร?'
+    ]
+  },
+  {
+    key: 'neuro',
+    label: 'ระบบประสาท/หลอดเลือดสมอง',
+    icdPrefixes: ['I60', 'I61', 'I63', 'I64', 'I69', 'G40', 'G43', 'G45', 'R42'],
+    textRegex: /stroke|cva|อัมพฤกษ์|อัมพาต|อ่อนแรง|ปากเบี้ยว|พูดไม่ชัด|ชัก|seizure|epilepsy|ปวดศีรษะ|ปวดหัว|migraine|เวียนศีรษะ|vertigo|ซึม|สับสน|neuro/i,
+    labKeywords: ['fbs', 'glucose', 'ldl', 'cholesterol', 'hba1c', 'sodium', 'potassium', 'creatinine', 'inr', 'pt', 'platelet', 'cbc'],
+    quickQuestions: [
+      'ปัจจัยเสี่ยงหลอดเลือดสมอง (BP/FBS/LDL) ย้อนหลังคุมได้ดีไหม?',
+      'ประวัติอาการทางระบบประสาทและยาเดิมมีจุดที่ต้องระวังอะไรบ้าง?'
+    ]
+  }
+];
+
+function clampInt(value, fallback, min, max) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return fallback;
+  return Math.min(Math.max(Math.round(num), min), max);
+}
+
+function detectClinicalFocus(visitPayload, liveDiag = '', chronicRegistry = []) {
+  const visit = visitPayload?.visit || {};
+  const screening = visitPayload?.screening || {};
+  const diagnoses = Array.isArray(visitPayload?.diagnoses) ? visitPayload.diagnoses : [];
+  const registryNames = (Array.isArray(chronicRegistry) ? chronicRegistry : [])
+    .map(c => (typeof c === 'string' ? c : String(c?.name || '')))
+    .filter(Boolean);
+
+  const icdCodes = diagnoses
+    .map(d => String(d?.icd10 || '').trim().toUpperCase())
+    .filter(Boolean);
+  const diagNames = diagnoses
+    .map(d => String(d?.name || d?.dx_code_note || '').trim())
+    .filter(Boolean)
+    .join(' ');
+
+  const primaryText = [
+    screening.cc || '',
+    screening.hpi || '',
+    screening.pe || '',
+    liveDiag || '',
+    visit.diag_text || '',
+    diagNames
+  ].join(' ');
+
+  const secondaryText = [
+    screening.pmh || '',
+    visit.main_dep_name || '',
+    registryNames.join(' ')
+  ].join(' ');
+
+  const egfrVal = Number(screening.egfr || 0);
+  const scored = [];
+
+  for (const profile of CLINICAL_FOCUS_PROFILES) {
+    let score = 0;
+    if (icdCodes.some(code => profile.icdPrefixes.some(pref => code.startsWith(pref)))) {
+      score += 4;
+    }
+    if (profile.textRegex.test(primaryText)) {
+      score += 3;
+    }
+    if (profile.textRegex.test(secondaryText)) {
+      score += 2;
+    }
+    if (profile.key === 'renal_ckd' && egfrVal > 0 && egfrVal < 60) {
+      score += 2;
+    }
+    if (profile.key === 'ht_cardio' && visit.is_on_warfarin) {
+      score += 2;
+    }
+    if (profile.key === 'infection_sepsis' && visitPayload?.sepsisAlert?.hasAlert) {
+      score += 4;
+    }
+    if (profile.key === 'dengue_heme' && visitPayload?.dengueAlert?.hasAlert) {
+      score += 4;
+    }
+    if (score > 0) {
+      scored.push({ profile, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  const top = scored.slice(0, 3);
+  const primaryTopics = top.map(item => item.profile.key);
+  const icdPrefixes = Array.from(new Set(top.flatMap(item => item.profile.icdPrefixes)));
+  const labKeywords = Array.from(new Set(top.flatMap(item => item.profile.labKeywords)));
+  const summaryLabel = top.length
+    ? top.map(item => item.profile.label).join(' · ')
+    : 'OPD ทั่วไป';
+
+  return {
+    primaryTopics,
+    icdPrefixes,
+    labKeywords,
+    summaryLabel
+  };
+}
+
+function buildQuickQuestionsForFocus(focus, visitPayload = null) {
+  const topics = Array.isArray(focus?.primaryTopics) ? focus.primaryTopics : [];
+  const questions = [];
+  const pushUnique = (q) => {
+    if (q && !questions.includes(q)) questions.push(q);
+  };
+
+  if (visitPayload?.visit?.is_on_warfarin) {
+    pushUnique('ผู้ป่วยใช้ Warfarin มีจุดเสี่ยงยาตีกันหรือผลเลือดที่ต้องระวังไหม?');
+  }
+  for (const topicKey of topics) {
+    const profile = CLINICAL_FOCUS_PROFILES.find(p => p.key === topicKey);
+    if (!profile) continue;
+    for (const q of profile.quickQuestions) {
+      pushUnique(q);
+      if (questions.length >= 3) break;
+    }
+    if (questions.length >= 3) break;
+  }
+
+  const defaults = [
+    'สรุปแนวโน้มผลแล็บและสัญญาณชีพย้อนหลัง 1 ปีนี้ให้หน่อย',
+    'มียาเดิมที่ซ้ำซ้อนหรือต้องระวังเรื่องตับ/ไตไหม?',
+    'มีประวัติเดิมหรือ Care Gaps อะไรที่ควรติดตามในวันนี้?'
+  ];
+  for (const q of defaults) {
+    if (questions.length >= 3) break;
+    pushUnique(q);
+  }
+  return questions.slice(0, 3);
+}
+
+async function fetchChronicRegistry(db, hn) {
+  if (!db || !hn) return [];
+  try {
+    const [rows] = await db.execute(`
+      SELECT cm.clinic AS code, IFNULL(c.name, cm.clinic) AS name
+      FROM clinicmember cm
+      LEFT JOIN clinic c ON cm.clinic = c.clinic
+      WHERE cm.hn = ?
+        AND (cm.dchdate IS NULL OR cm.dchdate = '' OR cm.dchdate = '0000-00-00')
+      ORDER BY cm.clinic ASC
+      LIMIT 15
+    `, [String(hn)]);
+    return rows
+      .map(r => ({ code: String(r.code || '').trim(), name: String(r.name || '').trim() }))
+      .filter(r => r.name);
+  } catch (err) {
+    console.warn('[clinical-engine] fetchChronicRegistry error:', err.code || err.name || 'error');
+    return [];
+  }
+}
+
 /**
- * Fetches lightweight longitudinal clinical history for on-demand Local AI analysis only.
+ * Fetches disease-aware longitudinal clinical history for on-demand Local AI analysis only.
  * Never called during standard GET /visit-data/:vn so regular sidebar loads stay fast.
  */
-async function fetchLongitudinalHistory(db, visit, vn, config) {
-  const empty = { pastVisits: [], historicalLabs: [], historicalVitals: [], pastMeds: [] };
+async function fetchLongitudinalHistory(db, visit, vn, config, options = {}) {
+  const aiCfg = config?.localAi || {};
+  const historyMonths = clampInt(options.historyMonths ?? aiCfg.historyMonths, 12, 1, 36);
+  const pastVisitsLimit = clampInt(options.pastVisitsLimit ?? aiCfg.pastVisitsLimit, 10, 4, 20);
+  const labsPerItemLimit = clampInt(options.labsPerItemLimit ?? aiCfg.labsPerItemLimit, 4, 2, 8);
+  const medHistoryDays = clampInt(options.medHistoryDays ?? aiCfg.medHistoryDays, 90, 14, 180);
+  const vitalsLimit = clampInt(options.vitalsLimit, 8, 3, 15);
+
+  const emptyFocus = detectClinicalFocus(options.visitPayload || { visit }, options.liveDiag || '', []);
+  const empty = {
+    chronicRegistry: [],
+    focus: emptyFocus,
+    pastVisits: [],
+    historicalLabs: [],
+    historicalVitals: [],
+    pastMeds: []
+  };
   if (!db || !visit?.hn) return empty;
 
   const hn = String(visit.hn);
@@ -776,8 +1031,28 @@ async function fetchLongitudinalHistory(db, visit, vn, config) {
   const currentAn = String(visit.an || '');
   const visitDate = String(visit.vstdate || new Date().toISOString().slice(0, 10));
 
+  const chronicRegistry = Array.isArray(options.chronicRegistry)
+    ? options.chronicRegistry
+    : await fetchChronicRegistry(db, hn);
+  const focus = options.focus || detectClinicalFocus(options.visitPayload || { visit }, options.liveDiag || '', chronicRegistry);
+  const activeProfiles = CLINICAL_FOCUS_PROFILES.filter(p => focus.primaryTopics.includes(p.key));
+  const focusLabKeywords = (focus.labKeywords || []).map(k => k.toLowerCase());
+
+  const visitIsRelevant = (row) => {
+    const icdUpper = String(row.icd10_list || '').toUpperCase();
+    if (focus.icdPrefixes.some(pref => new RegExp(`\\b${pref}`).test(icdUpper))) {
+      return true;
+    }
+    const text = `${row.department || ''} ${row.cc || ''} ${row.hpi || ''} ${row.diag_text || ''} ${row.icd10_list || ''}`;
+    if (activeProfiles.some(p => p.textRegex.test(text))) {
+      return true;
+    }
+    return false;
+  };
+
   const queryPastVisits = async () => {
     try {
+      const candidateLimit = Math.min(Math.max(pastVisitsLimit * 3, 30), 60);
       const [rows] = await db.execute(`
         SELECT DATE_FORMAT(o.vstdate, '%Y-%m-%d') AS vstdate,
                IFNULL(k.department, 'OPD') AS department_name,
@@ -798,20 +1073,58 @@ async function fetchLongitudinalHistory(db, visit, vn, config) {
         LEFT JOIN opdscreen s ON o.vn = s.vn
         WHERE o.hn = ?
           AND o.vn != ?
+          AND o.vstdate >= DATE_SUB(?, INTERVAL ? MONTH)
           AND o.vstdate <= ?
         ORDER BY o.vstdate DESC, o.vsttime DESC
-        LIMIT 8
-      `, [hn, currentVn, visitDate]);
+        LIMIT ${candidateLimit}
+      `, [hn, currentVn, visitDate, historyMonths, visitDate]);
 
-      return rows.map(r => ({
-        vstdate: r.vstdate,
-        vstdate_thai: thaiDate(r.vstdate),
-        department: String(r.department_name || 'OPD').trim(),
-        cc: String(r.cc || '').trim(),
-        hpi: String(r.hpi || '').trim().slice(0, 160),
-        diag_text: String(r.diag_text || '').trim(),
-        icd10_list: String(r.icd10_list || '').trim()
-      }));
+      const mapped = rows.map((r, idx) => {
+        const entry = {
+          idx,
+          vstdate: r.vstdate,
+          vstdate_thai: thaiDate(r.vstdate),
+          department: String(r.department_name || 'OPD').trim(),
+          cc: String(r.cc || '').trim(),
+          hpi: String(r.hpi || '').trim().slice(0, 160),
+          diag_text: String(r.diag_text || '').trim(),
+          icd10_list: String(r.icd10_list || '').trim()
+        };
+        entry.hasClinicalText = Boolean(entry.cc || entry.diag_text || entry.icd10_list);
+        entry.relevant = visitIsRelevant(entry);
+        return entry;
+      });
+
+      const meaningful = mapped.filter(m => m.hasClinicalText);
+      const pool = meaningful.length >= Math.min(mapped.length, pastVisitsLimit) ? meaningful : mapped;
+
+      const relevantQuota = Math.ceil(pastVisitsLimit / 2);
+      const generalQuota = Math.floor(pastVisitsLimit / 2);
+      const relevantRows = pool.filter(m => m.relevant);
+      const generalRows = pool.filter(m => !m.relevant);
+
+      const chosen = [];
+      const chosenIdx = new Set();
+      const addFrom = (list, count) => {
+        for (const item of list) {
+          if (chosen.length >= pastVisitsLimit) break;
+          if (count <= 0) break;
+          if (chosenIdx.has(item.idx)) continue;
+          chosen.push(item);
+          chosenIdx.add(item.idx);
+          count--;
+        }
+      };
+
+      addFrom(relevantRows, relevantQuota);
+      addFrom(generalRows, generalQuota);
+      // Backfill any unused slots so we still return up to pastVisitsLimit
+      if (chosen.length < pastVisitsLimit) {
+        addFrom(pool, pastVisitsLimit - chosen.length);
+      }
+
+      chosen.sort((a, b) => a.idx - b.idx);
+      return chosen.map(({ idx, hasClinicalText, ...rest }) => rest);
     } catch (err) {
       console.warn('[clinical-engine] fetchLongitudinalHistory pastVisits error:', err.code || err.name || 'error');
       return [];
@@ -837,46 +1150,79 @@ async function fetchLongitudinalHistory(db, visit, vn, config) {
           AND IFNULL(lh.vn, '') != ?
           AND (IFNULL(lh.vn, '') != ? OR ? = '')
           AND lh.confirm_report = 'Y'
+          AND lh.order_date >= DATE_SUB(?, INTERVAL ? MONTH)
           AND lh.order_date <= ?
           AND lo.lab_order_result IS NOT NULL
           AND lo.lab_order_result != ''
         ORDER BY lh.order_date DESC, lh.order_time DESC, lh.lab_order_number DESC
-        LIMIT 180
-      `, [hn, currentVn, currentAn, currentAn, visitDate]);
+        LIMIT 400
+      `, [hn, currentVn, currentAn, currentAn, visitDate, historyMonths, visitDate]);
 
-      const mapped = rows.map((r, idx) => ({
-        idx,
-        order_date: r.order_date,
-        order_date_thai: thaiDate(r.order_date),
-        form_name: String(r.form_name || '').trim(),
-        lab_items_name: String(r.lab_items_name || '').trim(),
-        lab_order_result: String(r.lab_order_result || '').trim(),
-        lab_items_unit: String(r.lab_items_unit || '').trim(),
-        normal_value: String(r.normal_value || '').trim(),
-        abnormal_result: r.abnormal_result === 'Y' ? 'Y' : 'N',
-        critical_result: r.critical_result === 'Y' ? 'Y' : 'N',
-        abnormal: r.abnormal_result === 'Y',
-        critical: r.critical_result === 'Y'
-      }));
+      const visitDateMs = new Date(`${visitDate}T00:00:00Z`).getTime() || Date.now();
+      const sixMonthsMs = 183 * 24 * 60 * 60 * 1000;
 
-      let selected = mapped;
-      if (mapped.length > 60) {
-        const tier1 = [];
-        const tier2 = [];
-        const tier3 = [];
-        for (const item of mapped) {
-          if (item.critical || item.abnormal) {
-            tier1.push(item);
-          } else if (KEY_HISTORY_LAB_RE.test(item.lab_items_name) || KEY_HISTORY_LAB_RE.test(item.form_name)) {
-            tier2.push(item);
-          } else {
-            tier3.push(item);
-          }
+      // Group per distinct lab item and keep up to labsPerItemLimit latest readings per item
+      const itemGroups = new Map();
+      rows.forEach((r, idx) => {
+        const name = String(r.lab_items_name || '').trim();
+        const result = String(r.lab_order_result || '').trim();
+        if (!name || !result) return;
+        const key = name.toLowerCase();
+        const orderMs = new Date(`${r.order_date}T00:00:00Z`).getTime();
+        const within6m = Number.isFinite(orderMs) ? (visitDateMs - orderMs) <= sixMonthsMs : true;
+        const entry = {
+          idx,
+          order_date: r.order_date,
+          order_date_thai: thaiDate(r.order_date),
+          form_name: String(r.form_name || '').trim(),
+          lab_items_name: name,
+          lab_order_result: result,
+          lab_items_unit: String(r.lab_items_unit || '').trim(),
+          normal_value: String(r.normal_value || '').trim(),
+          abnormal_result: r.abnormal_result === 'Y' ? 'Y' : 'N',
+          critical_result: r.critical_result === 'Y' ? 'Y' : 'N',
+          abnormal: r.abnormal_result === 'Y',
+          critical: r.critical_result === 'Y',
+          recentAbnormal: within6m && (r.abnormal_result === 'Y' || r.critical_result === 'Y')
+        };
+
+        if (!itemGroups.has(key)) {
+          const matchesFocus = focusLabKeywords.some(kw => key.includes(kw) || entry.form_name.toLowerCase().includes(kw));
+          const matchesKeyOrgan = KEY_HISTORY_LAB_RE.test(name) || KEY_HISTORY_LAB_RE.test(entry.form_name);
+          itemGroups.set(key, {
+            key,
+            hasRecentAbnormal: false,
+            matchesFocus,
+            matchesKeyOrgan,
+            firstIdx: idx,
+            readings: []
+          });
         }
-        selected = [...tier1, ...tier2, ...tier3].slice(0, 60).sort((a, b) => a.idx - b.idx);
+        const group = itemGroups.get(key);
+        if (entry.recentAbnormal) group.hasRecentAbnormal = true;
+        if (group.readings.length < labsPerItemLimit) {
+          group.readings.push(entry);
+        }
+      });
+
+      const rankedGroups = Array.from(itemGroups.values()).sort((a, b) => {
+        const tier = (g) => (g.hasRecentAbnormal ? 0 : g.matchesFocus ? 1 : g.matchesKeyOrgan ? 2 : 3);
+        const diff = tier(a) - tier(b);
+        return diff !== 0 ? diff : a.firstIdx - b.firstIdx;
+      });
+
+      const selected = [];
+      const MAX_TOTAL_LABS = 90;
+      for (const group of rankedGroups) {
+        if (selected.length >= MAX_TOTAL_LABS) break;
+        for (const reading of group.readings) {
+          if (selected.length >= MAX_TOTAL_LABS) break;
+          selected.push(reading);
+        }
       }
 
-      return selected.map(({ idx, ...rest }) => rest);
+      selected.sort((a, b) => a.idx - b.idx);
+      return selected.map(({ idx, recentAbnormal, ...rest }) => rest);
     } catch (err) {
       console.warn('[clinical-engine] fetchLongitudinalHistory historicalLabs error:', err.code || err.name || 'error');
       return [];
@@ -892,11 +1238,12 @@ async function fetchLongitudinalHistory(db, visit, vn, config) {
         JOIN ovst o ON o.vn = s.vn
         WHERE o.hn = ?
           AND o.vn != ?
+          AND o.vstdate >= DATE_SUB(?, INTERVAL ? MONTH)
           AND o.vstdate <= ?
           AND (s.bps > 0 OR s.bpd > 0 OR s.pulse > 0 OR s.temperature > 0 OR s.bw > 0 OR s.spo2 > 0 OR s.fbs > 0)
         ORDER BY o.vstdate DESC, o.vsttime DESC
-        LIMIT 6
-      `, [hn, currentVn, visitDate]);
+        LIMIT ${vitalsLimit}
+      `, [hn, currentVn, visitDate, historyMonths, visitDate]);
 
       return rows.map(r => ({
         vstdate: r.vstdate,
@@ -929,21 +1276,49 @@ async function fetchLongitudinalHistory(db, visit, vn, config) {
         LEFT JOIN drugusage u ON o.drugusage = u.drugusage
         WHERE o.hn = ?
           AND o.vn != ?
-          AND o.vstdate BETWEEN DATE_SUB(?, INTERVAL 90 DAY) AND ?
+          AND o.vstdate BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND ?
         GROUP BY o.vstdate, o.icode, d.name, d.strength, d.units, u.name1, u.name2, u.name3
         ORDER BY o.vstdate DESC, d.name ASC
-        LIMIT 20
-      `, [visitDate, hn, currentVn, visitDate, visitDate]);
+        LIMIT 80
+      `, [visitDate, hn, currentVn, visitDate, medHistoryDays, visitDate]);
 
-      return rows.map(r => ({
-        vstdate: r.vstdate,
-        vstdate_thai: thaiDate(r.vstdate),
-        daysAgo: Number(r.days_ago),
-        name: String(r.name || '').trim(),
-        strength: String(r.strength || '').trim(),
-        units: String(r.units || '').trim(),
-        qty: Number(r.total_qty),
-        usage: String(r.drug_usage || '').trim() || '-'
+      const dedup = new Map();
+      for (const r of rows) {
+        const name = String(r.name || '').trim();
+        if (!name) continue;
+        const strength = String(r.strength || '').trim();
+        const key = `${name.toLowerCase()}|${strength.toLowerCase()}`;
+        const qty = Number(r.total_qty) || 0;
+        const daysAgo = Number(r.days_ago);
+        if (!dedup.has(key)) {
+          dedup.set(key, {
+            vstdate: r.vstdate,
+            vstdate_thai: thaiDate(r.vstdate),
+            daysAgo,
+            name,
+            strength,
+            units: String(r.units || '').trim(),
+            qty,
+            usage: String(r.drug_usage || '').trim() || '-',
+            dispenseCount: 1
+          });
+        } else {
+          const prev = dedup.get(key);
+          prev.dispenseCount += 1;
+          if (qty > prev.qty) prev.qty = qty;
+        }
+      }
+
+      return Array.from(dedup.values()).slice(0, 30).map(m => ({
+        vstdate: m.vstdate,
+        vstdate_thai: m.vstdate_thai,
+        daysAgo: m.daysAgo,
+        name: m.name,
+        strength: m.strength,
+        units: m.units,
+        qty: m.qty,
+        usage: m.usage,
+        category: (m.dispenseCount >= 2 || m.qty >= 28 || (m.daysAgo >= 28 && m.qty >= 20)) ? 'chronic' : 'acute'
       }));
     } catch (err) {
       console.warn('[clinical-engine] fetchLongitudinalHistory pastMeds error:', err.code || err.name || 'error');
@@ -958,7 +1333,14 @@ async function fetchLongitudinalHistory(db, visit, vn, config) {
     queryPastMeds()
   ]);
 
-  return { pastVisits, historicalLabs, historicalVitals, pastMeds };
+  return {
+    chronicRegistry,
+    focus,
+    pastVisits,
+    historicalLabs,
+    historicalVitals,
+    pastMeds
+  };
 }
 
 module.exports = {
@@ -977,5 +1359,8 @@ module.exports = {
   evaluateSepsisQsofa,
   evaluateDengueAlert,
   buildVisitPayload,
+  detectClinicalFocus,
+  buildQuickQuestionsForFocus,
+  fetchChronicRegistry,
   fetchLongitudinalHistory
 };

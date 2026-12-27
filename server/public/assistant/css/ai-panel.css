@@ -145,6 +145,142 @@
   display: none;
 }
 
+.local-ai-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.local-ai-quick-chips[hidden] {
+  display: none;
+}
+
+.btn-ai-chip {
+  appearance: none;
+  border: 1px solid #99f6e4;
+  background: #f0fdfa;
+  color: #0f766e;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  text-align: left;
+  max-width: 100%;
+}
+
+.btn-ai-chip:hover:not(:disabled) {
+  background: #ccfbf1;
+  border-color: #14b8a6;
+}
+
+.btn-ai-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.local-ai-chat-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+  align-items: center;
+}
+
+.local-ai-question-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 0 9px;
+  font: inherit;
+  font-size: 11.5px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.local-ai-question-input:focus {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
+}
+
+.local-ai-question-input:disabled {
+  background: #f8fafc;
+  opacity: 0.7;
+}
+
+.btn-ai-ask {
+  appearance: none;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #0f766e;
+  border-radius: 8px;
+  background: #0f766e;
+  color: #ffffff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.btn-ai-ask:hover:not(:disabled) {
+  background: #115e59;
+}
+
+.btn-ai-ask:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ai-chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ai-msg {
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 11.8px;
+  line-height: 1.54;
+  word-break: break-word;
+}
+
+.ai-msg-user {
+  align-self: flex-end;
+  max-width: 90%;
+  background: #e6fffa;
+  border: 1px solid #99f6e4;
+  color: #0f514b;
+  font-weight: 600;
+}
+
+.ai-msg-assistant {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #1e293b;
+}
+
+.ai-msg-assistant p:last-child,
+.ai-msg-assistant ul:last-child {
+  margin-bottom: 0;
+}
+
+.ai-msg-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #0f766e;
+  margin-bottom: 2px;
+}
+
 .local-ai-output {
   background: #ffffff;
   border: 1px solid #e2e8f0;

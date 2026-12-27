@@ -4,10 +4,17 @@ const express = require('express');
 const { getPool, getConfig } = require('../db');
 const auditLog = require('../audit-log');
 const { requestClientIp } = require('../middleware/auth');
-const { buildVisitPayload, fetchLongitudinalHistory } = require('../services/clinical-engine');
+const {
+  buildVisitPayload,
+  detectClinicalFocus,
+  buildQuickQuestionsForFocus,
+  fetchChronicRegistry,
+  fetchLongitudinalHistory
+} = require('../services/clinical-engine');
 const {
   VALID_TASKS,
   getLocalAiConfig,
+  buildContextRedactor,
   sanitizeClinicalContext,
   streamCompletion
 } = require('../services/local-ai');
@@ -18,7 +25,7 @@ function sendSse(res, event, data) {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
-// Exposes non-sensitive Local AI availability & model label to the Sidebar UI
+// Exposes non-sensitive Local AI availability, model label & history window defaults to the Sidebar UI
 router.get('/status', (req, res) => {
   const aiCfg = getLocalAiConfig(getConfig());
   const configured = Boolean(aiCfg.endpoint && aiCfg.model);
@@ -29,12 +36,47 @@ router.get('/status', (req, res) => {
     configured,
     engine: aiCfg.engine,
     model: aiCfg.enabled && configured ? aiCfg.model : '',
-    tasks: Array.from(VALID_TASKS)
+    tasks: Array.from(VALID_TASKS),
+    historyDefaults: {
+      historyMonths: aiCfg.historyMonths,
+      pastVisitsLimit: aiCfg.pastVisitsLimit,
+      labsPerItemLimit: aiCfg.labsPerItemLimit,
+      medHistoryDays: aiCfg.medHistoryDays
+    }
   });
 });
 
-// On-demand streaming clinical summary / patient counseling draft (de-identified!)
-router.post('/analyze', express.json({ limit: '16kb' }), async (req, res) => {
+// Lightweight disease-aware quick question chips for the active visit
+router.get('/suggestions/:vn', async (req, res) => {
+  const vn = String(req.params.vn || '').trim();
+  if (!/^\d+$/.test(vn)) {
+    return res.status(400).json({ success: false, error: 'รูปแบบ VN ไม่ถูกต้อง' });
+  }
+  const config = getConfig();
+  const liveDiag = String(req.query.liveDiag || '').slice(0, 200);
+  try {
+    const db = getPool();
+    const visitResult = await buildVisitPayload(db, vn, config);
+    if (!visitResult) {
+      return res.status(404).json({ success: false, error: 'ไม่พบ Visit ในฐานข้อมูล HOSxP' });
+    }
+    const chronicRegistry = await fetchChronicRegistry(db, visitResult.hn);
+    const focus = detectClinicalFocus(visitResult.payload, liveDiag, chronicRegistry);
+    const quickQuestions = buildQuickQuestionsForFocus(focus, visitResult.payload);
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.json({
+      success: true,
+      focus,
+      quickQuestions
+    });
+  } catch (err) {
+    console.error('[local-ai] Failed to load suggestions:', err.code || err.name || 'error');
+    res.status(500).json({ success: false, error: 'ดึงคำถามแนะนำไม่สำเร็จ' });
+  }
+});
+
+// On-demand streaming clinical summary / patient counseling draft / interactive Q&A (de-identified!)
+router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
   const config = getConfig();
   const aiCfg = getLocalAiConfig(config);
   if (!aiCfg.enabled || !aiCfg.endpoint || !aiCfg.model) {
@@ -44,6 +86,8 @@ router.post('/analyze', express.json({ limit: '16kb' }), async (req, res) => {
   const vn = String(req.body?.vn || '').trim();
   const task = String(req.body?.task || 'summary360').trim();
   const liveDiag = String(req.body?.liveDiag || '').slice(0, 200);
+  const rawQuestion = String(req.body?.question || '').trim();
+  const rawHistory = Array.isArray(req.body?.history) ? req.body.history : [];
 
   if (!/^\d+$/.test(vn)) {
     return res.status(400).json({ success: false, error: 'รูปแบบ VN ไม่ถูกต้อง' });
@@ -51,8 +95,23 @@ router.post('/analyze', express.json({ limit: '16kb' }), async (req, res) => {
   if (!VALID_TASKS.has(task)) {
     return res.status(400).json({ success: false, error: 'ไม่รองรับประเภทคำขอ AI นี้' });
   }
+  if (task === 'chat') {
+    if (!rawQuestion) {
+      return res.status(400).json({ success: false, error: 'กรุณาพิมพ์คำถามก่อนส่ง' });
+    }
+    if (rawQuestion.length > 500) {
+      return res.status(400).json({ success: false, error: 'คำถามยาวเกิน 500 ตัวอักษร' });
+    }
+  }
 
-  const auditAction = task === 'patient_counseling' ? 'AI_PATIENT_COUNSELING' : 'AI_SUMMARY_360';
+  const chatHistory = rawHistory
+    .filter(item => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
+    .slice(-8)
+    .map(item => ({ role: item.role, content: item.content.slice(0, 1200) }));
+
+  const auditAction = task === 'patient_counseling'
+    ? 'AI_PATIENT_COUNSELING'
+    : (task === 'chat' ? 'AI_CLINICAL_QA' : 'AI_SUMMARY_360');
   const session = req.assistantSession || {};
   const clientIp = requestClientIp(req);
 
@@ -72,23 +131,42 @@ router.post('/analyze', express.json({ limit: '16kb' }), async (req, res) => {
     return res.status(404).json({ success: false, error: 'ไม่พบ Visit ในฐานข้อมูล HOSxP' });
   }
 
-  // Fetch longitudinal clinical history on demand (only for Local AI, never slows /visit-data)
-  let history = { pastVisits: [], historicalLabs: [], historicalVitals: [], pastMeds: [] };
+  // Fetch disease-aware longitudinal clinical history on demand (only for Local AI, never slows /visit-data)
+  let history = { chronicRegistry: [], focus: null, pastVisits: [], historicalLabs: [], historicalVitals: [], pastMeds: [] };
   try {
-    history = await fetchLongitudinalHistory(getPool(), visitResult.payload.visit, vn, config);
+    history = await fetchLongitudinalHistory(getPool(), visitResult.payload.visit, vn, config, {
+      visitPayload: visitResult.payload,
+      liveDiag,
+      historyMonths: aiCfg.historyMonths,
+      pastVisitsLimit: aiCfg.pastVisitsLimit,
+      labsPerItemLimit: aiCfg.labsPerItemLimit,
+      medHistoryDays: aiCfg.medHistoryDays
+    });
   } catch (histErr) {
     console.warn('[local-ai] Failed to fetch longitudinal history:', histErr.code || histErr.name || 'error');
   }
 
+  const pastVisitsArr = Array.isArray(history?.pastVisits) ? history.pastVisits : [];
+  const histLabsArr = Array.isArray(history?.historicalLabs) ? history.historicalLabs : [];
+  const labItemsTracked = new Set(
+    histLabsArr.map(r => String(r.lab_items_name || r.name || '').toLowerCase().trim()).filter(Boolean)
+  ).size;
+  const focus = history?.focus || detectClinicalFocus(visitResult.payload, liveDiag, history?.chronicRegistry || []);
+
   const historyCounts = {
-    pastVisits: Array.isArray(history?.pastVisits) ? history.pastVisits.length : 0,
-    historicalLabs: Array.isArray(history?.historicalLabs) ? history.historicalLabs.length : 0,
+    pastVisits: pastVisitsArr.length,
+    relevantVisits: pastVisitsArr.filter(v => v.relevant).length,
+    historicalLabs: histLabsArr.length,
+    labItemsTracked,
     historicalVitals: Array.isArray(history?.historicalVitals) ? history.historicalVitals.length : 0,
-    pastMeds: Array.isArray(history?.pastMeds) ? history.pastMeds.length : 0
+    pastMeds: Array.isArray(history?.pastMeds) ? history.pastMeds.length : 0,
+    focusTopics: focus.primaryTopics || [],
+    focusLabel: focus.summaryLabel || 'OPD ทั่วไป'
   };
 
-  // Strictly de-identify clinical context before sending to Local AI server
+  // Strictly de-identify clinical context (and chat question/history) before sending to Local AI server
   const safeContext = sanitizeClinicalContext(visitResult.payload, liveDiag, history);
+  const redactor = buildContextRedactor(visitResult.payload, history);
 
   // Switch to SSE stream response
   res.set({
@@ -116,6 +194,9 @@ router.post('/analyze', express.json({ limit: '16kb' }), async (req, res) => {
       config,
       task,
       safeContext,
+      options: task === 'chat'
+        ? { question: rawQuestion, history: chatHistory, redactor }
+        : { redactor },
       signal: abortController.signal,
       onToken: (token) => {
         if (!res.writableEnded) sendSse(res, 'token', { text: token });

@@ -45,6 +45,16 @@
     .field input,.field select{width:100%;height:44px;border:1px solid #dce5eb;border-radius:10px;background:#fff;padding:0 13px;color:#1e3a4c;font-size:13.5px;outline:none}
     .field input:focus,.field select:focus{border-color:#5fafa2;box-shadow:0 0 0 3px #238b7b18}
     .help{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.45}
+    .model-select-row{display:flex;gap:8px;align-items:center}
+    .model-select-row select{flex:1;min-width:0}
+    .btn-refresh-models{height:44px;padding:0 14px;border:1px solid #99f6e4;border-radius:10px;background:#f0fdfa;color:#0f766e;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:all .15s}
+    .btn-refresh-models:hover:not(:disabled){background:#0f766e;color:#fff;border-color:#0f766e}
+    .btn-refresh-models:disabled{opacity:.55;cursor:not-allowed}
+    .model-custom-input{margin-top:8px}
+    .model-custom-input[hidden]{display:none}
+    .sub-section{margin-top:22px;padding-top:18px;border-top:1px solid #edf1f4}
+    .sub-section-title{font-size:14.5px;font-weight:800;color:#0f2738;margin:0 0 4px}
+    .sub-section-desc{font-size:12.5px;color:var(--muted);margin:0 0 14px}
     .model-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
     .model-chip{border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:650;cursor:pointer}
     .model-chip:hover{background:#0f766e;color:#fff}
@@ -116,10 +126,16 @@
         </div>
 
         <div class="field">
-          <label for="localAiModel">ชื่อโมเดล (Model Name)</label>
-          <input id="localAiModel" placeholder="เช่น qwen2.5:32b หรือ qwen3:30b-a3b" autocomplete="off">
-          <div class="model-chips" id="modelChips"></div>
-          <div class="help">💡 หากต้องการความเร็วสูงขึ้นในห้องตรวจ แนะนำโมเดล MoE เช่น <b>qwen3:30b-a3b</b> หรือ <b>qwen2.5:14b</b></div>
+          <label for="localAiModelSelect">ชื่อโมเดล (Model Name)</label>
+          <div class="model-select-row">
+            <select id="localAiModelSelect">
+              <option value="">-- เลือกโมเดลจากรายการ --</option>
+              <option value="__custom__">กรอกชื่อโมเดลเอง...</option>
+            </select>
+            <button type="button" class="btn-refresh-models" id="btnFetchModels" title="ดึงรายชื่อโมเดลล่าสุดจาก Local AI Server">🔄 ดึงรายการโมเดล</button>
+          </div>
+          <input id="localAiModelCustom" class="model-custom-input" placeholder="พิมพ์ชื่อโมเดล เช่น qwen2.5:32b หรือ qwen3:30b-a3b" autocomplete="off" hidden>
+          <div class="help" id="localAiModelHelp">💡 หากต้องการความเร็วสูงขึ้นในห้องตรวจ แนะนำโมเดล MoE เช่น <b>qwen3:30b-a3b</b> หรือ <b>qwen2.5:14b</b></div>
         </div>
 
         <div class="field">
@@ -137,7 +153,37 @@
         <div class="field">
           <label for="localAiMaxTokens">ความยาวคำตอบสูงสุด (Max Tokens)</label>
           <input id="localAiMaxTokens" type="number" min="200" max="2048" step="50" value="1200">
-          <div class="help">แนะนำ 600–800 tokens เพื่อให้กระชับและตอบจบไวหน้าห้องตรวจ</div>
+          <div class="help">แนะนำ 1,000–1,200 tokens เพื่อให้วิเคราะห์ผลแล็บและแนวโน้มได้จบครบถ้วน</div>
+        </div>
+      </div>
+
+      <div class="sub-section">
+        <h2 class="sub-section-title">📚 ขอบเขตข้อมูลย้อนหลังสำหรับวิเคราะห์ (History Window Settings)</h2>
+        <p class="sub-section-desc">กำหนดปริมาณประวัติที่ส่งให้ Local AI วิเคราะห์แนวโน้มโรคเรื้อรัง ผลแล็บ และความปลอดภัยด้านยา</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="localAiHistoryMonths">กรอบเวลาย้อนหลังผลแล็บ/Visit (เดือน)</label>
+            <input id="localAiHistoryMonths" type="number" min="1" max="36" step="1" value="12">
+            <div class="help">ค่าเริ่มต้น 12 เดือน (รองรับ 1–36 เดือน)</div>
+          </div>
+
+          <div class="field">
+            <label for="localAiPastVisitsLimit">จำนวน Visit ย้อนหลังสูงสุด (ครั้ง)</label>
+            <input id="localAiPastVisitsLimit" type="number" min="4" max="20" step="1" value="10">
+            <div class="help">แบ่งครึ่ง: Visit ตรงโรค + ล่าสุดทั่วไป</div>
+          </div>
+
+          <div class="field">
+            <label for="localAiLabsPerItemLimit">จำนวนค่าล่าสุดต่อรายการแล็บ (จุด)</label>
+            <input id="localAiLabsPerItemLimit" type="number" min="2" max="8" step="1" value="4">
+            <div class="help">ป้องกันแล็บเจาะถี่เบียดผลแล็บโรคเรื้อรังเดิมหาย</div>
+          </div>
+
+          <div class="field">
+            <label for="localAiMedHistoryDays">กรอบประวัติยาเดิม (วัน)</label>
+            <input id="localAiMedHistoryDays" type="number" min="14" max="180" step="1" value="90">
+            <div class="help">ใช้ตรวจความซ้ำซ้อนและยาเรื้อรัง (ค่าเริ่มต้น 90 วัน)</div>
+          </div>
         </div>
       </div>
 
@@ -163,27 +209,88 @@
     'use strict';
     const el = id => document.getElementById(id);
 
+    const CUSTOM_MODEL_VALUE = '__custom__';
+    let discoveredModels = [];
+
     function showStatus(msg, isOk) {
       const box = el('statusBox');
       box.className = 'status-box ' + (isOk ? 'ok' : 'err');
       box.textContent = msg;
     }
 
-    function renderModelChips(models) {
-      const wrap = el('modelChips');
-      wrap.replaceChildren();
-      (models || []).slice(0, 10).forEach(name => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'model-chip';
-        btn.textContent = name;
-        btn.addEventListener('click', () => {
-          el('localAiModel').value = name;
-          showStatus(`เลือกโมเดล "${name}" แล้ว กดบันทึกเพื่อใช้งาน`, true);
-        });
-        wrap.append(btn);
-      });
+    function clampInt(val, min, max, fallback) {
+      const n = Math.round(Number(val));
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
     }
+
+    function getSelectedModel() {
+      const sel = el('localAiModelSelect');
+      if (sel.value === CUSTOM_MODEL_VALUE) {
+        return el('localAiModelCustom').value.trim();
+      }
+      return sel.value.trim();
+    }
+
+    function populateModelSelect(models, preferredModel = '') {
+      const sel = el('localAiModelSelect');
+      const customInput = el('localAiModelCustom');
+      const unique = [];
+      const seen = new Set();
+
+      for (const m of (models || [])) {
+        const name = String(m || '').trim();
+        if (name && !seen.has(name)) {
+          seen.add(name);
+          unique.push(name);
+        }
+      }
+      discoveredModels = unique;
+
+      const wanted = String(preferredModel || '').trim();
+      if (wanted && !seen.has(wanted)) {
+        unique.unshift(wanted);
+        seen.add(wanted);
+      }
+
+      sel.replaceChildren();
+      const emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.textContent = unique.length ? '-- เลือกโมเดล --' : '-- ยังไม่มีรายการโมเดล --';
+      sel.append(emptyOpt);
+
+      for (const name of unique) {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = (name === wanted && models && models.length > 0 && !models.includes(name))
+          ? `${name} (ค่าที่บันทึกไว้)`
+          : name;
+        sel.append(opt);
+      }
+
+      const customOpt = document.createElement('option');
+      customOpt.value = CUSTOM_MODEL_VALUE;
+      customOpt.textContent = 'กรอกชื่อโมเดลเอง...';
+      sel.append(customOpt);
+
+      if (wanted) {
+        sel.value = wanted;
+        customInput.hidden = true;
+      } else {
+        sel.value = '';
+        customInput.hidden = true;
+      }
+    }
+
+    el('localAiModelSelect').addEventListener('change', () => {
+      const customInput = el('localAiModelCustom');
+      if (el('localAiModelSelect').value === CUSTOM_MODEL_VALUE) {
+        customInput.hidden = false;
+        customInput.focus();
+      } else {
+        customInput.hidden = true;
+      }
+    });
 
     function collectPayload() {
       return {
@@ -191,12 +298,63 @@
           enabled: el('localAiEnabled').checked,
           engine: el('localAiEngine').value,
           endpoint: el('localAiEndpoint').value.trim(),
-          model: el('localAiModel').value.trim(),
+          model: getSelectedModel(),
           apiKey: el('localAiApiKey').value.trim(),
           timeoutMs: Number(el('localAiTimeoutMs').value) || 90000,
-          maxTokens: Number(el('localAiMaxTokens').value) || 1200
+          maxTokens: clampInt(el('localAiMaxTokens').value, 200, 2048, 1200),
+          historyMonths: clampInt(el('localAiHistoryMonths').value, 1, 36, 12),
+          pastVisitsLimit: clampInt(el('localAiPastVisitsLimit').value, 4, 20, 10),
+          labsPerItemLimit: clampInt(el('localAiLabsPerItemLimit').value, 2, 8, 4),
+          medHistoryDays: clampInt(el('localAiMedHistoryDays').value, 14, 180, 90)
         }
       };
+    }
+
+    async function fetchModels({ silent = false } = {}) {
+      const btnFetch = el('btnFetchModels');
+      const btnTest = el('btnTestAi');
+      const help = el('localAiModelHelp');
+      const savedOrSelected = getSelectedModel();
+      btnFetch.disabled = true;
+      if (!silent) btnTest.disabled = true;
+      btnFetch.textContent = '◌ กำลังดึง...';
+      try {
+        const r = await fetch('/api/setup/test-ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(collectPayload())
+        });
+        const data = await r.json();
+        if (r.status === 401 && data?.requireLogin) {
+          if (!silent) location.href = '/setup/';
+          return;
+        }
+        if (!r.ok || !data.success) throw new Error(data.error || 'เชื่อมต่อไม่สำเร็จ');
+        const models = Array.isArray(data.models) ? data.models : [];
+        const pick = savedOrSelected || data.suggestedModel || (models[0] || '');
+        populateModelSelect(models, pick);
+        if (help) {
+          help.textContent = models.length
+            ? `พบโมเดลทั้งหมด ${models.length} รายการบน Local AI Server (${data.latencyMs} ms)`
+            : 'เชื่อมต่อได้แล้วแต่ยังไม่พบโมเดลบน Server — สามารถเลือก "กรอกชื่อโมเดลเอง..." ได้';
+        }
+        if (!silent) {
+          const modelText = models.slice(0, 6).join(', ') || 'ไม่พบรายการโมเดล';
+          showStatus(`✅ เชื่อมต่อสำเร็จ (${data.latencyMs} ms) · พบโมเดล: ${modelText}`, true);
+        }
+      } catch (err) {
+        if (silent) {
+          if (help && savedOrSelected) {
+            help.textContent = `ยังไม่สามารถดึงรายชื่อโมเดลอัตโนมัติได้ · คงค่า "${savedOrSelected}" ไว้`;
+          }
+        } else {
+          showStatus('❌ ' + (err.message || 'เชื่อมต่อไม่สำเร็จ'), false);
+        }
+      } finally {
+        btnFetch.disabled = false;
+        if (!silent) btnTest.disabled = false;
+        btnFetch.textContent = '🔄 ดึงรายการโมเดล';
+      }
     }
 
     async function loadVersion() {
@@ -219,49 +377,31 @@
         }
         const ai = data?.config?.localAi;
         if (!ai) return;
+        const endpoint = (ai.endpoint && ai.endpoint !== '***') ? ai.endpoint : '';
+        const savedModel = String(ai.model || '').trim();
         el('localAiEnabled').checked = Boolean(ai.enabled);
         el('localAiEngine').value = ai.engine || 'ollama';
-        el('localAiEndpoint').value = (ai.endpoint && ai.endpoint !== '***') ? ai.endpoint : '';
-        el('localAiModel').value = ai.model || '';
+        el('localAiEndpoint').value = endpoint;
+        populateModelSelect(discoveredModels, savedModel);
         el('localAiTimeoutMs').value = ai.timeoutMs || 90000;
         el('localAiMaxTokens').value = ai.maxTokens || 1200;
+        el('localAiHistoryMonths').value = clampInt(ai.historyMonths, 1, 36, 12);
+        el('localAiPastVisitsLimit').value = clampInt(ai.pastVisitsLimit, 4, 20, 10);
+        el('localAiLabsPerItemLimit').value = clampInt(ai.labsPerItemLimit, 2, 8, 4);
+        el('localAiMedHistoryDays').value = clampInt(ai.medHistoryDays, 14, 180, 90);
         if (ai.hasApiKey) {
           el('localAiKeyHelp').textContent = 'มี API Key บันทึกไว้แล้ว (เว้นว่างเพื่อคงค่าเดิม)';
+        }
+        if (endpoint) {
+          fetchModels({ silent: true });
         }
       } catch (err) {
         showStatus('โหลดค่าการตั้งค่าไม่สำเร็จ: ' + (err.message || err), false);
       }
     }
 
-    el('btnTestAi').addEventListener('click', async () => {
-      const btn = el('btnTestAi');
-      btn.disabled = true;
-      btn.textContent = '◌ กำลังทดสอบ...';
-      try {
-        const r = await fetch('/api/setup/test-ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(collectPayload())
-        });
-        const data = await r.json();
-        if (r.status === 401 && data?.requireLogin) {
-          location.href = '/setup/';
-          return;
-        }
-        if (!r.ok || !data.success) throw new Error(data.error || 'เชื่อมต่อไม่สำเร็จ');
-        renderModelChips(data.models || []);
-        if (!el('localAiModel').value.trim() && data.suggestedModel) {
-          el('localAiModel').value = data.suggestedModel;
-        }
-        const modelText = (data.models || []).slice(0, 6).join(', ') || 'ไม่พบรายการโมเดล';
-        showStatus(`✅ เชื่อมต่อสำเร็จ (${data.latencyMs} ms) · พบโมเดล: ${modelText}`, true);
-      } catch (err) {
-        showStatus('❌ ' + (err.message || 'เชื่อมต่อไม่สำเร็จ'), false);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '🔌 ทดสอบการเชื่อมต่อ & ดึงรายชื่อโมเดล';
-      }
-    });
+    el('btnFetchModels').addEventListener('click', () => fetchModels({ silent: false }));
+    el('btnTestAi').addEventListener('click', () => fetchModels({ silent: false }));
 
     el('btnSaveAi').addEventListener('click', async () => {
       const btn = el('btnSaveAi');

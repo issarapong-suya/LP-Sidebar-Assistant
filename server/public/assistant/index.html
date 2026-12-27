@@ -203,6 +203,11 @@
         <button type="button" class="btn-ai-task" id="btnAiSummary360">✨ สรุปประวัติ 360°</button>
         <button type="button" class="btn-ai-task" id="btnAiCounseling">💬 ร่างคำแนะนำผู้ป่วย</button>
       </div>
+      <div class="local-ai-quick-chips" id="localAiQuickChips" hidden aria-label="คำถามแนะนำสำหรับผู้ป่วยนี้"></div>
+      <form class="local-ai-chat-form" id="localAiChatForm" autocomplete="off">
+        <input type="text" class="local-ai-question-input" id="localAiQuestionInput" maxlength="500" placeholder="พิมพ์ถามเกี่ยวกับคนไข้นี้..." aria-label="พิมพ์คำถามสำหรับ Local AI">
+        <button type="submit" class="btn-ai-ask" id="btnAiAsk">ส่ง</button>
+      </form>
       <div class="local-ai-output-wrap" id="localAiOutputWrap" hidden>
         <div class="local-ai-toolbar">
           <span class="local-ai-status" id="localAiStatus"></span>

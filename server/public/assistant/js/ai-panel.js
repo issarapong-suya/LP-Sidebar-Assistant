@@ -1,12 +1,20 @@
-// server/public/assistant/js/ai-panel.js — On-Demand Local AI Clinical Summary & Patient Counseling Panel
+// server/public/assistant/js/ai-panel.js — On-Demand Local AI Clinical Summary, Counseling & Interactive Q&A Panel
 import { state } from './state.js';
 import { escapeHtml, showAppNotice } from './ui-utils.js';
+
+const MAX_CHAT_PAIRS = 4;
+const MAX_CHAT_MESSAGES = MAX_CHAT_PAIRS * 2;
+const MAX_QUESTION_LEN = 500;
 
 let aiEnabled = false;
 let aiModel = '';
 let activeController = null;
+let suggestionsController = null;
+let lastSuggestedVn = null;
 let lastPlainText = '';
 let currentTask = '';
+let chatHistory = []; // In-memory only; strictly wiped in resetAiPanel()
+let patientVnObserver = null;
 
 /**
  * Safely renders lightweight Markdown (bold, italic, bullets, paragraphs) after HTML-escaping all text.
@@ -50,12 +58,36 @@ function renderSafeMarkdown(rawText, streaming = false) {
   return html.join('');
 }
 
+function renderChatThread(historyTurns, activeQuestion = '', activeReply = '', streaming = false) {
+  const parts = ['<div class="ai-chat-thread">'];
+  for (const turn of historyTurns) {
+    if (turn.role === 'user') {
+      parts.push(`<div class="ai-msg ai-msg-user">${escapeHtml(turn.content)}</div>`);
+    } else {
+      parts.push(
+        `<div class="ai-msg ai-msg-assistant"><div class="ai-msg-label">🤖 Local AI</div>${renderSafeMarkdown(turn.content, false)}</div>`
+      );
+    }
+  }
+  if (activeQuestion) {
+    parts.push(`<div class="ai-msg ai-msg-user">${escapeHtml(activeQuestion)}</div>`);
+    parts.push(
+      `<div class="ai-msg ai-msg-assistant"><div class="ai-msg-label">🤖 Local AI</div>${renderSafeMarkdown(activeReply, streaming)}</div>`
+    );
+  }
+  parts.push('</div>');
+  return parts.join('');
+}
+
 function setUiGenerating(generating, statusText = '', isError = false) {
   const btnSummary = document.getElementById('btnAiSummary360');
   const btnCounsel = document.getElementById('btnAiCounseling');
+  const btnAsk = document.getElementById('btnAiAsk');
+  const questionInput = document.getElementById('localAiQuestionInput');
   const btnStop = document.getElementById('btnAiStop');
   const btnCopy = document.getElementById('btnAiCopy');
   const statusEl = document.getElementById('localAiStatus');
+  const chipsWrap = document.getElementById('localAiQuickChips');
 
   if (btnSummary) {
     btnSummary.disabled = generating;
@@ -64,6 +96,13 @@ function setUiGenerating(generating, statusText = '', isError = false) {
   if (btnCounsel) {
     btnCounsel.disabled = generating;
     btnCounsel.classList.toggle('active', generating && currentTask === 'patient_counseling');
+  }
+  if (btnAsk) btnAsk.disabled = generating;
+  if (questionInput) questionInput.disabled = generating;
+  if (chipsWrap) {
+    chipsWrap.querySelectorAll('.btn-ai-chip').forEach((btn) => {
+      btn.disabled = generating;
+    });
   }
   if (btnStop) btnStop.hidden = !generating;
   if (btnCopy) btnCopy.hidden = generating || !lastPlainText;
@@ -82,18 +121,102 @@ function setHistoryMetaLabel(historyCounts) {
     return;
   }
   const pastVisits = Number(historyCounts.pastVisits) || 0;
+  const relevantVisits = Number(historyCounts.relevantVisits) || 0;
   const historicalLabs = Number(historyCounts.historicalLabs) || 0;
+  const labItemsTracked = Number(historyCounts.labItemsTracked) || 0;
   const historicalVitals = Number(historyCounts.historicalVitals) || 0;
   const pastMeds = Number(historyCounts.pastMeds) || 0;
+  const focusLabel = String(historyCounts.focusLabel || '').trim();
+
   const parts = [];
-  if (pastVisits > 0) parts.push(`Visit ย้อนหลัง ${pastVisits} ครั้ง`);
-  if (historicalLabs > 0) parts.push(`ผลแล็บ ${historicalLabs} รายการ`);
-  if (historicalVitals > 0) parts.push(`สัญญาณชีพ ${historicalVitals} ครั้ง`);
-  if (pastMeds > 0) parts.push(`ยาเดิม ${pastMeds} รายการ`);
+  if (focusLabel) parts.push(`บริบท: ${focusLabel}`);
+  if (pastVisits > 0) {
+    parts.push(relevantVisits > 0 ? `Visit ${pastVisits} (ตรงโรค ${relevantVisits})` : `Visit ย้อนหลัง ${pastVisits} ครั้ง`);
+  }
+  if (labItemsTracked > 0) {
+    parts.push(`แล็บ ${labItemsTracked} รายการ`);
+  } else if (historicalLabs > 0) {
+    parts.push(`ผลแล็บ ${historicalLabs} รายการ`);
+  }
+  if (historicalVitals > 0) parts.push(`สัญญาณชีพ ${historicalVitals}`);
+  if (pastMeds > 0) parts.push(`ยาเดิม ${pastMeds}`);
+
   metaEl.textContent = parts.length > 0
-    ? `วิเคราะห์จาก: ${parts.join(' · ')}`
+    ? parts.join(' · ')
     : 'วิเคราะห์จาก: ข้อมูล Visit ปัจจุบัน (ไม่พบประวัติย้อนหลัง)';
   metaEl.hidden = false;
+}
+
+function clearQuickChips() {
+  const wrap = document.getElementById('localAiQuickChips');
+  if (!wrap) return;
+  wrap.replaceChildren();
+  wrap.hidden = true;
+}
+
+function renderQuickChips(questions, focusLabel = '') {
+  const wrap = document.getElementById('localAiQuickChips');
+  if (!wrap) return;
+  wrap.replaceChildren();
+  const list = Array.isArray(questions)
+    ? questions.map((q) => String(q || '').trim()).filter(Boolean).slice(0, 3)
+    : [];
+  if (list.length === 0) {
+    wrap.hidden = true;
+    return;
+  }
+  for (const q of list) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-ai-chip';
+    btn.textContent = q;
+    btn.title = focusLabel ? `คำถามแนะนำ (${focusLabel}): ${q}` : q;
+    btn.disabled = Boolean(activeController);
+    btn.addEventListener('click', () => {
+      const input = document.getElementById('localAiQuestionInput');
+      if (input) input.value = q;
+      runAiTask('chat', q);
+    });
+    wrap.append(btn);
+  }
+  wrap.hidden = false;
+}
+
+export async function refreshAiSuggestions(vn = '') {
+  const targetVn = String(vn || state.currentVn || '').trim();
+  if (!aiEnabled || !targetVn || targetVn === '-') {
+    clearQuickChips();
+    return;
+  }
+  if (lastSuggestedVn === targetVn) return;
+  if (suggestionsController) {
+    try { suggestionsController.abort(); } catch (_) {}
+  }
+  const controller = new AbortController();
+  suggestionsController = controller;
+  lastSuggestedVn = targetVn;
+
+  try {
+    const res = await fetch(`/api/assistant/ai/suggestions/${encodeURIComponent(targetVn)}`, {
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    if (suggestionsController !== controller || state.currentVn !== targetVn) return;
+    if (!res.ok) {
+      clearQuickChips();
+      return;
+    }
+    const data = await res.json();
+    if (suggestionsController !== controller || state.currentVn !== targetVn) return;
+    const focusLabel = String(data?.focus?.summaryLabel || '').trim();
+    renderQuickChips(data?.quickQuestions || [], focusLabel);
+  } catch (err) {
+    if (err.name !== 'AbortError' && suggestionsController === controller) {
+      clearQuickChips();
+    }
+  } finally {
+    if (suggestionsController === controller) suggestionsController = null;
+  }
 }
 
 export function resetAiPanel() {
@@ -101,20 +224,36 @@ export function resetAiPanel() {
     try { activeController.abort(); } catch (_) {}
     activeController = null;
   }
+  if (suggestionsController) {
+    try { suggestionsController.abort(); } catch (_) {}
+    suggestionsController = null;
+  }
+  lastSuggestedVn = null;
   lastPlainText = '';
   currentTask = '';
+  chatHistory = [];
   const outputWrap = document.getElementById('localAiOutputWrap');
   const outputEl = document.getElementById('localAiOutput');
+  const questionInput = document.getElementById('localAiQuestionInput');
   if (outputWrap) outputWrap.hidden = true;
   if (outputEl) outputEl.innerHTML = '';
+  if (questionInput) questionInput.value = '';
+  clearQuickChips();
   setHistoryMetaLabel(null);
   setUiGenerating(false, '');
 }
 
-async function runAiTask(task) {
+async function runAiTask(task, questionText = '') {
   if (!aiEnabled) return;
   if (!state.currentVn) {
     showAppNotice('กรุณาเลือกหรือรอโหลดข้อมูลผู้ป่วยก่อนเรียกใช้ Local AI', 'warning');
+    return;
+  }
+
+  const isChat = task === 'chat';
+  const cleanQuestion = isChat ? String(questionText || '').trim().slice(0, MAX_QUESTION_LEN) : '';
+  if (isChat && !cleanQuestion) {
+    document.getElementById('localAiQuestionInput')?.focus();
     return;
   }
 
@@ -128,24 +267,45 @@ async function runAiTask(task) {
   currentTask = task;
   lastPlainText = '';
 
+  const historySnapshot = isChat ? chatHistory.slice(-MAX_CHAT_MESSAGES) : [];
+  if (!isChat) {
+    chatHistory = [];
+  }
+
   const outputWrap = document.getElementById('localAiOutputWrap');
   const outputEl = document.getElementById('localAiOutput');
+  const questionInput = document.getElementById('localAiQuestionInput');
   if (outputWrap) outputWrap.hidden = false;
-  if (outputEl) outputEl.innerHTML = renderSafeMarkdown('', true);
+  if (isChat && questionInput) questionInput.value = '';
+
+  if (outputEl) {
+    outputEl.innerHTML = isChat
+      ? renderChatThread(historySnapshot, cleanQuestion, '', true)
+      : renderSafeMarkdown('', true);
+    outputEl.scrollTop = outputEl.scrollHeight;
+  }
   setHistoryMetaLabel(null);
 
-  const label = task === 'patient_counseling' ? 'กำลังร่างคำแนะนำผู้ป่วย...' : 'กำลังสรุปประวัติ 360°...';
+  const label = isChat
+    ? 'กำลังตอบคำถาม...'
+    : (task === 'patient_counseling' ? 'กำลังร่างคำแนะนำผู้ป่วย...' : 'กำลังสรุปประวัติ 360°...');
   setUiGenerating(true, label);
 
   try {
+    const bodyPayload = {
+      vn: requestVn,
+      task,
+      liveDiag: state.currentLiveDiag || ''
+    };
+    if (isChat) {
+      bodyPayload.question = cleanQuestion;
+      bodyPayload.history = historySnapshot;
+    }
+
     const res = await fetch('/api/assistant/ai/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        vn: requestVn,
-        task,
-        liveDiag: state.currentLiveDiag || ''
-      }),
+      body: JSON.stringify(bodyPayload),
       signal: controller.signal
     });
 
@@ -158,6 +318,7 @@ async function runAiTask(task) {
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
     let currentEvent = 'message';
+    let receivedDone = false;
 
     while (true) {
       const { value, done } = await reader.read();
@@ -190,12 +351,34 @@ async function runAiTask(task) {
         } else if (currentEvent === 'token' && typeof payload.text === 'string') {
           lastPlainText += payload.text;
           if (outputEl) {
-            outputEl.innerHTML = renderSafeMarkdown(lastPlainText, true);
+            outputEl.innerHTML = isChat
+              ? renderChatThread(historySnapshot, cleanQuestion, lastPlainText, true)
+              : renderSafeMarkdown(lastPlainText, true);
             outputEl.scrollTop = outputEl.scrollHeight;
           }
         } else if (currentEvent === 'done') {
+          receivedDone = true;
           const sec = payload.latencyMs ? `${(payload.latencyMs / 1000).toFixed(1)}s` : '';
-          if (outputEl) outputEl.innerHTML = renderSafeMarkdown(lastPlainText, false);
+          if (outputEl) {
+            outputEl.innerHTML = isChat
+              ? renderChatThread(historySnapshot, cleanQuestion, lastPlainText, false)
+              : renderSafeMarkdown(lastPlainText, false);
+          }
+          if (lastPlainText) {
+            if (isChat) {
+              chatHistory = [
+                ...historySnapshot,
+                { role: 'user', content: cleanQuestion },
+                { role: 'assistant', content: lastPlainText }
+              ].slice(-MAX_CHAT_MESSAGES);
+            } else if (task === 'summary360') {
+              // Seed summary into in-memory history for immediate follow-up Q&A
+              chatHistory = [
+                { role: 'user', content: 'สรุปประวัติผู้ป่วย 360°' },
+                { role: 'assistant', content: lastPlainText }
+              ];
+            }
+          }
           setUiGenerating(false, `เสร็จสิ้น${sec ? ` · ${sec}` : ''}`);
         } else if (currentEvent === 'error') {
           throw new Error(payload.error || 'Local AI ประมวลผลไม่สำเร็จ');
@@ -203,14 +386,32 @@ async function runAiTask(task) {
       }
     }
 
-    if (activeController === controller && lastPlainText && outputEl) {
-      outputEl.innerHTML = renderSafeMarkdown(lastPlainText, false);
+    if (!receivedDone && activeController === controller && lastPlainText && outputEl) {
+      outputEl.innerHTML = isChat
+        ? renderChatThread(historySnapshot, cleanQuestion, lastPlainText, false)
+        : renderSafeMarkdown(lastPlainText, false);
+      if (isChat) {
+        chatHistory = [
+          ...historySnapshot,
+          { role: 'user', content: cleanQuestion },
+          { role: 'assistant', content: lastPlainText }
+        ].slice(-MAX_CHAT_MESSAGES);
+      } else if (task === 'summary360') {
+        chatHistory = [
+          { role: 'user', content: 'สรุปประวัติผู้ป่วย 360°' },
+          { role: 'assistant', content: lastPlainText }
+        ];
+      }
       setUiGenerating(false, 'เสร็จสิ้น');
     }
   } catch (err) {
     if (err.name === 'AbortError') {
       if (activeController === controller) {
-        if (outputEl) outputEl.innerHTML = renderSafeMarkdown(lastPlainText, false);
+        if (outputEl) {
+          outputEl.innerHTML = isChat
+            ? renderChatThread(historySnapshot, cleanQuestion, lastPlainText, false)
+            : renderSafeMarkdown(lastPlainText, false);
+        }
         setUiGenerating(false, 'หยุดการสร้างคำตอบแล้ว');
       }
       return;
@@ -234,6 +435,7 @@ export async function refreshLocalAiStatus() {
     if (!res.ok) {
       aiEnabled = false;
       card.hidden = true;
+      clearQuickChips();
       return;
     }
     const data = await res.json();
@@ -245,15 +447,42 @@ export async function refreshLocalAiStatus() {
       badge.textContent = aiModel.split('/').pop().slice(0, 24);
       badge.title = `Local AI Model: ${aiModel}`;
     }
+    if (aiEnabled && state.currentVn) {
+      refreshAiSuggestions(state.currentVn);
+    } else if (!aiEnabled) {
+      clearQuickChips();
+    }
   } catch (_) {
     aiEnabled = false;
     card.hidden = true;
+    clearQuickChips();
   }
+}
+
+function observePatientVnChanges() {
+  if (typeof MutationObserver !== 'function') return;
+  const vnEl = document.getElementById('patientVn');
+  if (!vnEl) return;
+  if (patientVnObserver) {
+    try { patientVnObserver.disconnect(); } catch (_) {}
+  }
+  patientVnObserver = new MutationObserver(() => {
+    const txt = String(vnEl.textContent || '').trim();
+    if (aiEnabled && txt && txt !== '-' && txt === state.currentVn) {
+      refreshAiSuggestions(txt);
+    }
+  });
+  patientVnObserver.observe(vnEl, { childList: true, characterData: true, subtree: true });
 }
 
 export function setupLocalAiPanel() {
   document.getElementById('btnAiSummary360')?.addEventListener('click', () => runAiTask('summary360'));
   document.getElementById('btnAiCounseling')?.addEventListener('click', () => runAiTask('patient_counseling'));
+  document.getElementById('localAiChatForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = document.getElementById('localAiQuestionInput');
+    runAiTask('chat', input ? input.value : '');
+  });
   document.getElementById('btnAiStop')?.addEventListener('click', () => {
     if (activeController) {
       try { activeController.abort(); } catch (_) {}
@@ -268,5 +497,6 @@ export function setupLocalAiPanel() {
       showAppNotice('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาลากคลุมข้อความแล้วกด Ctrl+C', 'warning');
     }
   });
+  observePatientVnChanges();
   refreshLocalAiStatus();
 }

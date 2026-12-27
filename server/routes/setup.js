@@ -311,7 +311,11 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
           hasApiKey: Boolean(config.localAi?.apiKey),
           timeoutMs: Number(config.localAi?.timeoutMs) || 90000,
           maxTokens: Number(config.localAi?.maxTokens) || 1200,
-          temperature: Number.isFinite(Number(config.localAi?.temperature)) ? Number(config.localAi.temperature) : 0.2
+          temperature: Number.isFinite(Number(config.localAi?.temperature)) ? Number(config.localAi.temperature) : 0.2,
+          historyMonths: Math.min(Math.max(Number(config.localAi?.historyMonths) || 12, 1), 36),
+          pastVisitsLimit: Math.min(Math.max(Number(config.localAi?.pastVisitsLimit) || 10, 4), 20),
+          labsPerItemLimit: Math.min(Math.max(Number(config.localAi?.labsPerItemLimit) || 4, 2), 8),
+          medHistoryDays: Math.min(Math.max(Number(config.localAi?.medHistoryDays) || 90, 14), 180)
         }
       } : null
     });
@@ -512,6 +516,10 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
       const temperature = Number.isFinite(Number(submitted.temperature))
         ? Math.min(Math.max(Number(submitted.temperature), 0), 1.0)
         : (Number.isFinite(Number(previous.temperature)) ? Number(previous.temperature) : 0.2);
+      const historyMonths = Math.min(Math.max(Math.round(Number(submitted.historyMonths) || Number(previous.historyMonths) || 12), 1), 36);
+      const pastVisitsLimit = Math.min(Math.max(Math.round(Number(submitted.pastVisitsLimit) || Number(previous.pastVisitsLimit) || 10), 4), 20);
+      const labsPerItemLimit = Math.min(Math.max(Math.round(Number(submitted.labsPerItemLimit) || Number(previous.labsPerItemLimit) || 4), 2), 8);
+      const medHistoryDays = Math.min(Math.max(Math.round(Number(submitted.medHistoryDays) || Number(previous.medHistoryDays) || 90), 14), 180);
 
       if (submitted.enabled && (!endpoint || !model)) {
         return res.status(400).json({ success: false, error: 'กรุณาระบุทั้ง URL และชื่อโมเดลก่อนเปิดใช้งาน Local AI' });
@@ -525,7 +533,11 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
         apiKey,
         timeoutMs,
         maxTokens,
-        temperature
+        temperature,
+        historyMonths,
+        pastVisitsLimit,
+        labsPerItemLimit,
+        medHistoryDays
       };
       persistConfig(config);
       audit.record({ requestId: req.requestId, action: 'LOCAL_AI_CONFIG_UPDATED', actor: 'local-setup', outcome: 'success' });
@@ -540,7 +552,11 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
           hasApiKey: Boolean(config.localAi.apiKey),
           timeoutMs: config.localAi.timeoutMs,
           maxTokens: config.localAi.maxTokens,
-          temperature: config.localAi.temperature
+          temperature: config.localAi.temperature,
+          historyMonths: config.localAi.historyMonths,
+          pastVisitsLimit: config.localAi.pastVisitsLimit,
+          labsPerItemLimit: config.localAi.labsPerItemLimit,
+          medHistoryDays: config.localAi.medHistoryDays
         }
       });
     } catch (error) {

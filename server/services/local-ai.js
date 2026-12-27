@@ -9,7 +9,9 @@
  *   3. Streaming SSE responses with timeout & graceful fallback.
  */
 
-const VALID_TASKS = new Set(['summary360', 'patient_counseling']);
+const { detectClinicalFocus } = require('./clinical-engine');
+
+const VALID_TASKS = new Set(['summary360', 'patient_counseling', 'chat']);
 
 function isPrivateOrLocalHostname(hostname) {
   const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
@@ -70,7 +72,14 @@ function getLocalAiConfig(config) {
   const temperature = Number.isFinite(Number(raw.temperature))
     ? Math.min(Math.max(Number(raw.temperature), 0), 1.0)
     : 0.2;
-  return { enabled, engine, endpoint, model, apiKey, timeoutMs, maxTokens, temperature };
+  const historyMonths = Math.min(Math.max(Math.round(Number(raw.historyMonths) || 12), 1), 36);
+  const pastVisitsLimit = Math.min(Math.max(Math.round(Number(raw.pastVisitsLimit) || 10), 4), 20);
+  const labsPerItemLimit = Math.min(Math.max(Math.round(Number(raw.labsPerItemLimit) || 4), 2), 8);
+  const medHistoryDays = Math.min(Math.max(Math.round(Number(raw.medHistoryDays) || 90), 14), 180);
+  return {
+    enabled, engine, endpoint, model, apiKey, timeoutMs, maxTokens, temperature,
+    historyMonths, pastVisitsLimit, labsPerItemLimit, medHistoryDays
+  };
 }
 
 function escapeRegExp(str) {
@@ -85,6 +94,7 @@ function redactFreeText(text, maxLen = 400) {
     .replace(/\b0\d{1,2}[-\s]?\d{3}[-\s]?\d{4}\b/g, '[PHONE_REDACTED]')
     .replace(/\b(?:hn|vn|an)\s*[:#]?\s*\d{5,14}\b/gi, '[REF_REDACTED]')
     .replace(/(?:นพ\.|พญ\.|ทพ\.|ทพญ\.|ภก\.|ภญ\.|พว\.|ดร\.|Dr\.)\s*[ก-๙a-zA-Z]+(?:\s+[ก-๙a-zA-Z]+)?/gi, '[CLINICIAN_REDACTED]')
+    .replace(/(?:นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|เด็กชาย|เด็กหญิง)(?:\s+[ก-๙]{2,}(?:\s+[ก-๙]{2,})?|[ก-๙]{2,}\s+[ก-๙]{2,})/g, '[NAME_REDACTED]')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLen);
@@ -114,6 +124,7 @@ function buildContextRedactor(visitPayload, history) {
   const v = visitPayload?.visit || {};
   addExact(p.hn);
   addExact(p.cid);
+  addExact(p.birthday);
   addExact(p.phone);
   addExact(p.hometel);
   addNameParts(p.name);
@@ -133,6 +144,7 @@ function buildContextRedactor(visitPayload, history) {
       addExact(item.vn);
       addExact(item.an);
       addExact(item.cid);
+      addExact(item.birthday);
       addExact(item.phone);
       addNameParts(item.patient_name);
       addNameParts(item.doctor_name);
@@ -156,6 +168,217 @@ function buildContextRedactor(visitPayload, history) {
   };
 }
 
+function parseNumericValue(raw) {
+  if (raw === null || raw === undefined) return null;
+  const cleaned = String(raw).replace(/,/g, '').trim();
+  const match = cleaned.match(/^[-+]?\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const num = Number(match[0]);
+  return Number.isFinite(num) ? num : null;
+}
+
+function parseUpperNormalLimit(normalStr) {
+  const s = String(normalStr || '').replace(/,/g, '').trim();
+  if (!s) return null;
+  const rangeMatch = s.match(/(\d+(?:\.\d+)?)\s*[-–~]\s*(\d+(?:\.\d+)?)/);
+  if (rangeMatch) return Number(rangeMatch[2]);
+  const ltMatch = s.match(/(?:<=?|น้อยกว่า)\s*(\d+(?:\.\d+)?)/);
+  if (ltMatch) return Number(ltMatch[1]);
+  return null;
+}
+
+function normalizeDrugKey(name) {
+  const cleaned = String(name || '').toLowerCase().replace(/[^a-z0-9ก-๙\s]/g, ' ').trim();
+  const first = cleaned.split(/\s+/)[0] || '';
+  return first.length >= 3 ? first : cleaned;
+}
+
+function collectLabSeries(safeContext, nameMatcher, excludeMatcher = null) {
+  const series = [];
+  for (const itemObj of (safeContext.historical_labs_by_item || [])) {
+    const label = String(itemObj.item || '');
+    if (!nameMatcher.test(label)) continue;
+    if (excludeMatcher && excludeMatcher.test(label)) continue;
+    for (const r of (itemObj.readings || [])) {
+      const val = parseNumericValue(r.value);
+      if (val !== null) {
+        series.push({ date: r.date || '', value: val, normal_value: itemObj.normal_value || '' });
+      }
+    }
+  }
+  for (const group of (safeContext.current_visit_labs || [])) {
+    for (const it of (group.items || [])) {
+      const label = String(it.name || '');
+      if (!nameMatcher.test(label)) continue;
+      if (excludeMatcher && excludeMatcher.test(label)) continue;
+      const val = parseNumericValue(it.result);
+      if (val !== null) {
+        series.push({ date: group.order_date || safeContext.encounter?.visit_date || 'วันนี้', value: val, normal_value: it.normal_value || '' });
+      }
+    }
+  }
+  return series;
+}
+
+function summarizeNumericTrend(series, stableThreshold = 0.05, decimals = 2) {
+  if (!Array.isArray(series) || series.length < 2) return null;
+  const first = series[0];
+  const last = series[series.length - 1];
+  const rawDelta = last.value - first.value;
+  const delta = Number(rawDelta.toFixed(decimals));
+  let direction = 'stable';
+  if (Math.abs(rawDelta) >= stableThreshold) {
+    direction = rawDelta > 0 ? 'rising' : 'falling';
+  }
+  return {
+    earliest: Number(first.value.toFixed(decimals)),
+    latest: Number(last.value.toFixed(decimals)),
+    delta,
+    direction,
+    readings_count: series.length,
+    span_dates: `${first.date || '-'} → ${last.date || '-'}`
+  };
+}
+
+/**
+ * Computes deterministic, hallucination-proof longitudinal clinical signals from sanitized context.
+ */
+function computeClinicalSignals(safeContext) {
+  const signals = {};
+
+  // 1. eGFR / Creatinine trend
+  const egfrSeries = collectLabSeries(safeContext, /egfr/i);
+  const crSeries = collectLabSeries(safeContext, /creatinine/i, /ratio|albumin|urine|uacr|clearance/i);
+  if (egfrSeries.length >= 2) {
+    signals.egfr_trend = { metric: 'eGFR', ...summarizeNumericTrend(egfrSeries, 3, 1) };
+  } else if (crSeries.length >= 2) {
+    const crTrend = summarizeNumericTrend(crSeries, 0.1, 2);
+    signals.egfr_trend = {
+      metric: 'Creatinine',
+      earliest_cr: crTrend.earliest,
+      latest_cr: crTrend.latest,
+      delta_cr: crTrend.delta,
+      cr_direction: crTrend.direction,
+      direction: crTrend.direction === 'rising' ? 'falling' : (crTrend.direction === 'falling' ? 'rising' : 'stable'),
+      readings_count: crTrend.readings_count,
+      span_dates: crTrend.span_dates
+    };
+  }
+
+  // 2. Weight change trend (flag >= 5% loss)
+  const weightSeries = [];
+  const histVitalsOldestFirst = [...(safeContext.historical_vitals_trend || [])].reverse();
+  for (const vt of histVitalsOldestFirst) {
+    const w = parseNumericValue(vt.bw_kg);
+    if (w !== null && w > 0) weightSeries.push({ date: vt.date || '', value: w });
+  }
+  const curBw = parseNumericValue(safeContext.vitals?.bw_kg);
+  if (curBw !== null && curBw > 0) {
+    weightSeries.push({ date: safeContext.encounter?.visit_date || 'วันนี้', value: curBw });
+  }
+  if (weightSeries.length >= 2) {
+    const first = weightSeries[0];
+    const last = weightSeries[weightSeries.length - 1];
+    const deltaKg = Number((last.value - first.value).toFixed(1));
+    const pct = Number((((last.value - first.value) / first.value) * 100).toFixed(1));
+    signals.weight_change = {
+      earliest_kg: first.value,
+      latest_kg: last.value,
+      delta_kg: deltaKg,
+      pct,
+      significant_loss: pct <= -5,
+      span_dates: `${first.date || '-'} → ${last.date || '-'}`
+    };
+  }
+
+  // 3. Blood pressure trend (latest vs prior average)
+  const parseBp = (bpStr) => {
+    const m = String(bpStr || '').match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
+    return m ? { sbp: Number(m[1]), dbp: Number(m[2]) } : null;
+  };
+  const priorBps = (safeContext.historical_vitals_trend || []).map(vt => parseBp(vt.bp)).filter(Boolean);
+  const latestBp = parseBp(safeContext.vitals?.bp);
+  if (latestBp && priorBps.length >= 1) {
+    const avgSbp = Math.round(priorBps.reduce((sum, x) => sum + x.sbp, 0) / priorBps.length);
+    const avgDbp = Math.round(priorBps.reduce((sum, x) => sum + x.dbp, 0) / priorBps.length);
+    const deltaSbp = Math.round(latestBp.sbp - avgSbp);
+    signals.bp_trend = {
+      latest_bp: `${latestBp.sbp}/${latestBp.dbp}`,
+      prior_avg_bp: `${avgSbp}/${avgDbp}`,
+      prior_count: priorBps.length,
+      delta_sbp: deltaSbp,
+      direction: Math.abs(deltaSbp) < 8 ? 'stable' : (deltaSbp > 0 ? 'rising' : 'falling')
+    };
+  }
+
+  // 4. HbA1c, LDL, Platelet, Hct trends
+  const hba1cTrend = summarizeNumericTrend(collectLabSeries(safeContext, /hba1c|a1c/i), 0.3, 1);
+  if (hba1cTrend) signals.hba1c_trend = hba1cTrend;
+
+  const ldlTrend = summarizeNumericTrend(collectLabSeries(safeContext, /\bldl\b|low density/i), 10, 0);
+  if (ldlTrend) signals.ldl_trend = ldlTrend;
+
+  const pltTrend = summarizeNumericTrend(collectLabSeries(safeContext, /platelet|\bplt\b/i, /smear|crit|mpv/i), 15000, 0);
+  if (pltTrend) signals.platelet_trend = pltTrend;
+
+  const hctTrend = summarizeNumericTrend(collectLabSeries(safeContext, /hematocrit|\bhct\b/i, /gas/i), 2, 1);
+  if (hctTrend) signals.hct_trend = hctTrend;
+
+  // 5. AST / ALT liver enzyme elevation flag (> 80 U/L or >= 2x/3x upper reference limit)
+  const astSeries = collectLabSeries(safeContext, /sgot|\bast\b/i);
+  const altSeries = collectLabSeries(safeContext, /sgpt|\balt\b/i);
+  const checkLiver = (series) => {
+    let maxVal = null;
+    let maxRatio = 0;
+    let latestVal = null;
+    for (const s of series) {
+      if (maxVal === null || s.value > maxVal) maxVal = s.value;
+      const upper = parseUpperNormalLimit(s.normal_value) || 40;
+      if (upper > 0) maxRatio = Math.max(maxRatio, s.value / upper);
+      latestVal = s.value;
+    }
+    return { maxVal, maxRatio, latestVal };
+  };
+  const astInfo = checkLiver(astSeries);
+  const altInfo = checkLiver(altSeries);
+  const maxEnzyme = Math.max(astInfo.maxVal || 0, altInfo.maxVal || 0);
+  const maxRatio = Math.max(astInfo.maxRatio || 0, altInfo.maxRatio || 0);
+  if (maxEnzyme > 80 || maxRatio >= 2) {
+    signals.ast_alt_flag = {
+      elevated: true,
+      severity: (maxEnzyme >= 120 || maxRatio >= 3) ? 'high_3x' : 'moderate_2x',
+      max_ast: astInfo.maxVal,
+      max_alt: altInfo.maxVal,
+      latest_ast: astInfo.latestVal,
+      latest_alt: altInfo.latestVal,
+      note: (maxEnzyme >= 120 || maxRatio >= 3)
+        ? 'เอนไซม์ตับสูง ≥ 3 เท่าของค่าปกติ (ระวังยาที่มีพิษต่อตับ เช่น ยาวัณโรค/NSAIDs)'
+        : 'เอนไซม์ตับสูงกว่า 2 เท่าของค่าปกติ (ควรติดตามการทำงานของตับ)'
+    };
+  }
+
+  // 6. Active medication overlaps (current visit meds also dispensed in past 90d / 30d)
+  const pastMedMap = new Map();
+  for (const m of [...(safeContext.historical_medications || []), ...(safeContext.recent_medications_30d || [])]) {
+    const key = normalizeDrugKey(m.name);
+    if (key && !pastMedMap.has(key)) pastMedMap.set(key, m.name);
+  }
+  const overlaps = [];
+  const seenOverlap = new Set();
+  for (const m of (safeContext.current_medications || [])) {
+    const key = normalizeDrugKey(m.name);
+    if (key && pastMedMap.has(key) && !seenOverlap.has(key)) {
+      seenOverlap.add(key);
+      overlaps.push(m.name);
+    }
+  }
+  if (overlaps.length) {
+    signals.active_med_overlaps = overlaps.slice(0, 15);
+  }
+
+  return signals;
+}
+
 /**
  * Strips all direct patient & clinician identifiers before building LLM prompt.
  */
@@ -164,6 +387,12 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
   const v = visitPayload?.visit || {};
   const s = visitPayload?.screening || {};
   const redact = buildContextRedactor(visitPayload, history);
+
+  const chronicRegistry = (history?.chronicRegistry || [])
+    .map(c => redact(typeof c === 'string' ? c : (c?.name || ''), 80))
+    .filter(Boolean);
+
+  const focus = history?.focus || detectClinicalFocus(visitPayload, liveDiag, history?.chronicRegistry || []);
 
   const diagnoses = (visitPayload?.diagnoses || []).slice(0, 12).map(d => ({
     type: d.type_name || d.diagtype || '',
@@ -212,42 +441,60 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
     }
   }
 
-  // Group longitudinal historical labs compactly by date so AI immediately sees trends
-  const historicalLabsMap = new Map();
-  for (const row of (history?.historicalLabs || []).slice(0, 60)) {
+  // Group longitudinal historical labs per distinct lab item, ordered oldest -> newest for instant trend reading
+  const itemBuckets = new Map();
+  for (const row of (history?.historicalLabs || []).slice(0, 90)) {
     if (!row) continue;
-    const dateKey = String(row.order_date_thai || row.order_date || row.date || 'ไม่ระบุวันที่').trim();
+    const name = redact(row.lab_items_name || row.name || '', 80);
+    const value = redact(row.lab_order_result || row.result || '', 40);
+    if (!name || !value) continue;
+    const key = name.toLowerCase();
     const isCritical = Boolean(row.critical || row.critical_result === 'Y');
     const isAbnormal = Boolean(row.abnormal || row.abnormal_result === 'Y');
-    const name = redact(row.lab_items_name || row.name || '', 80);
-    const result = redact(row.lab_order_result || row.result || '', 40);
-    if (!name || !result) continue;
-    const entry = {
-      name,
-      result,
-      unit: redact(row.lab_items_unit || row.unit || '', 25),
-      normal_value: redact(row.normal_value || '', 40),
+    const unit = redact(row.lab_items_unit || row.unit || '', 25);
+    const normalValue = redact(row.normal_value || '', 40);
+    if (!itemBuckets.has(key)) {
+      itemBuckets.set(key, {
+        item: name,
+        unit,
+        normal_value: normalValue,
+        readings: []
+      });
+    }
+    const bucket = itemBuckets.get(key);
+    if (!bucket.unit && unit) bucket.unit = unit;
+    if (!bucket.normal_value && normalValue) bucket.normal_value = normalValue;
+    bucket.readings.push({
+      sortDate: String(row.order_date || ''),
+      date: String(row.order_date_thai || row.order_date || row.date || 'ไม่ระบุวันที่').trim(),
+      value,
       flag: isCritical ? 'CRITICAL' : (isAbnormal ? 'ABNORMAL' : 'normal')
-    };
-    if (row.form_name) entry.form = redact(row.form_name, 50);
-    if (!historicalLabsMap.has(dateKey)) historicalLabsMap.set(dateKey, []);
-    historicalLabsMap.get(dateKey).push(entry);
+    });
   }
-  const historicalLabsByDate = Array.from(historicalLabsMap.entries()).map(([date, items]) => ({
-    date,
-    items
-  }));
+  const historicalLabsByItem = Array.from(itemBuckets.values()).map(bucket => {
+    const ordered = bucket.readings.slice().reverse();
+    if (ordered.every(r => r.sortDate)) {
+      ordered.sort((a, b) => a.sortDate.localeCompare(b.sortDate));
+    }
+    return {
+      item: bucket.item,
+      unit: bucket.unit,
+      normal_value: bucket.normal_value,
+      readings: ordered.map(({ sortDate, ...r }) => r)
+    };
+  });
 
-  const historicalVisits = (history?.pastVisits || []).slice(0, 8).map(hv => ({
+  const historicalVisits = (history?.pastVisits || []).slice(0, 20).map(hv => ({
     date: hv.vstdate_thai || hv.vstdate || hv.date || '',
     department: redact(hv.department || hv.department_name || '', 60),
+    relevant: Boolean(hv.relevant),
     cc: redact(hv.cc || '', 160),
     hpi: redact(hv.hpi || '', 160),
     diag: redact(hv.diag_text || hv.diag || '', 140),
     icd10: redact(hv.icd10_list || hv.icd10 || '', 140)
   })).filter(hv => hv.date || hv.cc || hv.diag || hv.icd10);
 
-  const historicalVitalsTrend = (history?.historicalVitals || []).slice(0, 6).map(vt => ({
+  const historicalVitalsTrend = (history?.historicalVitals || []).slice(0, 15).map(vt => ({
     date: vt.vstdate_thai || vt.vstdate || vt.date || '',
     bp: vt.bps && vt.bpd ? `${vt.bps}/${vt.bpd}` : (vt.bp || null),
     pulse: vt.pulse || null,
@@ -259,9 +506,10 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
     fbs: vt.fbs || null
   })).filter(vt => vt.date || vt.bp || vt.pulse || vt.temp_c || vt.bw_kg || vt.fbs);
 
-  const historicalMedications = (history?.pastMeds || []).slice(0, 20).map(m => ({
+  const historicalMedications = (history?.pastMeds || []).slice(0, 30).map(m => ({
     date: m.vstdate_thai || m.vstdate || m.date || '',
     days_ago: m.daysAgo ?? m.days_ago ?? null,
+    category: m.category === 'chronic' ? 'chronic' : 'acute',
     name: redact(m.name || '', 100),
     strength: redact(m.strength || '', 40),
     qty: m.qty ?? m.total_qty ?? null,
@@ -312,7 +560,12 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
     };
   }
 
-  return {
+  const context = {
+    clinical_focus: {
+      primary_topics: Array.isArray(focus?.primaryTopics) ? focus.primaryTopics : [],
+      label: focus?.summaryLabel || 'OPD ทั่วไป'
+    },
+    chronic_registry: chronicRegistry,
     demographics: {
       age: p.age_text || (p.age ? `${p.age} ปี` : 'ไม่ระบุ'),
       sex: p.sex || 'ไม่ระบุ'
@@ -353,7 +606,7 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
     current_medications: medications,
     recent_medications_30d: recentMeds30d,
     current_visit_labs: currentVisitLabs,
-    historical_labs_by_date: historicalLabsByDate,
+    historical_labs_by_item: historicalLabsByItem,
     historical_visits: historicalVisits,
     historical_vitals_trend: historicalVitalsTrend,
     historical_medications: historicalMedications,
@@ -366,10 +619,53 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
       cause: redact(v.appointment.app_cause || '', 120)
     } : null
   };
+
+  context.precomputed_signals = computeClinicalSignals(context);
+  return context;
 }
 
-function buildMessages(task, safeContext) {
+function buildMessages(task, safeContext, options = {}) {
   const jsonPayload = JSON.stringify(safeContext, null, 2);
+  const redactText = typeof options.redactor === 'function' ? options.redactor : redactFreeText;
+
+  if (task === 'chat') {
+    const cleanQuestion = redactText(options.question || '', 500);
+    const priorHistory = Array.isArray(options.history) ? options.history.slice(-8) : [];
+    const safeTurns = [];
+    for (const turn of priorHistory) {
+      if (!turn || !['user', 'assistant'].includes(turn.role)) continue;
+      const content = redactText(turn.content || '', 900);
+      if (!content) continue;
+      safeTurns.push({ role: turn.role, content });
+    }
+    const cappedTurns = safeTurns.slice(-8);
+
+    return [
+      {
+        role: 'system',
+        content: [
+          'คุณคือผู้ช่วยแพทย์ตอบคำถามทางคลินิกแบบโต้ตอบ (Interactive Clinical Q&A Assistant) ทำงานภายในเครือข่ายโรงพยาบาลเท่านั้น',
+          'กฎเหล็กด้านความปลอดภัย:',
+          '1. ตอบคำถามโดยอ้างอิงเฉพาะข้อเท็จจริง ตัวเลข วันที่ ผลแล็บ สัญญาณชีพ ยา และแนวโน้มที่มีในข้อมูล JSON (รวมถึง precomputed_signals, clinical_focus, chronic_registry, historical_labs_by_item, historical_visits) เท่านั้น ห้ามแต่งเติมข้อมูลเองโดยเด็ดขาด',
+          '2. หากข้อมูลที่แพทย์ถามไม่มีอยู่ใน JSON ให้ตอบตรงๆ ว่า "ไม่พบข้อมูลดังกล่าวในประวัติที่ดึงมา" ห้ามคาดเดาหรือเติมตัวเลขเอง',
+          '3. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่า flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วน flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)"',
+          '4. ห้ามคำนวณหรือสั่งขนาดยาแทนแพทย์ หากมีประเด็นเรื่องยาให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณาของแพทย์"',
+          '5. ตอบภาษาไทยกระชับ ตรงประเด็น อ่านง่าย (Bullet สั้นๆ เมื่อเหมาะสม) และลงท้ายด้วย: "_ตอบโดย Local AI เพื่อประกอบการพิจารณาของแพทย์ ไม่ใช่การสั่งการรักษาอัตโนมัติ_"',
+          '',
+          'บริบทผู้ป่วยปัจจุบันและประวัติย้อนหลัง (ตัดข้อมูลระบุตัวตนแล้ว):',
+          '```json',
+          jsonPayload,
+          '```'
+        ].join('\n')
+      },
+      ...cappedTurns,
+      {
+        role: 'user',
+        content: cleanQuestion || 'ช่วยสรุปประเด็นสำคัญของผู้ป่วยรายนี้'
+      }
+    ];
+  }
+
   if (task === 'patient_counseling') {
     return [
       {
@@ -377,9 +673,9 @@ function buildMessages(task, safeContext) {
         content: [
           'คุณคือผู้ช่วยร่างคำแนะนำสำหรับผู้ป่วยในโรงพยาบาลไทย (Patient Counseling Draft Assistant)',
           'กฎเหล็กด้านความปลอดภัย:',
-          '1. ใช้เฉพาะข้อเท็จจริงจากข้อมูล JSON ที่ให้มาเท่านั้น (รวมถึงแนวโน้มผลแล็บและโรคประจำตัวเดิมใน historical_labs_by_date, historical_visits, historical_vitals_trend, historical_medications) ห้ามแต่งเติมโรค ผลแล็บ หรือขนาดยาขึ้นเองโดยเด็ดขาด',
+          '1. ใช้เฉพาะข้อเท็จจริงจากข้อมูล JSON ที่ให้มาเท่านั้น (รวมถึง clinical_focus, chronic_registry, precomputed_signals, historical_labs_by_item, historical_visits, historical_vitals_trend, historical_medications) ห้ามแต่งเติมโรค ผลแล็บ หรือขนาดยาขึ้นเองโดยเด็ดขาด',
           '2. ใช้ภาษาไทยสุภาพ เข้าใจง่าย กระชับ เหมาะสำหรับให้แพทย์/พยาบาลปรับใช้คุยกับผู้ป่วยหรือส่งให้ญาติอ่าน',
-          '3. หากผู้ป่วยแพ้ยา ใช้ Warfarin ไตเสื่อม (eGFR < 60) มีแนวโน้มผลแล็บ/ความดัน/น้ำตาลที่เปลี่ยนแปลง หรือมีโรคประจำตัวเดิมในประวัติย้อนหลัง ให้เชื่อมโยงคำแนะนำการดูแลตนเองและอาการเตือนอย่างเป็นธรรมชาติและตรงจุด',
+          '3. หากผู้ป่วยแพ้ยา ใช้ Warfarin ไตเสื่อม (eGFR < 60) เอนไซม์ตับสูง น้ำหนักลดผิดปกติ หรือมีแนวโน้มผลแล็บ/ความดัน/น้ำตาลที่เปลี่ยนแปลงใน precomputed_signals ให้เชื่อมโยงคำแนะนำการดูแลตนเองและอาการเตือนอย่างเป็นธรรมชาติและตรงจุด',
           '4. ห้ามแนะนำให้หยุด/ปรับขนาดยาเองโดยไม่ปรึกษาแพทย์',
           '5. ลงท้ายด้วยบรรทัดสั้นๆ ว่า: "_ร่างโดย Local AI เพื่อประกอบการพิจารณาของแพทย์และบุคลากรทางการแพทย์_"'
         ].join('\n')
@@ -408,11 +704,11 @@ function buildMessages(task, safeContext) {
     {
       role: 'system',
       content: [
-        'คุณคือผู้ช่วยแพทย์วิเคราะห์และสรุปประวัติทางคลินิกแบบ 360 องศา พร้อมเชื่อมโยงแนวโน้มผลแล็บและประวัติย้อนหลัง (Longitudinal Clinical Summary Assistant) ทำงานภายในเครือข่ายโรงพยาบาลเท่านั้น',
+        'คุณคือผู้ช่วยแพทย์วิเคราะห์และสรุปประวัติทางคลินิกแบบ 360 องศา พร้อมเชื่อมโยงแนวโน้มผลแล็บและประวัติย้อนหลังตามกลุ่มโรค (Disease-Aware Longitudinal Clinical Summary Assistant) ทำงานภายในเครือข่ายโรงพยาบาลเท่านั้น',
         'กฎเหล็กด้านความปลอดภัย:',
-        '1. อ้างอิงเฉพาะตัวเลข วันที่ ผลแล็บ ยา สัญญาณชีพ และประวัติที่มีใน JSON เท่านั้น ห้ามคาดเดาหรือสร้างข้อมูลใหม่',
+        '1. อ้างอิงเฉพาะตัวเลข วันที่ ผลแล็บ ยา สัญญาณชีพ และประวัติที่มีใน JSON (รวมถึง clinical_focus, chronic_registry, precomputed_signals, historical_labs_by_item, historical_visits) เท่านั้น ห้ามคาดเดาหรือสร้างข้อมูลใหม่',
         '2. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่าที่มี flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วนค่าที่ flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)" ห้ามปะปนกัน',
-        '3. แยกให้ชัดเจนระหว่าง "ผลแล็บวันนี้ (current_visit_labs)" กับ "ผลแล็บย้อนหลัง (historical_labs_by_date)" พร้อมระบุวันที่และตัวเลขจริงเสมอ หากวันนี้ยังไม่มีผลแล็บแต่มีผลเดิมให้ระบุชัดเจน',
+        '3. แยกให้ชัดเจนระหว่าง "ผลแล็บวันนี้ (current_visit_labs)" กับ "แนวโน้มผลแล็บย้อนหลังรายรายการ (historical_labs_by_item และ precomputed_signals)" พร้อมระบุวันที่และตัวเลขจริงเสมอ หากวันนี้ยังไม่มีผลแล็บแต่มีผลเดิมให้ระบุชัดเจน',
         '4. การเชื่อมโยงประวัติ/แล็บ/ยาเดิมกับอาการวันนี้ให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณา" เท่านั้น ห้ามวินิจฉัยโรคแทนแพทย์และห้ามสั่ง/ปรับขนาดยาเอง',
         '5. หากข้อมูลใดไม่มีใน JSON ให้ระบุสั้นๆ ว่า "ไม่มีข้อมูล"',
         '6. ตอบภาษาไทยกระชับ มีโครงสร้างชัดเจน ประมาณ 250–350 คำ อ่านจบได้ภายใน 15 วินาทีหน้าห้องตรวจ OPD',
@@ -423,10 +719,10 @@ function buildMessages(task, safeContext) {
       role: 'user',
       content: [
         'วิเคราะห์และสรุปข้อมูลผู้ป่วย 360° รายนี้แบบเชื่อมโยงประวัติย้อนหลัง ตามโครงสร้าง 4 หัวข้อต่อไปนี้:',
-        '**1. อาการ/โรคที่มาวันนี้:** อายุ เพศ แผนก อาการสำคัญ (CC/HPI/live_typing), วินิจฉัยปัจจุบัน และสัญญาณชีพวันนี้เทียบกับแนวโน้มเดิม (historical_vitals_trend)',
-        '**2. วิเคราะห์ผลแล็บวันนี้ + แนวโน้มย้อนหลัง:** แยกชัดระหว่างผลแล็บวันนี้ (current_visit_labs) กับผลย้อนหลัง (historical_labs_by_date) อ้างวันที่+ตัวเลขจริง แยกคำว่า วิกฤต (CRITICAL) กับ ผิดปกติ (ABNORMAL) แม่นยำ ชี้แนวโน้มดีขึ้น/แย่ลง (เช่น Cr, eGFR, HbA1c, K, Hct, Plt, uACR ฯลฯ) และระบุชัดหากวันนี้ไม่มีผลแล็บแต่มีผลเดิม',
-        '**3. ความเชื่อมโยงกับอาการป่วยวันนี้:** สรุปประวัติโรค/การรักษาย้อนหลัง (historical_visits), ผลแล็บเดิม และยาเดิม (historical_medications) ที่อาจเกี่ยวข้องหรือช่วยอธิบายอาการที่มาวันนี้ได้ (เชิงข้อสังเกต ไม่วินิจฉัยแทนแพทย์)',
-        '**4. ความปลอดภัยด้านยา & Care Gaps & ข้อมูลที่ขาด:** ประวัติแพ้ยา, ยาวันนี้เทียบยาเดิม/ยาซ้ำซ้อน, การทำงานของไต/ตับ และ Rule Alerts (ER Revisit, Readmission, Sepsis, Dengue, Warfarin), รวมถึงรายการตรวจที่ค้างติดตาม (chronic_care_gaps) และข้อมูลสำคัญที่ยังขาด',
+        '**1. อาการ/โรคที่มาวันนี้:** อายุ เพศ แผนก กลุ่มโรคหลัก (clinical_focus / chronic_registry), อาการสำคัญ (CC/HPI/live_typing), วินิจฉัยปัจจุบัน และสัญญาณชีพวันนี้เทียบกับแนวโน้มเดิม (historical_vitals_trend / precomputed_signals)',
+        '**2. วิเคราะห์ผลแล็บวันนี้ + แนวโน้มย้อนหลัง:** แยกชัดระหว่างผลแล็บวันนี้ (current_visit_labs) กับแนวโน้มรายรายการ (historical_labs_by_item + precomputed_signals) อ้างวันที่+ตัวเลขจริง แยกคำว่า วิกฤต (CRITICAL) กับ ผิดปกติ (ABNORMAL) แม่นยำ ชี้แนวโน้มดีขึ้น/แย่ลง และระบุชัดหากวันนี้ไม่มีผลแล็บแต่มีผลเดิม',
+        '**3. ความเชื่อมโยงกับอาการป่วยวันนี้:** สรุปประวัติโรค/การรักษาย้อนหลัง (เน้น historical_visits ที่ relevant=true), ผลแล็บเดิม และยาเดิม (historical_medications) ที่อาจเกี่ยวข้องหรือช่วยอธิบายอาการที่มาวันนี้ได้ (เชิงข้อสังเกต ไม่วินิจฉัยแทนแพทย์)',
+        '**4. ความปลอดภัยด้านยา & Care Gaps & ข้อมูลที่ขาด:** ประวัติแพ้ยา, ยาวันนี้เทียบยาเดิม/ยาซ้ำซ้อน (active_med_overlaps), การทำงานของไต/ตับ (ast_alt_flag) และ Rule Alerts (ER Revisit, Readmission, Sepsis, Dengue, Warfarin), รวมถึงรายการตรวจที่ค้างติดตาม (chronic_care_gaps) และข้อมูลสำคัญที่ยังขาด',
         '',
         'ข้อมูลผู้ป่วย (ตัดข้อมูลระบุตัวตนแล้ว):',
         '```json',
@@ -482,14 +778,14 @@ async function testAiConnection(settings = {}) {
   }
 }
 
-async function streamCompletion({ config, task, safeContext, signal, onToken }) {
+async function streamCompletion({ config, task, safeContext, options = {}, signal, onToken }) {
   const aiCfg = getLocalAiConfig(config);
   if (!aiCfg.enabled) throw new Error('Local AI ยังไม่ได้เปิดใช้งานในหน้า Setup');
   const baseUrl = normalizeBaseUrl(aiCfg.endpoint);
   if (!baseUrl) throw new Error('ยังไม่ได้ตั้งค่า Local AI URL');
   if (!aiCfg.model) throw new Error('ยังไม่ได้ระบุชื่อโมเดล Local AI');
 
-  const messages = buildMessages(task, safeContext);
+  const messages = buildMessages(task, safeContext, options);
   const startedAt = Date.now();
   const controller = new AbortController();
   const idleTimeoutMs = aiCfg.timeoutMs;
@@ -613,6 +909,8 @@ module.exports = {
   normalizeBaseUrl,
   getLocalAiConfig,
   redactFreeText,
+  buildContextRedactor,
+  computeClinicalSignals,
   sanitizeClinicalContext,
   buildMessages,
   testAiConnection,
