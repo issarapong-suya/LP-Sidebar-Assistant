@@ -25,7 +25,7 @@ const app = express();
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
 const PRODUCT_VERSION = '1';
-const PRODUCT_BUILD = '20261201.01';
+const PRODUCT_BUILD = '20261228.01';
 
 app.disable('x-powered-by');
 app.set('trust proxy', false);

@@ -97,14 +97,14 @@
       <div>
         <div class="eyebrow">DISPLAY &amp; TYPOGRAPHY</div>
         <h1>การแสดงผลและแบบอักษร</h1>
-        <p>กำหนดฟอนต์เริ่มต้น ขนาดตัวอักษร และขนาดหน้าต่าง Sidebar สำหรับทุกห้องตรวจ (แพทย์ยังปรับเองรายเครื่องได้)</p>
+        <p>กำหนดค่าเริ่มต้นกลางของโรงพยาบาล (ฟอนต์และขนาดตัวอักษร) โดยแพทย์แต่ละห้องยังปรับเฉพาะเครื่องได้</p>
       </div>
       <div class="optional-pill">📦 ใช้งานได้ Offline 100%</div>
     </section>
 
     <section class="card">
-      <h2 class="section-title">🔤 แบบอักษรเริ่มต้นของโรงพยาบาล (Hospital Default Font)</h2>
-      <p class="section-desc">ทุกแบบอักษรถูกติดตั้งไว้ภายในเครื่อง Server แล้ว ไม่ต้องเชื่อมต่ออินเทอร์เน็ต</p>
+      <h2 class="section-title">🔤 แบบอักษรเริ่มต้นกลางของโรงพยาบาล (Hospital Default Font)</h2>
+      <p class="section-desc">ทั้ง 6 แบบอักษรติดตั้งไว้ในเครื่อง Server แล้ว (Offline 100%) — แพทย์แต่ละห้องสามารถเลือกเปลี่ยนเฉพาะเครื่องได้ที่ปุ่ม <b>Aa</b> บนหน้า Sidebar</p>
       <div class="font-grid" id="fontGrid" role="radiogroup" aria-label="เลือกแบบอักษรเริ่มต้น"></div>
 
       <div class="preview-box">
@@ -119,8 +119,8 @@
       </div>
 
       <div class="sub-section">
-        <h2 class="section-title">🔎 ขนาดตัวอักษรเริ่มต้น (Default Font Scale)</h2>
-        <p class="section-desc">รองรับ 85%–130% (ค่าแนะนำ: 100%) แพทย์สามารถกดปุ่ม A- / A+ ในหน้า Sidebar เพื่อปรับเฉพาะเครื่องได้</p>
+        <h2 class="section-title">🔎 ขนาดตัวอักษรเริ่มต้นกลางของ รพ. (Default Font Scale)</h2>
+        <p class="section-desc">รองรับ 85%–130% (ค่าแนะนำ: 100%) — แพทย์แต่ละเครื่องสามารถกดปุ่ม <b>A- / A+</b> ในหน้า <code>/assistant/</code> เพื่อปรับเฉพาะเครื่องได้</p>
         <div class="scale-row">
           <input type="range" class="scale-slider" id="fontScaleRange" min="85" max="130" step="1" value="100" aria-label="แถบปรับขนาดตัวอักษร">
           <div class="scale-num-wrap">
@@ -131,8 +131,12 @@
       </div>
 
       <div class="sub-section">
-        <h2 class="section-title">🪟 ขนาดหน้าต่างเริ่มต้นของ Sidebar (Default Initial Window Size)</h2>
-        <p class="section-desc">ใช้เป็นขนาดหน้าต่างเริ่มต้นเมื่อเปิด Sidebar Doctor Assistant ผ่าน Companion</p>
+        <h2 class="section-title">🪟 ขนาดหน้าต่างเริ่มต้นสำรอง (Fallback Default Window Size)</h2>
+        <p class="section-desc">ใช้เป็นค่าเริ่มต้นสำรองสำหรับเครื่องห้องตรวจที่ <b>ยังไม่เคยปรับตำแหน่ง/ขนาดเอง</b></p>
+        <div class="notice" style="margin-top: 0; margin-bottom: 14px;">
+          <b>🖥️ ปรับเฉพาะเครื่อง (Dual-Monitor / Live Resize):</b> <b>การเลือกจอแสดงผล (จอ 1 / จอ 2), ขนาดหน้าต่าง (420/480/600px), ชิดซ้าย/ขวา, เต็มจอ และจำตำแหน่งล่าสุด</b> สามารถปรับได้ <b>เฉพาะเครื่อง</b> ที่เมนูคลิกขวา <b>ไอคอนพี่หมอ (Companion)</b> — ย้าย/ปรับขนาดได้สดทันทีและไม่กระทบเครื่องอื่น!<br>
+          <span style="display:inline-block; margin-top:4px;">ค่าขนาดหน้าต่างในหน้านี้เป็นเพียง <b>ค่าเริ่มต้นสำรอง</b> สำหรับเครื่องที่ยังไม่เคยปรับเอง (ต้องใช้ Companion Build <code>20261228.01</code> ขึ้นไป)</span>
+        </div>
         <div class="preset-row" id="presetRow">
           <button type="button" class="preset-btn" data-w="420" data-h="820">กะทัดรัด 420×820</button>
           <button type="button" class="preset-btn active" data-w="480" data-h="900">มาตรฐาน 480×900</button>
@@ -163,7 +167,9 @@
       </div>
 
       <div class="notice">
-        <b>ℹ️ หมายเหตุการใช้งานกับ Companion:</b> ตัวติดตั้ง Companion รุ่นใหม่จะอ่านค่าขนาดหน้าต่างเริ่มต้นจาก Server อัตโนมัติในการเปิดครั้งถัดไป หากเครื่องห้องตรวจยังใช้งาน Companion <code>.exe</code> รุ่นเดิม จะใช้ขนาดหน้าต่างเดิมจนกว่าจะอัปเดตตัว Companion (แต่ฟอนต์และขนาดตัวอักษรในหน้าเว็บจะมีผลทันที)
+        <b>ℹ️ ลำดับความสำคัญของการตั้งค่า (Hybrid Priority):</b><br>
+        • <b>ฟอนต์และขนาดตัวอักษร:</b> ค่าที่แพทย์เลือกใน <code>Aa</code> / <code>A- A+</code> บนหน้า <code>/assistant/</code> จะมีผลก่อน หากไม่ได้เลือกจะใช้ค่าเริ่มต้นกลางของ รพ. ในหน้านี้ทันที<br>
+        • <b>จอแสดงผลและขนาดหน้าต่าง:</b> ค่าที่ปรับผ่านเมนูคลิกขวาไอคอนพี่หมอ (Companion Build <code>20261228.01</code>+) จะมีผลก่อน ค่าในหน้านี้ใช้เป็นค่าสำรองเมื่อยังไม่มีการปรับเฉพาะเครื่อง (Companion รุ่นเก่าจะใช้ขนาดเดิมจนกว่าจะอัปเดต)
       </div>
 
       <div class="status-box" id="statusBox" role="status"></div>

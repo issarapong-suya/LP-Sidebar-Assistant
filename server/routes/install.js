@@ -24,6 +24,12 @@ const {
   installNetworkOnly
 } = require('../middleware/auth');
 
+function parseBuildSortKey(filename) {
+  const m = String(filename || '').match(/_build(\d{8})(?:\.(\d+))?/i);
+  if (!m) return '';
+  return `${m[1]}.${String(m[2] || '0').padStart(4, '0')}`;
+}
+
 function getLatestCompanionRelease(rootDir) {
   const distDir = path.join(rootDir, '..', 'companion', 'dist');
   if (!fs.existsSync(distDir)) return null;
@@ -31,10 +37,13 @@ function getLatestCompanionRelease(rootDir) {
     .filter(f => /^DoctorAssistantCompanion.*\.exe$/i.test(f))
     .map(f => {
       const fullPath = path.join(distDir, f);
-      return { name: f, fullPath, mtime: fs.statSync(fullPath).mtimeMs };
+      return { name: f, fullPath, buildKey: parseBuildSortKey(f), mtime: fs.statSync(fullPath).mtimeMs };
     });
   if (!files.length) return null;
-  files.sort((a, b) => b.mtime - a.mtime);
+  files.sort((a, b) => {
+    if (a.buildKey !== b.buildKey) return b.buildKey.localeCompare(a.buildKey);
+    return b.mtime - a.mtime;
+  });
   return files[0];
 }
 
