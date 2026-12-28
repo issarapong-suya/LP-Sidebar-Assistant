@@ -154,6 +154,12 @@ function setHistoryMetaLabel(historyCounts) {
   }
   if (historicalVitals > 0) parts.push(`สัญญาณชีพ ${historicalVitals}`);
   if (pastMeds > 0) parts.push(`ยาเดิม ${pastMeds}`);
+  const highAlert24 = Number(historyCounts.highAlertMeds24m) || 0;
+  const majorDx24 = Number(historyCounts.majorDiagnoses24m) || 0;
+  const recentIpd24 = Number(historyCounts.recentIpd24m) || 0;
+  if (highAlert24 > 0) parts.push(`ยาเฝ้าระวัง24ด. ${highAlert24}`);
+  if (majorDx24 > 0) parts.push(`โรคสำคัญ24ด. ${majorDx24}`);
+  if (recentIpd24 > 0) parts.push(`IPD24ด. ${recentIpd24}`);
 
   metaEl.textContent = parts.length > 0
     ? parts.join(' · ')

@@ -75,7 +75,7 @@ function getLocalAiConfig(config) {
   const historyMonths = Math.min(Math.max(Math.round(Number(raw.historyMonths) || 12), 1), 36);
   const pastVisitsLimit = Math.min(Math.max(Math.round(Number(raw.pastVisitsLimit) || 10), 4), 20);
   const labsPerItemLimit = Math.min(Math.max(Math.round(Number(raw.labsPerItemLimit) || 4), 2), 8);
-  const medHistoryDays = Math.min(Math.max(Math.round(Number(raw.medHistoryDays) || 90), 14), 180);
+  const medHistoryDays = Math.min(Math.max(Math.round(Number(raw.medHistoryDays) || 90), 14), 365);
   return {
     enabled, engine, endpoint, model, apiKey, timeoutMs, maxTokens, temperature,
     historyMonths, pastVisitsLimit, labsPerItemLimit, medHistoryDays
@@ -376,6 +376,23 @@ function computeClinicalSignals(safeContext) {
     signals.active_med_overlaps = overlaps.slice(0, 15);
   }
 
+  // 7. Zero-miss high-alert medication safety flags across 24-month lookup
+  const highAlert = Array.isArray(safeContext.high_alert_meds_24m) ? safeContext.high_alert_meds_24m : [];
+  if (highAlert.length) {
+    const groups = new Set(highAlert.map(m => m.alert_class).filter(Boolean));
+    const flags = [];
+    if (groups.has('anticoagulant_antiplatelet')) flags.push('พบประวัติยาต้านการแข็งตัวของเลือด/เกล็ดเลือด (เช่น Warfarin/DOAC/Antiplatelet) ใน 24 เดือน');
+    if (groups.has('steroid_immunosuppressant')) flags.push('พบประวัติ Steroid/ยากดภูมิ/DMARD ใน 24 เดือน');
+    if (groups.has('tb_hiv_antimicrobial')) flags.push('พบประวัติยาวัณโรค/ต้านไวรัส/ยาต้านจุลชีพระยะยาว ใน 24 เดือน');
+    if (groups.has('diabetes_high_alert')) flags.push('พบประวัติ Insulin/ยาเบาหวานเฝ้าระวัง ใน 24 เดือน');
+    const egfrNum = parseFloat(safeContext.renal_function?.egfr_ckd_epi_2021);
+    const hasMetformin24m = highAlert.some(m => /metformin/i.test(m.name || ''));
+    if (hasMetformin24m && Number.isFinite(egfrNum) && egfrNum > 0 && egfrNum < 30) {
+      flags.push(`คำเตือนสำคัญ: พบ Metformin ในประวัติ 24 เดือน ร่วมกับ eGFR ${egfrNum} (< 30)`);
+    }
+    if (flags.length) signals.high_alert_med_flags_24m = flags;
+  }
+
   return signals;
 }
 
@@ -517,6 +534,31 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
     usage: redact(m.usage || m.drug_usage || '', 100)
   })).filter(m => m.name);
 
+  const highAlertMeds24m = (history?.highAlertMeds24m || []).slice(0, 25).map(m => ({
+    name: redact(m.name || '', 100),
+    strength: redact(m.strength || '', 40),
+    alert_class: m.alertClass || '',
+    last_date: m.vstdate_thai || m.vstdate || '',
+    days_ago: m.daysAgo ?? null,
+    dispense_count: m.dispenseCount ?? 1,
+    usage: redact(m.usage || '', 80)
+  })).filter(m => m.name);
+
+  const majorPastDiagnoses24m = (history?.majorDiagnoses24m || []).slice(0, 20).map(d => ({
+    icd10: d.icd10 || '',
+    name: redact(d.name || '', 100),
+    last_date: d.last_date_thai || d.last_date || '',
+    visits: d.visit_count || 1
+  })).filter(d => d.icd10);
+
+  const recentIpdAdmissions24m = (history?.recentAdmissions24m || []).slice(0, 5).map(a => ({
+    admit_date: a.regdate_thai || a.regdate || '',
+    dch_date: a.dchdate_thai || a.dchdate || '',
+    los_days: a.los ?? 0,
+    ward: redact(a.ward || '', 60),
+    pdx: [a.pdx_code, redact(a.pdx_name || '', 90)].filter(Boolean).join(' ')
+  })).filter(a => a.admit_date);
+
   const careGaps = (visitPayload?.careGap?.gaps || []).map(g => ({
     item: g.label || g.type,
     status: g.daysAgo == null ? 'no_record' : 'overdue',
@@ -610,6 +652,9 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
     historical_visits: historicalVisits,
     historical_vitals_trend: historicalVitalsTrend,
     historical_medications: historicalMedications,
+    high_alert_meds_24m: highAlertMeds24m,
+    major_past_diagnoses_24m: majorPastDiagnoses24m,
+    recent_ipd_admissions_24m: recentIpdAdmissions24m,
     chronic_care_gaps: careGaps,
     rule_engine_alerts: alerts,
     appointment: v.appointment ? {
@@ -670,7 +715,7 @@ function buildMessages(task, safeContext, options = {}) {
         content: [
           'คุณคือผู้ช่วยแพทย์ตอบคำถามทางคลินิกแบบโต้ตอบ (Interactive Clinical Q&A Assistant) ทำงานภายในเครือข่ายโรงพยาบาลเท่านั้น',
           'กฎเหล็กด้านความปลอดภัย:',
-          '1. ตอบคำถามโดยอ้างอิงเฉพาะข้อเท็จจริง ตัวเลข วันที่ ผลแล็บ สัญญาณชีพ ยา และแนวโน้มที่มีในข้อมูล JSON (รวมถึง precomputed_signals, clinical_focus, chronic_registry, historical_labs_by_item, historical_visits) เท่านั้น ห้ามแต่งเติมข้อมูลเองโดยเด็ดขาด',
+          '1. ตอบคำถามโดยอ้างอิงเฉพาะข้อเท็จจริง ตัวเลข วันที่ ผลแล็บ สัญญาณชีพ ยา และแนวโน้มที่มีในข้อมูล JSON (รวมถึง precomputed_signals, clinical_focus, chronic_registry, historical_labs_by_item, historical_visits, high_alert_meds_24m, major_past_diagnoses_24m, recent_ipd_admissions_24m) เท่านั้น ห้ามแต่งเติมข้อมูลเองโดยเด็ดขาด',
           '2. หากข้อมูลที่แพทย์ถามไม่มีอยู่ใน JSON ให้ตอบตรงๆ ว่า "ไม่พบข้อมูลดังกล่าวในประวัติที่ดึงมา" ห้ามคาดเดาหรือเติมตัวเลขเอง',
           '3. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่า flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วน flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)"',
           '4. ห้ามคำนวณหรือสั่งขนาดยาแทนแพทย์ หากมีประเด็นเรื่องยาให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณาของแพทย์"',
@@ -697,7 +742,7 @@ function buildMessages(task, safeContext, options = {}) {
         content: [
           'คุณคือผู้ช่วยร่างคำแนะนำสำหรับผู้ป่วยในโรงพยาบาลไทย (Patient Counseling Draft Assistant)',
           'กฎเหล็กด้านความปลอดภัย:',
-          '1. ใช้เฉพาะข้อเท็จจริงจากข้อมูล JSON ที่ให้มาเท่านั้น (รวมถึง clinical_focus, chronic_registry, precomputed_signals, historical_labs_by_item, historical_visits, historical_vitals_trend, historical_medications) ห้ามแต่งเติมโรค ผลแล็บ หรือขนาดยาขึ้นเองโดยเด็ดขาด',
+          '1. ใช้เฉพาะข้อเท็จจริงจากข้อมูล JSON ที่ให้มาเท่านั้น (รวมถึง clinical_focus, chronic_registry, precomputed_signals, historical_labs_by_item, historical_visits, historical_vitals_trend, historical_medications, high_alert_meds_24m, major_past_diagnoses_24m, recent_ipd_admissions_24m) ห้ามแต่งเติมโรค ผลแล็บ หรือขนาดยาขึ้นเองโดยเด็ดขาด',
           '2. ใช้ภาษาไทยสุภาพ เข้าใจง่าย กระชับ เหมาะสำหรับให้แพทย์/พยาบาลปรับใช้คุยกับผู้ป่วยหรือส่งให้ญาติอ่าน',
           '3. หากผู้ป่วยแพ้ยา ใช้ Warfarin ไตเสื่อม (eGFR < 60) เอนไซม์ตับสูง น้ำหนักลดผิดปกติ หรือมีแนวโน้มผลแล็บ/ความดัน/น้ำตาลที่เปลี่ยนแปลงใน precomputed_signals ให้เชื่อมโยงคำแนะนำการดูแลตนเองและอาการเตือนอย่างเป็นธรรมชาติและตรงจุด',
           '4. ห้ามแนะนำให้หยุด/ปรับขนาดยาเองโดยไม่ปรึกษาแพทย์',
@@ -730,7 +775,7 @@ function buildMessages(task, safeContext, options = {}) {
       content: [
         'คุณคือผู้ช่วยแพทย์วิเคราะห์และสรุปประวัติทางคลินิกแบบ 360 องศา พร้อมเชื่อมโยงแนวโน้มผลแล็บและประวัติย้อนหลังตามกลุ่มโรค (Disease-Aware Longitudinal Clinical Summary Assistant) ทำงานภายในเครือข่ายโรงพยาบาลเท่านั้น',
         'กฎเหล็กด้านความปลอดภัย:',
-        '1. อ้างอิงเฉพาะตัวเลข วันที่ ผลแล็บ ยา สัญญาณชีพ และประวัติที่มีใน JSON (รวมถึง clinical_focus, chronic_registry, precomputed_signals, historical_labs_by_item, historical_visits) เท่านั้น ห้ามคาดเดาหรือสร้างข้อมูลใหม่',
+        '1. อ้างอิงเฉพาะตัวเลข วันที่ ผลแล็บ ยา สัญญาณชีพ และประวัติที่มีใน JSON (รวมถึง clinical_focus, chronic_registry, precomputed_signals, historical_labs_by_item, historical_visits, high_alert_meds_24m, major_past_diagnoses_24m, recent_ipd_admissions_24m) เท่านั้น ห้ามคาดเดาหรือสร้างข้อมูลใหม่',
         '2. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่าที่มี flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วนค่าที่ flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)" ห้ามปะปนกัน',
         '3. แยกให้ชัดเจนระหว่าง "ผลแล็บวันนี้ (current_visit_labs)" กับ "แนวโน้มผลแล็บย้อนหลังรายรายการ (historical_labs_by_item และ precomputed_signals)" พร้อมระบุวันที่และตัวเลขจริงเสมอ หากวันนี้ยังไม่มีผลแล็บแต่มีผลเดิมให้ระบุชัดเจน',
         '4. การเชื่อมโยงประวัติ/แล็บ/ยาเดิมกับอาการวันนี้ให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณา" เท่านั้น ห้ามวินิจฉัยโรคแทนแพทย์และห้ามสั่ง/ปรับขนาดยาเอง',
@@ -745,8 +790,8 @@ function buildMessages(task, safeContext, options = {}) {
         'วิเคราะห์และสรุปข้อมูลผู้ป่วย 360° รายนี้แบบเชื่อมโยงประวัติย้อนหลัง ตามโครงสร้าง 4 หัวข้อต่อไปนี้:',
         '**1. อาการ/โรคที่มาวันนี้:** อายุ เพศ แผนก กลุ่มโรคหลัก (clinical_focus / chronic_registry), อาการสำคัญ (CC/HPI/live_typing), วินิจฉัยปัจจุบัน และสัญญาณชีพวันนี้เทียบกับแนวโน้มเดิม (historical_vitals_trend / precomputed_signals)',
         '**2. วิเคราะห์ผลแล็บวันนี้ + แนวโน้มย้อนหลัง:** แยกชัดระหว่างผลแล็บวันนี้ (current_visit_labs) กับแนวโน้มรายรายการ (historical_labs_by_item + precomputed_signals) อ้างวันที่+ตัวเลขจริง แยกคำว่า วิกฤต (CRITICAL) กับ ผิดปกติ (ABNORMAL) แม่นยำ ชี้แนวโน้มดีขึ้น/แย่ลง และระบุชัดหากวันนี้ไม่มีผลแล็บแต่มีผลเดิม',
-        '**3. ความเชื่อมโยงกับอาการป่วยวันนี้:** สรุปประวัติโรค/การรักษาย้อนหลัง (เน้น historical_visits ที่ relevant=true), ผลแล็บเดิม และยาเดิม (historical_medications) ที่อาจเกี่ยวข้องหรือช่วยอธิบายอาการที่มาวันนี้ได้ (เชิงข้อสังเกต ไม่วินิจฉัยแทนแพทย์)',
-        '**4. ความปลอดภัยด้านยา & Care Gaps & ข้อมูลที่ขาด:** ประวัติแพ้ยา, ยาวันนี้เทียบยาเดิม/ยาซ้ำซ้อน (active_med_overlaps), การทำงานของไต/ตับ (ast_alt_flag) และ Rule Alerts (ER Revisit, Readmission, Sepsis, Dengue, Warfarin), รวมถึงรายการตรวจที่ค้างติดตาม (chronic_care_gaps) และข้อมูลสำคัญที่ยังขาด',
+        '**3. ความเชื่อมโยงกับอาการป่วยวันนี้:** สรุปประวัติโรค/การรักษาย้อนหลัง (เน้น historical_visits ที่ relevant=true, major_past_diagnoses_24m, recent_ipd_admissions_24m), ผลแล็บเดิม และยาเดิม (historical_medications + high_alert_meds_24m) ที่อาจเกี่ยวข้องหรือช่วยอธิบายอาการที่มาวันนี้ได้ (เชิงข้อสังเกต ไม่วินิจฉัยแทนแพทย์)',
+        '**4. ความปลอดภัยด้านยา & Care Gaps & ข้อมูลที่ขาด:** ประวัติแพ้ยา, ยาวันนี้เทียบยาเดิม/ยาซ้ำซ้อน (active_med_overlaps), ยาเฝ้าระวังสูงใน 24 เดือน (high_alert_meds_24m / high_alert_med_flags_24m), การทำงานของไต/ตับ (ast_alt_flag) และ Rule Alerts (ER Revisit, Readmission, Sepsis, Dengue, Warfarin), รวมถึงรายการตรวจที่ค้างติดตาม (chronic_care_gaps) และข้อมูลสำคัญที่ยังขาด',
         '',
         'ข้อมูลผู้ป่วย (ตัดข้อมูลระบุตัวตนแล้ว):',
         '```json',

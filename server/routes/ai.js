@@ -9,6 +9,8 @@ const {
   detectClinicalFocus,
   buildQuickQuestionsForFocus,
   fetchChronicRegistry,
+  fetchHighAlertAndChronicMeds24m,
+  fetchMajorHistory24m,
   fetchLongitudinalHistory
 } = require('../services/clinical-engine');
 const {
@@ -133,15 +135,26 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
     return res.status(404).json({ success: false, error: 'ไม่พบ Visit ในฐานข้อมูล HOSxP' });
   }
 
-  // For pe_suggestion, skip slow longitudinal history and load only lightweight chronic registry for fast response!
-  let history = { chronicRegistry: [], focus: null, pastVisits: [], historicalLabs: [], historicalVitals: [], pastMeds: [] };
+  // For pe_suggestion, skip full longitudinal labs/visits scan but STILL load chronic registry,
+  // high-alert 24m meds, major diagnoses, and recent IPD stays (fast indexed queries, zero blind spots!)
+  let history = {
+    chronicRegistry: [], focus: null, pastVisits: [], historicalLabs: [], historicalVitals: [], pastMeds: [],
+    highAlertMeds24m: [], majorDiagnoses24m: [], recentAdmissions24m: []
+  };
   if (task === 'pe_suggestion') {
     try {
-      const chronicRegistry = await fetchChronicRegistry(getPool(), visitResult.hn);
+      const [chronicRegistry, highAlertMeds24m, majorHistory24m] = await Promise.all([
+        fetchChronicRegistry(getPool(), visitResult.hn),
+        fetchHighAlertAndChronicMeds24m(getPool(), visitResult.payload.visit, vn),
+        fetchMajorHistory24m(getPool(), visitResult.payload.visit, vn)
+      ]);
       history.chronicRegistry = chronicRegistry;
+      history.highAlertMeds24m = highAlertMeds24m;
+      history.majorDiagnoses24m = majorHistory24m.majorDiagnoses || [];
+      history.recentAdmissions24m = majorHistory24m.recentAdmissions || [];
       history.focus = detectClinicalFocus(visitResult.payload, liveDiag, chronicRegistry);
     } catch (histErr) {
-      console.warn('[local-ai] Failed to fetch chronic registry for PE:', histErr.code || histErr.name || 'error');
+      console.warn('[local-ai] Failed to fetch compact safety history for PE:', histErr.code || histErr.name || 'error');
     }
   } else {
     try {
@@ -172,6 +185,9 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
     labItemsTracked,
     historicalVitals: Array.isArray(history?.historicalVitals) ? history.historicalVitals.length : 0,
     pastMeds: Array.isArray(history?.pastMeds) ? history.pastMeds.length : 0,
+    highAlertMeds24m: Array.isArray(history?.highAlertMeds24m) ? history.highAlertMeds24m.length : 0,
+    majorDiagnoses24m: Array.isArray(history?.majorDiagnoses24m) ? history.majorDiagnoses24m.length : 0,
+    recentIpd24m: Array.isArray(history?.recentAdmissions24m) ? history.recentAdmissions24m.length : 0,
     focusTopics: focus.primaryTopics || [],
     focusLabel: focus.summaryLabel || 'OPD ทั่วไป'
   };

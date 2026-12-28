@@ -527,7 +527,7 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
       const historyMonths = Math.min(Math.max(Math.round(Number(submitted.historyMonths) || Number(previous.historyMonths) || 12), 1), 36);
       const pastVisitsLimit = Math.min(Math.max(Math.round(Number(submitted.pastVisitsLimit) || Number(previous.pastVisitsLimit) || 10), 4), 20);
       const labsPerItemLimit = Math.min(Math.max(Math.round(Number(submitted.labsPerItemLimit) || Number(previous.labsPerItemLimit) || 4), 2), 8);
-      const medHistoryDays = Math.min(Math.max(Math.round(Number(submitted.medHistoryDays) || Number(previous.medHistoryDays) || 90), 14), 180);
+      const medHistoryDays = Math.min(Math.max(Math.round(Number(submitted.medHistoryDays) || Number(previous.medHistoryDays) || 90), 14), 365);
 
       if (submitted.enabled && (!endpoint || !model)) {
         return res.status(400).json({ success: false, error: 'กรุณาระบุทั้ง URL และชื่อโมเดลก่อนเปิดใช้งาน Local AI' });

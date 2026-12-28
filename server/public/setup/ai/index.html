@@ -153,7 +153,7 @@
         <div class="field">
           <label for="localAiMaxTokens">ความยาวคำตอบสูงสุด (Max Tokens)</label>
           <input id="localAiMaxTokens" type="number" min="200" max="2048" step="50" value="1200">
-          <div class="help">แนะนำ 1,000–1,200 tokens เพื่อให้วิเคราะห์ผลแล็บและแนวโน้มได้จบครบถ้วน</div>
+          <div class="help">แนะนำ 1,600–2,000 tokens สำหรับภาษาไทย เพื่อให้วิเคราะห์และจบครบทั้ง 4 หัวข้อ</div>
         </div>
       </div>
 
@@ -181,8 +181,8 @@
 
           <div class="field">
             <label for="localAiMedHistoryDays">กรอบประวัติยาเดิม (วัน)</label>
-            <input id="localAiMedHistoryDays" type="number" min="14" max="180" step="1" value="90">
-            <div class="help">ใช้ตรวจความซ้ำซ้อนและยาเรื้อรัง (ค่าเริ่มต้น 90 วัน)</div>
+            <input id="localAiMedHistoryDays" type="number" min="14" max="365" step="1" value="90">
+            <div class="help">ค่าเริ่มต้น 90 วัน (รองรับสูงสุด 365 วัน) · ระบบดึงยาเฝ้าระวังสูง/โรคสำคัญ/IPD ย้อนหลัง 24 เดือนให้อัตโนมัติเสมอ</div>
           </div>
         </div>
       </div>
@@ -305,7 +305,7 @@
           historyMonths: clampInt(el('localAiHistoryMonths').value, 1, 36, 12),
           pastVisitsLimit: clampInt(el('localAiPastVisitsLimit').value, 4, 20, 10),
           labsPerItemLimit: clampInt(el('localAiLabsPerItemLimit').value, 2, 8, 4),
-          medHistoryDays: clampInt(el('localAiMedHistoryDays').value, 14, 180, 90)
+          medHistoryDays: clampInt(el('localAiMedHistoryDays').value, 14, 365, 90)
         }
       };
     }
@@ -388,7 +388,7 @@
         el('localAiHistoryMonths').value = clampInt(ai.historyMonths, 1, 36, 12);
         el('localAiPastVisitsLimit').value = clampInt(ai.pastVisitsLimit, 4, 20, 10);
         el('localAiLabsPerItemLimit').value = clampInt(ai.labsPerItemLimit, 2, 8, 4);
-        el('localAiMedHistoryDays').value = clampInt(ai.medHistoryDays, 14, 180, 90);
+        el('localAiMedHistoryDays').value = clampInt(ai.medHistoryDays, 14, 365, 90);
         if (ai.hasApiKey) {
           el('localAiKeyHelp').textContent = 'มี API Key บันทึกไว้แล้ว (เว้นว่างเพื่อคงค่าเดิม)';
         }

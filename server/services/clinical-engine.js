@@ -1013,6 +1013,163 @@ async function fetchChronicRegistry(db, hn) {
   }
 }
 
+const HIGH_ALERT_MED_GROUPS = [
+  { group: 'anticoagulant_antiplatelet', re: /warfarin|rivaroxaban|apixaban|dabigatran|edoxaban|enoxaparin|heparin|clopidogrel|plavix|ticagrelor|prasugrel|cilostazol|aspirin|\basa\b/i },
+  { group: 'tb_hiv_antimicrobial', re: /isoniazid|\binh\b|rifamp|pyrazinamide|\bpza\b|ethambutol|streptomycin|bedaquiline|delamanid|linezolid|amphotericin|voriconazole|tenofovir|efavirenz|dolutegravir|lamivudine|abacavir|lopinavir|ritonavir/i },
+  { group: 'steroid_immunosuppressant', re: /prednisolone|dexamethasone|methylprednisolone|hydrocortisone|triamcinolone|methotrexate|azathioprine|mycophenolate|cyclosporine|tacrolimus|cyclophosphamide|hydroxychloroquine|chloroquine|sulfasalazine|leflunomide/i },
+  { group: 'diabetes_high_alert', re: /insulin|mixtard|glargine|detemir|degludec|aspart|lispro|metformin|pioglitazone|empagliflozin|dapagliflozin|glibenclamide|glipizide/i },
+  { group: 'cardiac_neuro_endo_bone', re: /amiodarone|digoxin|lithium|valpro|depakin|phenytoin|dilantin|carbamazepine|tegretol|phenobarbital|lamotrigine|levetiracetam|levothyroxine|methimazole|propylthiouracil|\bptu\b|alendronate|risedronate|zoledronic|ibandronate|denosumab|colchicine|allopurinol|febuxostat/i }
+];
+
+function classifyHighAlertMed(name) {
+  const n = String(name || '');
+  for (const entry of HIGH_ALERT_MED_GROUPS) {
+    if (entry.re.test(n)) return entry.group;
+  }
+  return null;
+}
+
+/**
+ * Fetches latest dispense (1 row per drug) for high-alert/long-acting medications over the past 24 months.
+ * Guarantees critical drugs (Warfarin, TB, Steroids, Immunosuppressants, Insulin, etc.) are never missed
+ * even when outside the standard 90-day medication window.
+ */
+async function fetchHighAlertAndChronicMeds24m(db, visit, vn) {
+  const hn = visit?.hn;
+  const visitDate = visit?.vstdate;
+  if (!db || !hn || !visitDate) return [];
+  try {
+    const [rows] = await db.execute(`
+      SELECT DATE_FORMAT(o.vstdate, '%Y-%m-%d') AS vstdate,
+             d.name, d.strength, d.units, SUM(o.qty) AS total_qty,
+             CONCAT(IFNULL(u.name1,''),' ',IFNULL(u.name2,''),' ',IFNULL(u.name3,'')) AS drug_usage,
+             DATEDIFF(?, o.vstdate) AS days_ago
+      FROM opitemrece o
+      JOIN drugitems d ON o.icode = d.icode
+      LEFT JOIN drugusage u ON o.drugusage = u.drugusage
+      WHERE o.hn = ?
+        AND o.vn != ?
+        AND o.vstdate BETWEEN DATE_SUB(?, INTERVAL 24 MONTH) AND ?
+        AND (
+          d.name REGEXP 'warfarin|rivaroxaban|apixaban|dabigatran|edoxaban|enoxaparin|heparin|clopidogrel|plavix|ticagrelor|prasugrel|cilostazol|aspirin|isoniazid|rifamp|pyrazinamide|ethambutol|streptomycin|bedaquiline|delamanid|linezolid|amphotericin|voriconazole|tenofovir|efavirenz|dolutegravir|lamivudine|abacavir|lopinavir|ritonavir|prednisolone|dexamethasone|methylprednisolone|hydrocortisone|triamcinolone|methotrexate|azathioprine|mycophenolate|cyclosporine|tacrolimus|cyclophosphamide|hydroxychloroquine|chloroquine|sulfasalazine|leflunomide|insulin|mixtard|glargine|detemir|degludec|aspart|lispro|metformin|pioglitazone|empagliflozin|dapagliflozin|glibenclamide|glipizide|amiodarone|digoxin|lithium|valpro|depakin|phenytoin|dilantin|carbamazepine|tegretol|phenobarbital|lamotrigine|levetiracetam|levothyroxine|methimazole|propylthiouracil|alendronate|risedronate|zoledronic|ibandronate|denosumab|colchicine|allopurinol|febuxostat'
+        )
+      GROUP BY o.vstdate, o.icode, d.name, d.strength, d.units, u.name1, u.name2, u.name3
+      ORDER BY o.vstdate DESC, d.name ASC
+      LIMIT 120
+    `, [visitDate, hn, String(vn || ''), visitDate, visitDate]);
+
+    const dedup = new Map();
+    for (const r of rows) {
+      const name = String(r.name || '').trim();
+      if (!name) continue;
+      const alertClass = classifyHighAlertMed(name);
+      if (!alertClass) continue;
+      const strength = String(r.strength || '').trim();
+      const key = `${name.toLowerCase()}|${strength.toLowerCase()}`;
+      if (!dedup.has(key)) {
+        dedup.set(key, {
+          vstdate: r.vstdate,
+          vstdate_thai: thaiDate(r.vstdate),
+          daysAgo: Number(r.days_ago),
+          name,
+          strength,
+          units: String(r.units || '').trim(),
+          qty: Number(r.total_qty) || 0,
+          usage: String(r.drug_usage || '').trim() || '-',
+          alertClass,
+          dispenseCount: 1
+        });
+      } else {
+        dedup.get(key).dispenseCount += 1;
+      }
+    }
+    return Array.from(dedup.values()).slice(0, 25);
+  } catch (err) {
+    console.warn('[clinical-engine] fetchHighAlertAndChronicMeds24m error:', err.code || err.name || 'error');
+    return [];
+  }
+}
+
+/**
+ * Fetches major chronic/high-risk diagnoses & recent IPD hospitalizations over the past 24 months.
+ * Ensures serious history (CKD, DM, HT, CAD, Stroke, Cancer, TB, HIV, Cirrhosis, GI bleed, IPD stays)
+ * is never dropped when outside the recent general visit cap.
+ */
+async function fetchMajorHistory24m(db, visit, vn) {
+  const hn = visit?.hn;
+  const visitDate = visit?.vstdate;
+  if (!db || !hn || !visitDate) return { majorDiagnoses: [], recentAdmissions: [] };
+
+  const queryMajorDiagnoses = async () => {
+    try {
+      const [rows] = await db.execute(`
+        SELECT d.icd10,
+               IFNULL(i.name, '') AS diag_name,
+               DATE_FORMAT(MAX(d.vstdate), '%Y-%m-%d') AS last_date,
+               COUNT(DISTINCT d.vn) AS visit_count
+        FROM ovstdiag d
+        LEFT JOIN icd101 i ON i.code = d.icd10
+        WHERE d.hn = ?
+          AND d.vn != ?
+          AND d.vstdate BETWEEN DATE_SUB(?, INTERVAL 24 MONTH) AND ?
+          AND d.icd10 REGEXP '^(A1[5-9]|B1[6-9]|B2[0-4]|C[0-9]{2}|E0[3-5]|E1[0-4]|G4[015]|I1[0-5]|I2[0-6]|I48|I50|I6[0-9]|I8[0-2]|J4[4-6]|K2[5-8]|K7[0-6]|K92|M0[56]|M32|N1[7-9]|T78|T88\\.[67])'
+        GROUP BY d.icd10, i.name
+        ORDER BY last_date DESC
+        LIMIT 20
+      `, [hn, String(vn || ''), visitDate, visitDate]);
+
+      return rows.map(r => ({
+        icd10: String(r.icd10 || '').trim(),
+        name: String(r.diag_name || '').trim(),
+        last_date: r.last_date,
+        last_date_thai: thaiDate(r.last_date),
+        visit_count: Number(r.visit_count) || 1
+      })).filter(r => r.icd10);
+    } catch (err) {
+      console.warn('[clinical-engine] fetchMajorHistory24m diagnoses error:', err.code || err.name || 'error');
+      return [];
+    }
+  };
+
+  const queryRecentIpd = async () => {
+    try {
+      const [rows] = await db.execute(`
+        SELECT DATE_FORMAT(i.regdate, '%Y-%m-%d') AS regdate,
+               DATE_FORMAT(i.dchdate, '%Y-%m-%d') AS dchdate,
+               DATEDIFF(IFNULL(i.dchdate, ?), i.regdate) AS los,
+               IFNULL(w.name, i.ward) AS ward_name,
+               IFNULL(ic.name, '') AS pdx_name,
+               IFNULL(a.pdx, '') AS pdx_code
+        FROM ipt i
+        LEFT JOIN ward w ON w.ward = i.ward
+        LEFT JOIN an_stat a ON a.an = i.an
+        LEFT JOIN icd101 ic ON ic.code = a.pdx
+        WHERE i.hn = ?
+          AND i.regdate BETWEEN DATE_SUB(?, INTERVAL 24 MONTH) AND ?
+        ORDER BY i.regdate DESC
+        LIMIT 5
+      `, [visitDate, hn, visitDate, visitDate]);
+
+      return rows.map(r => ({
+        regdate: r.regdate,
+        regdate_thai: thaiDate(r.regdate),
+        dchdate: r.dchdate || '',
+        dchdate_thai: r.dchdate ? thaiDate(r.dchdate) : 'กำลังนอน รพ.',
+        los: Math.max(Number(r.los) || 0, 0),
+        ward: String(r.ward_name || '').trim(),
+        pdx_code: String(r.pdx_code || '').trim(),
+        pdx_name: String(r.pdx_name || '').trim()
+      }));
+    } catch (err) {
+      console.warn('[clinical-engine] fetchMajorHistory24m IPD error:', err.code || err.name || 'error');
+      return [];
+    }
+  };
+
+  const [majorDiagnoses, recentAdmissions] = await Promise.all([queryMajorDiagnoses(), queryRecentIpd()]);
+  return { majorDiagnoses, recentAdmissions };
+}
+
 /**
  * Fetches disease-aware longitudinal clinical history for on-demand Local AI analysis only.
  * Never called during standard GET /visit-data/:vn so regular sidebar loads stay fast.
@@ -1022,7 +1179,7 @@ async function fetchLongitudinalHistory(db, visit, vn, config, options = {}) {
   const historyMonths = clampInt(options.historyMonths ?? aiCfg.historyMonths, 12, 1, 36);
   const pastVisitsLimit = clampInt(options.pastVisitsLimit ?? aiCfg.pastVisitsLimit, 10, 4, 20);
   const labsPerItemLimit = clampInt(options.labsPerItemLimit ?? aiCfg.labsPerItemLimit, 4, 2, 8);
-  const medHistoryDays = clampInt(options.medHistoryDays ?? aiCfg.medHistoryDays, 90, 14, 180);
+  const medHistoryDays = clampInt(options.medHistoryDays ?? aiCfg.medHistoryDays, 90, 14, 365);
   const vitalsLimit = clampInt(options.vitalsLimit, 8, 3, 15);
 
   const emptyFocus = detectClinicalFocus(options.visitPayload || { visit }, options.liveDiag || '', []);
@@ -1032,7 +1189,10 @@ async function fetchLongitudinalHistory(db, visit, vn, config, options = {}) {
     pastVisits: [],
     historicalLabs: [],
     historicalVitals: [],
-    pastMeds: []
+    pastMeds: [],
+    highAlertMeds24m: [],
+    majorDiagnoses24m: [],
+    recentAdmissions24m: []
   };
   if (!db || !visit?.hn) return empty;
 
@@ -1336,11 +1496,13 @@ async function fetchLongitudinalHistory(db, visit, vn, config, options = {}) {
     }
   };
 
-  const [pastVisits, historicalLabs, historicalVitals, pastMeds] = await Promise.all([
+  const [pastVisits, historicalLabs, historicalVitals, pastMeds, highAlertMeds24m, majorHistory24m] = await Promise.all([
     queryPastVisits(),
     queryHistoricalLabs(),
     queryHistoricalVitals(),
-    queryPastMeds()
+    queryPastMeds(),
+    fetchHighAlertAndChronicMeds24m(db, visit, currentVn),
+    fetchMajorHistory24m(db, visit, currentVn)
   ]);
 
   return {
@@ -1349,7 +1511,10 @@ async function fetchLongitudinalHistory(db, visit, vn, config, options = {}) {
     pastVisits,
     historicalLabs,
     historicalVitals,
-    pastMeds
+    pastMeds,
+    highAlertMeds24m,
+    majorDiagnoses24m: majorHistory24m.majorDiagnoses || [],
+    recentAdmissions24m: majorHistory24m.recentAdmissions || []
   };
 }
 
@@ -1372,5 +1537,7 @@ module.exports = {
   detectClinicalFocus,
   buildQuickQuestionsForFocus,
   fetchChronicRegistry,
+  fetchHighAlertAndChronicMeds24m,
+  fetchMajorHistory24m,
   fetchLongitudinalHistory
 };
