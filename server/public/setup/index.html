@@ -525,6 +525,11 @@
                 <div class="lab-resolved-list" data-lab-preview="creatinineLabCode"></div>
                 <div class="field-help">ใช้คำนวณ eGFR และ CrCl</div>
               </div>
+              <div class="field">
+                <label for="recentMedsDays">กรอบติดตามยาเดิม <span class="en-term">(Recent Meds Window)</span></label>
+                <input id="recentMedsDays" type="number" min="7" max="365" value="30" placeholder="30">
+                <div class="field-help">ค่าเริ่มต้น 30 วัน · ปรับเป็น 60/90/180/365 วันได้สำหรับโรคเรื้อรังที่ต้องติดตามนาน (ยังแจ้งเตือนยาซ้ำซ้อนเฉพาะช่วง ≤ 20 วันเพื่อไม่ให้รบกวน)</div>
+              </div>
 
               <div class="field full">
                 <div class="mapping-card">
@@ -776,6 +781,7 @@ function form() {
     allowRemoteSetup: el('allowRemoteSetup').checked,
     creatinineLabCode: el('creatinineLabCode').value,
     searchCharset: el('searchCharset').value,
+    recentMedsDays: Math.min(Math.max(Math.round(Number(el('recentMedsDays').value) || 30), 7), 365),
     labTrendCodes: {
       ldl: el('labCodeLdl').value,
       hct: el('labCodeHct').value,
@@ -1752,6 +1758,7 @@ async function loadSetupStatus() {
     el('passwordHelp').textContent = 'เว้นว่างไว้เพื่อคงรหัสผ่านเดิม (Leave blank to keep existing)';
     el('creatinineLabCode').value = config.schema?.creatinineLabCode || '155';
     el('searchCharset').value = config.schema?.searchCharset || 'tis620';
+    if (el('recentMedsDays')) el('recentMedsDays').value = Math.min(Math.max(Math.round(Number(config.schema?.recentMedsDays) || 30), 7), 365);
 
     const codes = config.schema?.labTrendCodes || {};
     el('labCodeLdl').value = (codes.ldl || []).join(', ');

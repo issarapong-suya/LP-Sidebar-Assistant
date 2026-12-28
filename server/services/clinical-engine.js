@@ -423,7 +423,15 @@ async function checkChronicCareGap(db, visit, screening, egfr, config) {
   return careGap;
 }
 
-async function fetchRecentMeds30d(db, visit, vn) {
+function getRecentMedsDays(config) {
+  const raw = Number(config?.schema?.recentMedsDays);
+  if (!Number.isFinite(raw) || raw <= 0) return 30;
+  return Math.min(Math.max(Math.round(raw), 7), 365);
+}
+
+async function fetchRecentMeds30d(db, visit, vn, lookbackDays = 30) {
+  const days = Math.min(Math.max(Math.round(Number(lookbackDays) || 30), 7), 365);
+  const rowLimit = days <= 30 ? 15 : (days <= 90 ? 30 : 50);
   try {
     const [recMeds] = await db.execute(`
       SELECT DATE_FORMAT(o.vstdate, '%Y-%m-%d') AS vstdate, o.icode, d.name, d.strength, d.units, SUM(o.qty) AS total_qty,
@@ -434,11 +442,11 @@ async function fetchRecentMeds30d(db, visit, vn) {
       LEFT JOIN drugusage u ON o.drugusage=u.drugusage
       WHERE o.hn = ?
         AND o.vn != ?
-        AND o.vstdate BETWEEN DATE_SUB(?, INTERVAL 30 DAY) AND DATE_SUB(?, INTERVAL 1 DAY)
+        AND o.vstdate BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND DATE_SUB(?, INTERVAL 1 DAY)
       GROUP BY o.vstdate, o.icode, d.name, d.strength, d.units, u.name1, u.name2, u.name3
       ORDER BY o.vstdate DESC, d.name ASC
-      LIMIT 15
-    `, [visit.vstdate, visit.hn, vn, visit.vstdate, visit.vstdate]);
+      LIMIT ${rowLimit}
+    `, [visit.vstdate, visit.hn, vn, visit.vstdate, days, visit.vstdate]);
     return recMeds.map(r => ({
       vstdate: r.vstdate,
       vstdate_thai: thaiDate(r.vstdate),
@@ -707,12 +715,13 @@ async function buildVisitPayload(db, vn, config) {
     }
   } catch (_) {}
 
+  const recentMedsDays = getRecentMedsDays(config);
   const [allergyInfo, erRevisit48h, readmission28d, careGap, recentMeds30d, dengueAlert] = await Promise.all([
     evaluateAllergies(db, visit.hn, patient, screening),
     checkErRevisit48h(db, visit, vn),
     checkReadmission28d(db, visit),
     checkChronicCareGap(db, visit, screening, egfr, config),
-    fetchRecentMeds30d(db, visit, vn),
+    fetchRecentMeds30d(db, visit, vn, recentMedsDays),
     evaluateDengueAlert(db, visit, vn, screening, diagnoses, labResults)
   ]);
 
@@ -745,6 +754,7 @@ async function buildVisitPayload(db, vn, config) {
       readmission28d,
       careGap,
       recentMeds30d,
+      recentMedsDays,
       sepsisAlert,
       dengueAlert,
       screening: {

@@ -17,6 +17,7 @@
   "schema": {
     "searchCharset": "tis620",
     "creatinineLabCode": "155",
+    "recentMedsDays": 30,
     "labTrendCodes": {
       "ldl": [],
       "hct": [],

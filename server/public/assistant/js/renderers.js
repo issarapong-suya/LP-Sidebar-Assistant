@@ -251,7 +251,16 @@ function renderAssistant(d, isChanged = false) {
     }
   }
 
-  // 3. แสดงรายการยาเดิมที่ได้รับในรอบ 30 วัน (ขยายแสดงไว้เลยเป็นค่าเริ่มต้น)
+  // 3. แสดงรายการยาเดิมที่ได้รับตามกรอบวันที่ตั้งค่าใน Setup (ค่าเริ่มต้น 30 วัน)
+  const recentMedsDays = Math.min(Math.max(Math.round(Number(d.recentMedsDays) || 30), 7), 365);
+  const secDrugsTitle = document.getElementById('secDrugsTitle');
+  if (secDrugsTitle) secDrugsTitle.textContent = `ความปลอดภัยด้านยา & ยาเดิม ${recentMedsDays} วัน`;
+  const recentMedsTitleText = document.getElementById('recentMedsTitleText');
+  if (recentMedsTitleText) recentMedsTitleText.textContent = `💊 ยาเดิมที่ได้รับในรอบ ${recentMedsDays} วัน`;
+  const drugSectionEmptyEl = document.getElementById('drugSectionEmpty');
+  if (drugSectionEmptyEl) {
+    drugSectionEmptyEl.textContent = `ไม่มีข้อควรระวังด้านยา และไม่พบประวัติรับยาในรอบ ${recentMedsDays} วัน`;
+  }
   const recentMedsCard = document.getElementById('recentMedsCard');
   const recentMedsCount = document.getElementById('recentMedsCount');
   const recentMedsList = document.getElementById('recentMedsList');
@@ -845,7 +854,8 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
     });
   }
 
-  // 3. Therapeutic Duplication (ยาเดิมที่ได้รับในรอบ 30 วัน)
+  // 3. Therapeutic Duplication (แจ้งเตือนเฉพาะยาที่เพิ่งรับไปไม่เกิน 20 วัน เพื่อไม่ให้เตือนรบกวนเมื่อตั้งกรอบติดตาม 60–365 วัน)
+  const dupWindowDays = Math.min(Math.max(Number(state.currentPatientData?.recentMedsDays) || 30, 7), 20);
   if (curMeds.length > 0 && past30Meds.length > 0) {
     curMeds.forEach(curr => {
       const cName = (curr.name || '').trim().toLowerCase();
@@ -857,9 +867,9 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
         return cBase.length >= 4 && cBase === pBase;
       });
 
-      if (match && match.daysAgo <= 20) {
+      if (match && match.daysAgo <= dupWindowDays) {
         warningAlerts.push({
-          tag: 'ยาซ้ำซ้อน 30 วัน',
+          tag: `ยาซ้ำซ้อน ${dupWindowDays} วัน`,
           drug: `${curr.name} ${curr.strength || ''}`,
           text: `เพิ่งได้รับไปเมื่อ <b>${escapeHtml(match.vstdate_thai)} (${match.daysAgo} วันที่แล้ว)</b> จำนวน <b>${match.qty} ${escapeHtml(match.units || 'เม็ด')}</b> อาจมียาเดิมเหลืออยู่ โปรดตรวจสอบก่อนสั่งซ้ำ`
         });

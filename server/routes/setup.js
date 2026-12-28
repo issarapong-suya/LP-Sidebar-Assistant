@@ -304,6 +304,7 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
         schema: {
           creatinineLabCode: config.schema?.creatinineLabCode || '155',
           searchCharset: config.schema?.searchCharset || 'tis620',
+          recentMedsDays: Math.min(Math.max(Math.round(Number(config.schema?.recentMedsDays) || 30), 7), 365),
           labTrendCodes: config.schema?.labTrendCodes || {}
         },
         localAi: {
@@ -635,6 +636,12 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
         schema: {
           creatinineLabCode: String(body.creatinineLabCode || old?.schema?.creatinineLabCode || '155').trim(),
           searchCharset: ['tis620', 'utf8mb4'].includes(String(body.searchCharset).toLowerCase()) ? String(body.searchCharset).toLowerCase() : (old?.schema?.searchCharset || 'tis620'),
+          recentMedsDays: (() => {
+            const raw = Number(body.recentMedsDays);
+            if (Number.isFinite(raw) && raw > 0) return Math.min(Math.max(Math.round(raw), 7), 365);
+            const prev = Number(old?.schema?.recentMedsDays);
+            return Number.isFinite(prev) && prev > 0 ? Math.min(Math.max(Math.round(prev), 7), 365) : 30;
+          })(),
           labTrendCodes: (() => {
             const submitted = body.labTrendCodes || {};
             const previous = old?.schema?.labTrendCodes || {};
