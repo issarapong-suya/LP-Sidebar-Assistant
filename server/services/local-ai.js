@@ -11,7 +11,7 @@
 
 const { detectClinicalFocus } = require('./clinical-engine');
 
-const VALID_TASKS = new Set(['summary360', 'patient_counseling', 'chat']);
+const VALID_TASKS = new Set(['summary360', 'patient_counseling', 'chat', 'pe_suggestion']);
 
 function isPrivateOrLocalHostname(hostname) {
   const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
@@ -628,6 +628,30 @@ function buildMessages(task, safeContext, options = {}) {
   const jsonPayload = JSON.stringify(safeContext, null, 2);
   const redactText = typeof options.redactor === 'function' ? options.redactor : redactFreeText;
 
+  if (task === 'pe_suggestion') {
+    return [
+      {
+        role: 'system',
+        content: [
+          'You are a concise OPD Physical Examination (PE) template assistant inside a Thai hospital.',
+          'Output ONLY a paste-ready English PE checklist/template tailored to THIS visit (CC, HPI, vital signs, diagnoses, chronic registry, and abnormal labs).',
+          'STRICT SAFETY RULES:',
+          '1. NEVER fabricate or assume unexamined findings as normal/confirmed facts. Use bracketed placeholders such as [normal / abnormal], [specify], [+/−], or [recheck] for every physical exam finding that is not explicitly recorded in the JSON.',
+          '2. Record ONLY exact vital signs/measurements present in JSON (e.g. BP, PR, RR, T, SpO2, BMI). Do NOT invent missing vitals.',
+          '3. Prioritize the 4–6 most clinically relevant organ systems for THIS patient (for example: DM/HT/CKD → General/VS recheck, Eye/Fundus, CV/JVP, Chest, Ext/Edema, DM Foot/Pulses/Monofilament; URI/cough → HEENT, Chest, Heart; Abdominal pain → Abdomen, Hydration; MSK → focused joint/neuro).',
+          '4. Keep it ultra-concise (5–8 short lines, plain text, no markdown headings, no Thai preamble, no disclaimer paragraph). Start directly with "GA:" or "VS:".'
+        ].join('\n')
+      },
+      {
+        role: 'user',
+        content: [
+          'Draft a focused, editable PE template for this exact visit (no fabricated findings):',
+          jsonPayload
+        ].join('\n\n')
+      }
+    ];
+  }
+
   if (task === 'chat') {
     const cleanQuestion = redactText(options.question || '', 500);
     const priorHistory = Array.isArray(options.history) ? options.history.slice(-8) : [];
@@ -778,6 +802,80 @@ async function testAiConnection(settings = {}) {
   }
 }
 
+function isQwen3Model(model) {
+  return /qwen3/i.test(String(model || ''));
+}
+
+/**
+ * Strips <think>...</think> reasoning blocks even when tags split across chunks.
+ */
+function createThinkTagStripper(onEmit) {
+  const OPEN_TAG = '<think>';
+  const CLOSE_TAG = '</think>';
+  let pending = '';
+  let inThink = false;
+  let trimLeadingAfterClose = false;
+
+  const partialSuffixLen = (text, tag) => {
+    const lower = text.toLowerCase();
+    const maxLen = Math.min(tag.length - 1, lower.length);
+    for (let len = maxLen; len > 0; len--) {
+      if (tag.startsWith(lower.slice(lower.length - len))) return len;
+    }
+    return 0;
+  };
+
+  const emit = (chunk) => {
+    if (!chunk) return;
+    let out = chunk;
+    if (trimLeadingAfterClose) {
+      out = out.replace(/^\s+/, '');
+      if (!out) return;
+      trimLeadingAfterClose = false;
+    }
+    if (out && typeof onEmit === 'function') onEmit(out);
+  };
+
+  return {
+    push(delta) {
+      if (!delta) return;
+      pending += String(delta);
+      while (pending.length > 0) {
+        if (inThink) {
+          const closeIdx = pending.toLowerCase().indexOf(CLOSE_TAG);
+          if (closeIdx !== -1) {
+            pending = pending.slice(closeIdx + CLOSE_TAG.length);
+            inThink = false;
+            trimLeadingAfterClose = true;
+            continue;
+          }
+          const keep = partialSuffixLen(pending, CLOSE_TAG);
+          pending = keep > 0 ? pending.slice(pending.length - keep) : '';
+          break;
+        }
+        const openIdx = pending.toLowerCase().indexOf(OPEN_TAG);
+        if (openIdx !== -1) {
+          emit(pending.slice(0, openIdx));
+          pending = pending.slice(openIdx + OPEN_TAG.length);
+          inThink = true;
+          continue;
+        }
+        const keep = partialSuffixLen(pending, OPEN_TAG);
+        const safeLen = pending.length - keep;
+        if (safeLen > 0) {
+          emit(pending.slice(0, safeLen));
+          pending = pending.slice(safeLen);
+        }
+        break;
+      }
+    },
+    flush() {
+      if (!inThink && pending) emit(pending);
+      pending = '';
+    }
+  };
+}
+
 async function streamCompletion({ config, task, safeContext, options = {}, signal, onToken }) {
   const aiCfg = getLocalAiConfig(config);
   if (!aiCfg.enabled) throw new Error('Local AI ยังไม่ได้เปิดใช้งานในหน้า Setup');
@@ -815,18 +913,41 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
   let outputChars = 0;
   let finishReason = '';
   const promptChars = JSON.stringify(messages).length;
+  const qwen3NoThink = isQwen3Model(aiCfg.model);
+  const useOllamaNative = aiCfg.engine === 'ollama' && qwen3NoThink;
+  const stripper = createThinkTagStripper((clean) => {
+    outputChars += clean.length;
+    if (typeof onToken === 'function') onToken(clean);
+  });
 
   try {
-    const response = await fetch(`${baseUrl}/v1/chat/completions`, {
+    const reqUrl = useOllamaNative ? `${baseUrl}/api/chat` : `${baseUrl}/v1/chat/completions`;
+    const reqBody = useOllamaNative
+      ? {
+          model: aiCfg.model,
+          messages,
+          think: false,
+          stream: true,
+          options: {
+            temperature: aiCfg.temperature,
+            num_predict: aiCfg.maxTokens
+          }
+        }
+      : {
+          model: aiCfg.model,
+          messages,
+          temperature: aiCfg.temperature,
+          max_tokens: aiCfg.maxTokens,
+          stream: true,
+          ...(aiCfg.engine === 'vllm' && qwen3NoThink
+            ? { chat_template_kwargs: { enable_thinking: false } }
+            : {})
+        };
+
+    const response = await fetch(reqUrl, {
       method: 'POST',
       headers: buildAuthHeaders(aiCfg.apiKey),
-      body: JSON.stringify({
-        model: aiCfg.model,
-        messages,
-        temperature: aiCfg.temperature,
-        max_tokens: aiCfg.maxTokens,
-        stream: true
-      }),
+      body: JSON.stringify(reqBody),
       signal: controller.signal
     });
 
@@ -850,9 +971,34 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
 
       for (const line of lines) {
         const trimmed = line.trim();
-        if (!trimmed || !trimmed.startsWith('data:')) continue;
+        if (!trimmed) continue;
+
+        if (useOllamaNative) {
+          try {
+            const parsed = JSON.parse(trimmed);
+            const delta = parsed?.message?.content;
+            if (typeof delta === 'string' && delta.length > 0) stripper.push(delta);
+            if (parsed?.done) {
+              finishReason = String(parsed.done_reason || 'stop');
+              stripper.flush();
+              return {
+                model: aiCfg.model,
+                latencyMs: Date.now() - startedAt,
+                promptChars,
+                outputChars,
+                finishReason
+              };
+            }
+          } catch (_) {
+            // Ignore malformed partial JSON chunks
+          }
+          continue;
+        }
+
+        if (!trimmed.startsWith('data:')) continue;
         const dataStr = trimmed.slice(5).trim();
         if (dataStr === '[DONE]') {
+          stripper.flush();
           return {
             model: aiCfg.model,
             latencyMs: Date.now() - startedAt,
@@ -865,10 +1011,7 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
           const parsed = JSON.parse(dataStr);
           const choice = parsed?.choices?.[0];
           const delta = choice?.delta?.content;
-          if (typeof delta === 'string' && delta.length > 0) {
-            outputChars += delta.length;
-            if (typeof onToken === 'function') onToken(delta);
-          }
+          if (typeof delta === 'string' && delta.length > 0) stripper.push(delta);
           if (choice?.finish_reason) finishReason = String(choice.finish_reason);
         } catch (_) {
           // Ignore malformed partial JSON chunks
@@ -876,6 +1019,7 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
       }
     }
 
+    stripper.flush();
     return {
       model: aiCfg.model,
       latencyMs: Date.now() - startedAt,
@@ -908,6 +1052,8 @@ module.exports = {
   isPrivateOrLocalHostname,
   normalizeBaseUrl,
   getLocalAiConfig,
+  isQwen3Model,
+  createThinkTagStripper,
   redactFreeText,
   buildContextRedactor,
   computeClinicalSignals,
