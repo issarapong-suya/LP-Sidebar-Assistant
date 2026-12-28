@@ -111,7 +111,9 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
 
   const auditAction = task === 'patient_counseling'
     ? 'AI_PATIENT_COUNSELING'
-    : (task === 'chat' ? 'AI_CLINICAL_QA' : 'AI_SUMMARY_360');
+    : (task === 'chat'
+        ? 'AI_CLINICAL_QA'
+        : (task === 'pe_suggestion' ? 'AI_PE_SUGGESTION' : 'AI_SUMMARY_360'));
   const session = req.assistantSession || {};
   const clientIp = requestClientIp(req);
 
@@ -131,19 +133,29 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
     return res.status(404).json({ success: false, error: 'ไม่พบ Visit ในฐานข้อมูล HOSxP' });
   }
 
-  // Fetch disease-aware longitudinal clinical history on demand (only for Local AI, never slows /visit-data)
+  // For pe_suggestion, skip slow longitudinal history and load only lightweight chronic registry for fast response!
   let history = { chronicRegistry: [], focus: null, pastVisits: [], historicalLabs: [], historicalVitals: [], pastMeds: [] };
-  try {
-    history = await fetchLongitudinalHistory(getPool(), visitResult.payload.visit, vn, config, {
-      visitPayload: visitResult.payload,
-      liveDiag,
-      historyMonths: aiCfg.historyMonths,
-      pastVisitsLimit: aiCfg.pastVisitsLimit,
-      labsPerItemLimit: aiCfg.labsPerItemLimit,
-      medHistoryDays: aiCfg.medHistoryDays
-    });
-  } catch (histErr) {
-    console.warn('[local-ai] Failed to fetch longitudinal history:', histErr.code || histErr.name || 'error');
+  if (task === 'pe_suggestion') {
+    try {
+      const chronicRegistry = await fetchChronicRegistry(getPool(), visitResult.hn);
+      history.chronicRegistry = chronicRegistry;
+      history.focus = detectClinicalFocus(visitResult.payload, liveDiag, chronicRegistry);
+    } catch (histErr) {
+      console.warn('[local-ai] Failed to fetch chronic registry for PE:', histErr.code || histErr.name || 'error');
+    }
+  } else {
+    try {
+      history = await fetchLongitudinalHistory(getPool(), visitResult.payload.visit, vn, config, {
+        visitPayload: visitResult.payload,
+        liveDiag,
+        historyMonths: aiCfg.historyMonths,
+        pastVisitsLimit: aiCfg.pastVisitsLimit,
+        labsPerItemLimit: aiCfg.labsPerItemLimit,
+        medHistoryDays: aiCfg.medHistoryDays
+      });
+    } catch (histErr) {
+      console.warn('[local-ai] Failed to fetch longitudinal history:', histErr.code || histErr.name || 'error');
+    }
   }
 
   const pastVisitsArr = Array.isArray(history?.pastVisits) ? history.pastVisits : [];

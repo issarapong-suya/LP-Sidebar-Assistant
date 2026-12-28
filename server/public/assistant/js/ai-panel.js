@@ -9,6 +9,7 @@ const MAX_QUESTION_LEN = 500;
 let aiEnabled = false;
 let aiModel = '';
 let activeController = null;
+let peController = null;
 let suggestionsController = null;
 let lastSuggestedVn = null;
 let lastPlainText = '';
@@ -38,7 +39,20 @@ function renderSafeMarkdown(rawText, streaming = false) {
       }
       continue;
     }
-    const bulletMatch = line.match(/^(?:[-*•])\s+(.*)$/);
+    const hrMatch = line.match(/^(?:---+|\*\*\*+)$/);
+    if (hrMatch) {
+      if (inList) { html.push('</ul>'); inList = false; }
+      html.push('<hr class="ai-md-hr">');
+      continue;
+    }
+    const headingMatch = line.match(/^(#{1,4})\s+(.*)$/);
+    if (headingMatch) {
+      if (inList) { html.push('</ul>'); inList = false; }
+      const level = headingMatch[1].length <= 2 ? 'h4' : 'h5';
+      html.push(`<${level} class="ai-md-heading">${formatInline(headingMatch[2])}</${level}>`);
+      continue;
+    }
+    const bulletMatch = line.match(/^(?:[-*•]|\d+\.)\s+(.*)$/);
     if (bulletMatch) {
       if (!inList) {
         html.push('<ul>');
@@ -224,6 +238,10 @@ export function resetAiPanel() {
     try { activeController.abort(); } catch (_) {}
     activeController = null;
   }
+  if (peController) {
+    try { peController.abort(); } catch (_) {}
+    peController = null;
+  }
   if (suggestionsController) {
     try { suggestionsController.abort(); } catch (_) {}
     suggestionsController = null;
@@ -235,12 +253,120 @@ export function resetAiPanel() {
   const outputWrap = document.getElementById('localAiOutputWrap');
   const outputEl = document.getElementById('localAiOutput');
   const questionInput = document.getElementById('localAiQuestionInput');
+  const peTextarea = document.getElementById('peTextarea');
+  const peAiStatus = document.getElementById('peAiStatus');
+  const btnAiPe = document.getElementById('btnAiSuggestPe');
   if (outputWrap) outputWrap.hidden = true;
   if (outputEl) outputEl.innerHTML = '';
   if (questionInput) questionInput.value = '';
+  if (peTextarea) {
+    peTextarea.dataset.aiGenerated = 'false';
+    peTextarea.value = '';
+  }
+  if (peAiStatus) { peAiStatus.textContent = ''; peAiStatus.hidden = true; peAiStatus.classList.remove('error'); }
+  if (btnAiPe) btnAiPe.disabled = false;
   clearQuickChips();
   setHistoryMetaLabel(null);
   setUiGenerating(false, '');
+}
+
+async function runPeSuggestion() {
+  if (!aiEnabled) return;
+  if (!state.currentVn) {
+    showAppNotice('กรุณาเลือกหรือรอโหลดข้อมูลผู้ป่วยก่อนร่าง PE', 'warning');
+    return;
+  }
+  if (peController) {
+    try { peController.abort(); } catch (_) {}
+  }
+  const requestVn = state.currentVn;
+  const controller = new AbortController();
+  peController = controller;
+
+  const peBox = document.getElementById('pePreviewBox');
+  const peTextarea = document.getElementById('peTextarea');
+  const peStatus = document.getElementById('peAiStatus');
+  const btnAiPe = document.getElementById('btnAiSuggestPe');
+  const setPeStatus = (msg, isError = false) => {
+    if (!peStatus) return;
+    peStatus.textContent = msg;
+    peStatus.hidden = !msg;
+    peStatus.classList.toggle('error', isError);
+  };
+
+  if (peBox) peBox.style.display = 'block';
+  if (btnAiPe) btnAiPe.disabled = true;
+  if (peTextarea) {
+    peTextarea.dataset.aiGenerated = 'true';
+    peTextarea.value = '';
+  }
+  setPeStatus('กำลังร่างโครงตรวจร่างกายเฉพาะเคสนี้...');
+
+  let text = '';
+  try {
+    const res = await fetch('/api/assistant/ai/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        vn: requestVn,
+        task: 'pe_suggestion',
+        liveDiag: state.currentLiveDiag || ''
+      }),
+      signal: controller.signal
+    });
+    if (!res.ok || !res.body) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || `HTTP ${res.status}`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (state.currentVn !== requestVn || peController !== controller) {
+        try { controller.abort(); } catch (_) {}
+        return;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() || '';
+      for (const block of blocks) {
+        let ev = 'message';
+        let dataLine = '';
+        for (const line of block.split(/\r?\n/)) {
+          if (line.startsWith('event:')) ev = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
+        }
+        if (!dataLine) continue;
+        let payload = {};
+        try { payload = JSON.parse(dataLine); } catch (_) { continue; }
+        if (ev === 'meta' && payload.model) {
+          aiModel = String(payload.model);
+          const badge = document.getElementById('localAiModelBadge');
+          if (badge) { badge.textContent = aiModel.split('/').pop().slice(0, 24); badge.title = `Local AI Model: ${aiModel}`; }
+        } else if (ev === 'token' && typeof payload.text === 'string') {
+          text += payload.text;
+          if (peTextarea) peTextarea.value = text.trimStart();
+        } else if (ev === 'done') {
+          const sec = payload.latencyMs ? `${(payload.latencyMs / 1000).toFixed(1)}s` : '';
+          setPeStatus(`ร่างเสร็จสิ้น${sec ? ` · ${sec}` : ''} — โปรดตรวจและแก้ไขช่อง [ ] ตามจริงก่อนคัดลอก`);
+        } else if (ev === 'error') {
+          throw new Error(payload.error || 'ไม่สามารถร่าง PE ได้');
+        }
+      }
+    }
+  } catch (err) {
+    if (err.name === 'AbortError') return;
+    if (peController === controller) {
+      setPeStatus(err.message || 'ไม่สามารถเชื่อมต่อ Local AI', true);
+    }
+  } finally {
+    if (peController === controller) {
+      peController = null;
+      if (btnAiPe) btnAiPe.disabled = false;
+    }
+  }
 }
 
 async function runAiTask(task, questionText = '') {
@@ -345,6 +471,14 @@ async function runAiTask(task, questionText = '') {
         try { payload = JSON.parse(dataLine); } catch (_) { continue; }
 
         if (currentEvent === 'meta') {
+          if (payload.model) {
+            aiModel = String(payload.model);
+            const badge = document.getElementById('localAiModelBadge');
+            if (badge) {
+              badge.textContent = aiModel.split('/').pop().slice(0, 24);
+              badge.title = `Local AI Model: ${aiModel}`;
+            }
+          }
           const shortModel = String(payload.model || aiModel || '').split('/').pop();
           setUiGenerating(true, `${label} (${shortModel})`);
           if (payload.historyCounts) setHistoryMetaLabel(payload.historyCounts);
@@ -447,6 +581,15 @@ export async function refreshLocalAiStatus() {
       badge.textContent = aiModel.split('/').pop().slice(0, 24);
       badge.title = `Local AI Model: ${aiModel}`;
     }
+    const btnAiPe = document.getElementById('btnAiSuggestPe');
+    if (btnAiPe) btnAiPe.hidden = !aiEnabled;
+    const peBox = document.getElementById('pePreviewBox');
+    const peTextarea = document.getElementById('peTextarea');
+    if (peBox && peTextarea) {
+      const hasContent = Boolean((peTextarea.value || '').trim());
+      if (aiEnabled && state.currentVn) peBox.style.display = 'block';
+      else if (!aiEnabled && !hasContent) peBox.style.display = 'none';
+    }
     if (aiEnabled && state.currentVn) {
       refreshAiSuggestions(state.currentVn);
     } else if (!aiEnabled) {
@@ -455,6 +598,8 @@ export async function refreshLocalAiStatus() {
   } catch (_) {
     aiEnabled = false;
     card.hidden = true;
+    const btnAiPe = document.getElementById('btnAiSuggestPe');
+    if (btnAiPe) btnAiPe.hidden = true;
     clearQuickChips();
   }
 }
@@ -468,8 +613,11 @@ function observePatientVnChanges() {
   }
   patientVnObserver = new MutationObserver(() => {
     const txt = String(vnEl.textContent || '').trim();
-    if (aiEnabled && txt && txt !== '-' && txt === state.currentVn) {
-      refreshAiSuggestions(txt);
+    if (!txt || txt === '-') return;
+    if (txt === state.currentVn) {
+      refreshLocalAiStatus().then(() => {
+        if (aiEnabled) refreshAiSuggestions(txt);
+      });
     }
   });
   patientVnObserver.observe(vnEl, { childList: true, characterData: true, subtree: true });
@@ -478,6 +626,7 @@ function observePatientVnChanges() {
 export function setupLocalAiPanel() {
   document.getElementById('btnAiSummary360')?.addEventListener('click', () => runAiTask('summary360'));
   document.getElementById('btnAiCounseling')?.addEventListener('click', () => runAiTask('patient_counseling'));
+  document.getElementById('btnAiSuggestPe')?.addEventListener('click', runPeSuggestion);
   document.getElementById('localAiChatForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const input = document.getElementById('localAiQuestionInput');

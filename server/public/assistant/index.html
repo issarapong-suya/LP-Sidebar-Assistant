@@ -339,13 +339,17 @@
         <div class="empty-state">พร้อมวิเคราะห์ยาสมุนไพรตามกลุ่มอาการ</div>
       </div>
 
-      <!-- ส่วน PE Text Preview -->
+      <!-- ส่วน PE Text Preview + On-Demand AI PE Template -->
       <div class="pe-preview-box" id="pePreviewBox" style="display: none;">
         <div class="pe-header">
           <span class="pe-title">📝 ตรวจร่างกายแนะนำ (PE)</span>
-          <button class="btn-copy-pe" id="btnCopyPe" title="คัดลอกไปวางในช่อง PE ของ HOSxP">📋 คัดลอก PE</button>
+          <div class="pe-actions">
+            <button type="button" class="btn-ai-pe" id="btnAiSuggestPe" hidden title="ให้ Local AI ร่างโครงตรวจร่างกายเฉพาะเคสนี้ (ไม่เดาผลตรวจแทนแพทย์)">✨ AI ร่าง PE</button>
+            <button type="button" class="btn-copy-pe" id="btnCopyPe" title="คัดลอกไปวางในช่อง PE ของ HOSxP">📋 คัดลอก PE</button>
+          </div>
         </div>
-        <textarea class="pe-textarea" id="peTextarea" readonly rows="3" placeholder="ข้อความตรวจร่างกายตัวอย่าง"></textarea>
+        <div class="pe-ai-status" id="peAiStatus" hidden></div>
+        <textarea class="pe-textarea" id="peTextarea" rows="5" placeholder="กด &quot;✨ AI ร่าง PE&quot; เพื่อสร้างโครงตรวจร่างกายเฉพาะเคสนี้ (แก้ไขก่อนคัดลอกได้)"></textarea>
       </div>
     </section>
 

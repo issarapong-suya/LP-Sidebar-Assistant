@@ -298,8 +298,8 @@ function renderAssistant(d, isChanged = false) {
   // ผลแล็บผิดปกติ (ส่งกลุ่มใบสั่งตรวจ d.labResults เพื่อจัดกลุ่มย่อ/ขยาย)
   const labAlertCount = renderLabAlerts(d.labResults || [], labs);
 
-  // คำเตือนยา & เสนอยาสมุนไพร
-  const herbAlertData = renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, d.recentMeds30d || []);
+  // คำเตือนยา & เสนอยาสมุนไพร (ส่ง renalData เพื่อให้เกณฑ์ eGFR/Cr ตรงกับ Toast & Card 100%)
+  const herbAlertData = renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, d.recentMeds30d || [], renalData);
 
   // วันนัด & คำนวณจำนวนเม็ดยา
   renderAppointmentAndCalc(appt);
@@ -674,7 +674,7 @@ function renderLabAlerts(labGroups, flatLabs) {
 }
 
 // ─── 4.3 คำเตือนยา & เสนอยาสมุนไพรทางเลือก (โมเดล รพ.บ้านด่านลานหอย) ───
-function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentMeds = []) {
+function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentMeds = [], renalOverride = null) {
   const drugAlertBox = document.getElementById('boxDrugAlert');
   const drugTitle = document.getElementById('drugAlertTitle');
   const drugDesc = document.getElementById('drugAlertDesc');
@@ -683,11 +683,14 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
   const peTextarea = document.getElementById('peTextarea');
   const realtimeTag = document.getElementById('herbRealtimeTag');
 
-  // ตรวจ eGFR / Cr / Potassium
-  let egfr = parseFloat(screening.egfr) || null;
-  let cr = parseFloat(screening.cr) || null;
-  const crLab = labs.find(l => /creatinine|cr\b/i.test(l.item_name || ''));
-  if (crLab) cr = parseFloat(crLab.result);
+  // ตรวจ eGFR / Cr / Potassium (ใช้ค่าคำนวณ CKD-EPI จาก renderRenalAndVitals เป็นหลัก ไม่ปล่อยหลุดเป็น null เมื่อ screening.egfr ว่าง!)
+  let egfr = parseFloat(renalOverride?.egfr ?? state.currentEgfr ?? screening.egfr) || null;
+  let cr = parseFloat(renalOverride?.cr ?? state.currentScr ?? screening.cr) || null;
+  const crLab = labs.find(l => /creatinine|\bcr\b/i.test(l.item_name || ''));
+  if (crLab) {
+    const labCr = parseFloat(crLab.result);
+    if (!Number.isNaN(labCr) && labCr > 0) cr = labCr;
+  }
 
   const kLab = labs.find(l => (/potassium|^k\b/i.test(l.item_name || '') && !/gap/i.test(l.item_name || '')));
   const kVal = kLab ? parseFloat(kLab.result) : null;
@@ -962,7 +965,12 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
       </div>
     `;
 
-    if (peBox) peBox.style.display = 'none';
+    if (peBox) {
+      const aiPeBtn = document.getElementById('btnAiSuggestPe');
+      const aiAvailable = Boolean(aiPeBtn && !aiPeBtn.hidden);
+      if (peTextarea && peTextarea.dataset.aiGenerated !== 'true') peTextarea.value = '';
+      peBox.style.display = (aiAvailable || peTextarea?.dataset.aiGenerated === 'true') ? 'block' : 'none';
+    }
 
     return {
       isOnWarfarin,
@@ -996,11 +1004,13 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
 
   // ฟังก์ชันตรวจสอบความปลอดภัยรายตัวยา (Suppression of Inappropriate/Contraindicated Herbs)
   function isHerbSafe(herbKey) {
+    const isSevereCkd = (egfr && egfr > 0 && egfr < 30) || (cr && cr >= 2.0);
+    const hasHighLiver = astVal > 100 || altVal > 100;
+    if (isSevereCkd || hasHighLiver) return false;
     if (herbKey === 'fah_talai_jone') {
       return !isPregnant && !isOnWarfarin;
     }
     if (herbKey === 'thao_wan_priang') {
-      const isSevereCkd = (egfr && egfr < 30) || (cr && cr >= 2.0);
       return !isSevereCkd && !isPregnant;
     }
     if (herbKey === 'sahastara') {
@@ -1009,11 +1019,11 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
       return !isHighBpNow && !hasHighFever && !isPregnant && !isOnWarfarin;
     }
     if (herbKey === 'khamin_chan') {
-      const hasBiliaryObstruction = /k80|k81|k82|k83|cholecyst|gallstone|biliary/i.test(allClinical);
+      const hasBiliaryObstruction = /\bk8[0-3]\b|cholecyst|gallstone|biliary/i.test(allClinical);
       return !hasBiliaryObstruction && !isPregnant && !isOnWarfarin;
     }
     if (herbKey === 'chumhet_thet') {
-      const hasBowelObstruction = /k56|ileus|bowel obstruct|ลำไส้อุดตัน/i.test(allClinical);
+      const hasBowelObstruction = /\bk56\b|\bileus\b|bowel\s*obstruct|ลำไส้อุดตัน/i.test(allClinical);
       return !hasBowelObstruction && !isPregnant;
     }
     return true;
@@ -1022,8 +1032,8 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
   const herbGroups = [];
   let suggestedPe = '';
 
-  // 1. หวัด / เจ็บคอ / ไอ / มีเสมหะ (Common Cold / URI / Cough)
-  if (/uri|common cold|cough|pharyng|หวัด|ไอ|เจ็บคอ|เสมหะ|คอแดง|j00|j02|j06|r05/i.test(allClinical)) {
+  // 1. หวัด / เจ็บคอ / ไอ / มีเสมหะ (ใช้ word boundary \b ป้องกัน uri ไปจับ urine/uric/proteinuria/albuminuria!)
+  if (/\buri\b|\bcommon\s*cold\b|\bcough\b|\bpharyng\w*\b|\btonsill\w*\b|\bsore\s*throat\b|เป็นหวัด|ไข้หวัด|คัดจมูก|น้ำมูก|เจ็บคอ|เสมหะ|คอแดง|อาการไอ|ไอแห้ง|ไอมีเสมหะ|\bไอ\s|(\bj0[0-6]\b|\br05\b)/i.test(allClinical)) {
     const coldHerbs = [
       {
         key: 'fah_talai_jone',
@@ -1065,11 +1075,11 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
   }
 
   // 2. ระบบกระดูกและกล้ามเนื้อ (Musculoskeletal / Pain / LBP / Cervicalgia / Knee OA)
-  const isNeckOrHead = /ปวดท้ายทอย|ท้ายทอย|ปวดคอ|ต้นคอ|cervical|neck|m54\.?2|บ่า|สะบัก|trapezius|tension\s*headache|g44\.?2/i.test(allClinical);
+  const isNeckOrHead = /ปวดท้ายทอย|ท้ายทอย|ปวดคอ|ต้นคอ|\bcervical\w*\b|\bneck\b|\bm54\.?2\b|บ่า|สะบัก|\btrapezius\b|tension\s*headache|\bg44\.?2\b/i.test(allClinical);
   // ป้องกันการจับคู่ผิดพลาด เช่น "ปวดหลังเท้า", "ปวดหลังมือ", "ปวดหลังเข่า", "ปวดหลังกิน/ทาน/คลอด/ผ่าตัด"
-  const isLowBack = /ปวดหลัง(?!เท้า|มือ|นิ้ว|ฝ่า|เข่า|น่อง|แขน|ขา|ข้อ|คอ|บ่า|ไหล่|หู|ใบหู|ตา|กระบอกตา|ศีรษะ|หัว|อก|หน้าอก|ลิ้นปี่|ท้อง|กระเพาะ|กิน|ทาน|รับประทาน|อาหาร|ดื่ม|คลอด|ผ่าตัด|ฉีด|ถอนฟัน|ทำแผล|จาก|ปัสสาวะ|ถ่าย|ตื่น)|ปวดบั้นเอว|ปวดเอว|ปวดสะเอว|หลังยอก|เอวยอก|low\s*back|\blbp\b|\blumbar\b|lumbago|sciatica|m54\.?5|m54\.?4|m51/i.test(allClinical);
-  const isKnee = /เข่า|knee|osteoarthr|oa\s*knee|m17/i.test(allClinical);
-  const isGeneralPain = /pain|myalgia|ปวดเมื่อย|กล้ามเนื้อ|m54|m79/i.test(allClinical);
+  const isLowBack = /ปวดหลัง(?!เท้า|มือ|นิ้ว|ฝ่า|เข่า|น่อง|แขน|ขา|ข้อ|คอ|บ่า|ไหล่|หู|ใบหู|ตา|กระบอกตา|ศีรษะ|หัว|อก|หน้าอก|ลิ้นปี่|ท้อง|กระเพาะ|กิน|ทาน|รับประทาน|อาหาร|ดื่ม|คลอด|ผ่าตัด|ฉีด|ถอนฟัน|ทำแผล|จาก|ปัสสาวะ|ถ่าย|ตื่น)|ปวดบั้นเอว|ปวดเอว|ปวดสะเอว|หลังยอก|เอวยอก|low\s*back|\blbp\b|\blumbar\b|\blumbago\b|\bsciatica\b|\bm54\.?5\b|\bm54\.?4\b|\bm51\b/i.test(allClinical);
+  const isKnee = /เข่า|\bknee\b|osteoarthr|oa\s*knee|\bm17\b/i.test(allClinical);
+  const isGeneralPain = /\bpain\b|\bmyalgia\b|ปวดเมื่อย|กล้ามเนื้อ|\bm54\b|\bm79\b/i.test(allClinical);
 
   if (isNeckOrHead || isLowBack || isKnee || isGeneralPain) {
     const painHerbs = [
@@ -1148,7 +1158,7 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
   }
 
   // 3. แน่นท้อง / ท้องอืด / กรดไหลย้อน (Dyspepsia / GERD)
-  if (/dyspepsia|gastritis|แน่นท้อง|จุกเสียด|กรดไหลย้อน|k29|k30/i.test(allClinical)) {
+  if (/\bdyspepsia\b|\bgastritis\b|แน่นท้อง|จุกเสียด|กรดไหลย้อน|\bk29\b|\bk30\b/i.test(allClinical)) {
     const giHerbs = [
       {
         key: 'khamin_chan',
@@ -1171,7 +1181,7 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
   }
 
   // 4. ท้องผูก (Constipation)
-  if (/constipat|ท้องผูก|k590/i.test(allClinical)) {
+  if (/\bconstipat\w*\b|ท้องผูก|\bk59\.?0\b/i.test(allClinical)) {
     const constipHerbs = [
       {
         key: 'chumhet_thet',
@@ -1201,7 +1211,12 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
         🌿 ไม่พบรายการยาสมุนไพรที่ตรงกับกลุ่มอาการใน Visit นี้ (หรือผู้ป่วยมีข้อห้ามใช้)
       </div>
     `;
-    if (peBox) peBox.style.display = 'none';
+    if (peBox) {
+      const aiPeBtn = document.getElementById('btnAiSuggestPe');
+      const aiAvailable = Boolean(aiPeBtn && !aiPeBtn.hidden);
+      if (peTextarea && peTextarea.dataset.aiGenerated !== 'true') peTextarea.value = '';
+      peBox.style.display = (aiAvailable || peTextarea?.dataset.aiGenerated === 'true') ? 'block' : 'none';
+    }
 
     return {
       isOnWarfarin: false,
@@ -1246,10 +1261,14 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
 
   herbContainer.innerHTML = html;
 
-  // แสดงและอัปเดต PE Text Preview
+  // แสดงและอัปเดต PE Text Preview (ไม่เขียนทับหากแพทย์ให้ AI ร่าง PE เฉพาะเคสนี้แล้ว)
   if (peBox && peTextarea) {
-    peTextarea.value = suggestedPe;
-    peBox.style.display = 'block';
+    const aiPeBtn = document.getElementById('btnAiSuggestPe');
+    const aiAvailable = Boolean(aiPeBtn && !aiPeBtn.hidden);
+    if (peTextarea.dataset.aiGenerated !== 'true') {
+      peTextarea.value = suggestedPe;
+    }
+    peBox.style.display = (suggestedPe || aiAvailable || peTextarea.dataset.aiGenerated === 'true') ? 'block' : 'none';
   }
 
   return {

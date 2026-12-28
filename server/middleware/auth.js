@@ -474,6 +474,7 @@ function apiAccessGate(req, res, next) {
     req.path.endsWith('/notify-patient') ||
     req.path.endsWith('/pair-device') ||
     req.path.endsWith('/ui-config') ||
+    req.path.endsWith('/ai/status') ||
     req.path.endsWith('/version') ||
     req.path.endsWith('/auth/login') ||
     req.path.endsWith('/auth/logout') ||
