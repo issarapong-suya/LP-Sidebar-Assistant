@@ -350,7 +350,11 @@ async function runPeSuggestion() {
           if (peTextarea) peTextarea.value = text.trimStart();
         } else if (ev === 'done') {
           const sec = payload.latencyMs ? `${(payload.latencyMs / 1000).toFixed(1)}s` : '';
-          setPeStatus(`ร่างเสร็จสิ้น${sec ? ` · ${sec}` : ''} — โปรดตรวจและแก้ไขช่อง [ ] ตามจริงก่อนคัดลอก`);
+          if (!text.trim()) {
+            setPeStatus(`AI ไม่ส่งข้อความตอบกลับ${sec ? ` (${sec})` : ''} — ลองกดอีกครั้งหรือเปลี่ยนโมเดล`, true);
+          } else {
+            setPeStatus(`ร่างเสร็จสิ้น${sec ? ` · ${sec}` : ''} — โปรดตรวจและแก้ไขช่อง [ ] ตามจริงก่อนคัดลอก`);
+          }
         } else if (ev === 'error') {
           throw new Error(payload.error || 'ไม่สามารถร่าง PE ได้');
         }
@@ -513,7 +517,12 @@ async function runAiTask(task, questionText = '') {
               ];
             }
           }
-          setUiGenerating(false, `เสร็จสิ้น${sec ? ` · ${sec}` : ''}`);
+          if (!lastPlainText.trim()) {
+            if (outputEl) outputEl.textContent = 'Local AI ไม่ส่งข้อความตอบกลับ ลองกดอีกครั้งหรือลด History Window';
+            setUiGenerating(false, `ไม่ได้รับข้อความ${sec ? ` (${sec})` : ''}`, true);
+          } else {
+            setUiGenerating(false, `เสร็จสิ้น${sec ? ` · ${sec}` : ''}`);
+          }
         } else if (currentEvent === 'error') {
           throw new Error(payload.error || 'Local AI ประมวลผลไม่สำเร็จ');
         }

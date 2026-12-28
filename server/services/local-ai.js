@@ -625,7 +625,7 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
 }
 
 function buildMessages(task, safeContext, options = {}) {
-  const jsonPayload = JSON.stringify(safeContext, null, 2);
+  const jsonPayload = JSON.stringify(safeContext);
   const redactText = typeof options.redactor === 'function' ? options.redactor : redactFreeText;
 
   if (task === 'pe_suggestion') {
@@ -876,6 +876,16 @@ function createThinkTagStripper(onEmit) {
   };
 }
 
+function buildQwen3RawPrompt(messages) {
+  const parts = [];
+  for (const m of messages) {
+    if (!m || !m.role) continue;
+    parts.push(`<|im_start|>${m.role}\n${String(m.content || '')}<|im_end|>`);
+  }
+  parts.push('<|im_start|>assistant\n<think>\n\n</think>\n\n');
+  return parts.join('\n');
+}
+
 async function streamCompletion({ config, task, safeContext, options = {}, signal, onToken }) {
   const aiCfg = getLocalAiConfig(config);
   if (!aiCfg.enabled) throw new Error('Local AI ยังไม่ได้เปิดใช้งานในหน้า Setup');
@@ -921,21 +931,19 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
   });
 
   try {
-    const reqUrl = useOllamaNative ? `${baseUrl}/api/chat` : `${baseUrl}/v1/chat/completions`;
-    // Ollama llama-server (chatml) may still emit raw reasoning on Qwen3 with think:false alone;
-    // appending an empty closed <think> assistant prefill skips straight to the final answer cleanly.
-    const ollamaMessages = useOllamaNative
-      ? [...messages, { role: 'assistant', content: '<think>\n\n</think>\n\n' }]
-      : messages;
+    // Use Ollama /api/generate with raw:true ChatML + empty closed <think> block for Qwen3
+    // (bypasses llama-server chatml template quirks, achieves full ~84 tok/s MoE speed, zero reasoning leak).
+    const reqUrl = useOllamaNative ? `${baseUrl}/api/generate` : `${baseUrl}/v1/chat/completions`;
     const reqBody = useOllamaNative
       ? {
           model: aiCfg.model,
-          messages: ollamaMessages,
-          think: false,
+          prompt: buildQwen3RawPrompt(messages),
+          raw: true,
           stream: true,
           options: {
             temperature: aiCfg.temperature,
-            num_predict: aiCfg.maxTokens
+            num_predict: aiCfg.maxTokens,
+            stop: ['<|im_end|>', '<|endoftext|>']
           }
         }
       : {
@@ -981,11 +989,19 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
         if (useOllamaNative) {
           try {
             const parsed = JSON.parse(trimmed);
-            const delta = parsed?.message?.content;
+            const delta = typeof parsed?.response === 'string'
+              ? parsed.response
+              : parsed?.message?.content;
             if (typeof delta === 'string' && delta.length > 0) stripper.push(delta);
             if (parsed?.done) {
               finishReason = String(parsed.done_reason || 'stop');
               stripper.flush();
+              if (outputChars === 0) {
+                console.warn('[local-ai] Empty output from Ollama raw generate:', {
+                  model: aiCfg.model, task, promptChars, finishReason
+                });
+                throw new Error(`Local AI (${aiCfg.model}) ไม่ส่งข้อความตอบกลับ ลองกดอีกครั้งหรือลด History Window`);
+              }
               return {
                 model: aiCfg.model,
                 latencyMs: Date.now() - startedAt,
@@ -994,7 +1010,8 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
                 finishReason
               };
             }
-          } catch (_) {
+          } catch (innerErr) {
+            if (innerErr?.message && innerErr.message.includes('ไม่ส่งข้อความตอบกลับ')) throw innerErr;
             // Ignore malformed partial JSON chunks
           }
           continue;
@@ -1025,6 +1042,10 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
     }
 
     stripper.flush();
+    if (outputChars === 0) {
+      console.warn('[local-ai] Empty output after stream end:', { model: aiCfg.model, task, promptChars, finishReason });
+      throw new Error(`Local AI (${aiCfg.model}) ไม่ส่งข้อความตอบกลับ ลองกดอีกครั้งหรือสลับโมเดล`);
+    }
     return {
       model: aiCfg.model,
       latencyMs: Date.now() - startedAt,
@@ -1059,6 +1080,7 @@ module.exports = {
   getLocalAiConfig,
   isQwen3Model,
   createThinkTagStripper,
+  buildQwen3RawPrompt,
   redactFreeText,
   buildContextRedactor,
   computeClinicalSignals,
