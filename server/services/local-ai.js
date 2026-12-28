@@ -922,10 +922,15 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
 
   try {
     const reqUrl = useOllamaNative ? `${baseUrl}/api/chat` : `${baseUrl}/v1/chat/completions`;
+    // Ollama llama-server (chatml) may still emit raw reasoning on Qwen3 with think:false alone;
+    // appending an empty closed <think> assistant prefill skips straight to the final answer cleanly.
+    const ollamaMessages = useOllamaNative
+      ? [...messages, { role: 'assistant', content: '<think>\n\n</think>\n\n' }]
+      : messages;
     const reqBody = useOllamaNative
       ? {
           model: aiCfg.model,
-          messages,
+          messages: ollamaMessages,
           think: false,
           stream: true,
           options: {
