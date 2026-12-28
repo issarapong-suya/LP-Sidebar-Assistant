@@ -417,50 +417,85 @@ function setupFloatingTooltip() {
 }
 
 
-const FONT_SCALES = [90, 100, 110, 120, 130];
+const FONT_SCALES = [85, 90, 100, 110, 120, 130];
 
-function applyFontScale(scale) {
+function applyFontScale(scale, persist = true) {
+  const numeric = Math.min(130, Math.max(85, Math.round(Number(scale) || 100)));
   FONT_SCALES.forEach(s => document.body.classList.remove(`scale-${s}`));
-  document.body.classList.add(`scale-${scale}`);
+  if (FONT_SCALES.includes(numeric)) {
+    document.body.classList.add(`scale-${numeric}`);
+    document.body.style.fontSize = '';
+  } else {
+    // Apply nearest scale class + exact font-size for custom hospital default (e.g., 95%, 105%)
+    let nearest = FONT_SCALES[0];
+    let bestDiff = Infinity;
+    for (const s of FONT_SCALES) {
+      const diff = Math.abs(s - numeric);
+      if (diff < bestDiff) { bestDiff = diff; nearest = s; }
+    }
+    document.body.classList.add(`scale-${nearest}`);
+    document.body.style.fontSize = `${(13.5 * numeric / 100).toFixed(2)}px`;
+  }
 
   const label = document.getElementById('fontScaleText');
-  if (label) label.textContent = `${scale}%`;
+  if (label) label.textContent = `${numeric}%`;
 
-  try {
-    localStorage.setItem('doc_sidebar_font_scale', String(scale));
-  } catch (e) {}
+  if (persist) {
+    try {
+      localStorage.setItem('da_font_scale', String(numeric));
+      localStorage.setItem('doc_sidebar_font_scale', String(numeric));
+    } catch (e) {}
+  }
 }
 
 function setupFontScaler() {
   const btnDown = document.getElementById('btnFontDown');
   const btnUp = document.getElementById('btnFontUp');
 
-  // โหลดค่าเดิมจาก localStorage
+  // โหลดค่าเดิมจาก localStorage (รองรับทั้ง key ใหม่และเดิม)
+  let savedScale = null;
   try {
-    const saved = parseInt(localStorage.getItem('doc_sidebar_font_scale'), 10);
-    const idx = FONT_SCALES.indexOf(saved);
-    if (idx !== -1) {
-      currentFontScaleIndex = idx;
+    const raw = localStorage.getItem('da_font_scale') ?? localStorage.getItem('doc_sidebar_font_scale');
+    const saved = parseInt(raw, 10);
+    if (Number.isFinite(saved) && saved >= 85 && saved <= 130) {
+      savedScale = saved;
+      const idx = FONT_SCALES.indexOf(saved);
+      if (idx !== -1) {
+        state.currentFontScaleIndex = idx;
+      } else {
+        let bestIdx = 0;
+        let bestDiff = Infinity;
+        FONT_SCALES.forEach((s, i) => {
+          const d = Math.abs(s - saved);
+          if (d < bestDiff) { bestDiff = d; bestIdx = i; }
+        });
+        state.currentFontScaleIndex = bestIdx;
+      }
     }
   } catch (e) {}
 
-  applyFontScale(FONT_SCALES[currentFontScaleIndex]);
+  if (savedScale !== null) {
+    applyFontScale(savedScale, false);
+  } else {
+    const fallbackScale = FONT_SCALES[state.currentFontScaleIndex] ?? 100;
+    applyFontScale(fallbackScale, false);
+  }
 
   btnDown?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (currentFontScaleIndex > 0) {
-      currentFontScaleIndex--;
-      applyFontScale(FONT_SCALES[currentFontScaleIndex]);
+    if (state.currentFontScaleIndex > 0) {
+      state.currentFontScaleIndex--;
+      applyFontScale(FONT_SCALES[state.currentFontScaleIndex], true);
     }
   });
 
   btnUp?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (currentFontScaleIndex < FONT_SCALES.length - 1) {
-      currentFontScaleIndex++;
-      applyFontScale(FONT_SCALES[currentFontScaleIndex]);
+    if (state.currentFontScaleIndex < FONT_SCALES.length - 1) {
+      state.currentFontScaleIndex++;
+      applyFontScale(FONT_SCALES[state.currentFontScaleIndex], true);
     }
   });
 }

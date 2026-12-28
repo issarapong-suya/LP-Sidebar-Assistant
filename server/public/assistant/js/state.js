@@ -43,5 +43,5 @@ export const state = {
   currentHistoryLimit: 10,
   currentHistoryTitle: '',
   currentHistorySubtitle: '',
-  currentFontScaleIndex: 1
+  currentFontScaleIndex: 2
 };

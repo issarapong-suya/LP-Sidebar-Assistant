@@ -8,6 +8,8 @@ const {
   companionSessions,
   manualSessions,
   COMPANION_SESSION_TTL_MS,
+  AVAILABLE_FONTS,
+  normalizeUiConfig,
   requestClientIp,
   requestIsSecure,
   sanitizeDeviceId,
@@ -58,6 +60,15 @@ function loginRateState(ip, now = Date.now()) {
   }
   return state;
 }
+
+router.get('/ui-config', (req, res) => {
+  const ui = normalizeUiConfig(getConfig()?.ui);
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.json({
+    ...ui,
+    availableFonts: [...AVAILABLE_FONTS]
+  });
+});
 
 router.post('/auth/login', async (req, res) => {
   const ip = requestClientIp(req);

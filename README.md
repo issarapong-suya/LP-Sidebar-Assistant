@@ -76,9 +76,16 @@ install-windows.bat
 ---
 
 ### 🔄 การอัปเดตเวอร์ชันใหม่ในอนาคต (Updating)
-เมื่อมีการปรับปรุงโค้ดหรือฟีเจอร์ใหม่ สามารถสั่งอัปเดตได้ด้วยคำสั่งเดียว:
-* **Linux:** `sudo bash update.sh`
+เมื่อมีการปรับปรุงโค้ดหรือฟีเจอร์ใหม่ สามารถสั่งอัปเดตได้ด้วยคำสั่งเดียว (สคริปต์จะตรวจจับ **branch ปัจจุบัน** โดยอัตโนมัติ):
+* **Linux:** `sudo bash update.sh` (รองรับระบุชื่อเซอร์วิสเอง เช่น `SERVICE_NAME=doctor-assistant-ai.service sudo -E bash update.sh`)
 * **Windows:** ดับเบิลคลิก `update-windows.bat`
+
+### 🧩 การรัน `feat/local-ai` คู่ขนานกับระบบหลัก (Parallel Deployment)
+หากต้องการทดลองใช้งานสาย `feat/local-ai` บนเซิร์ฟเวอร์เดียวกับที่รันระบบหลัก (`main`) อยู่แล้วบนพอร์ต `3030` หรือ `3031` ให้ติดตั้งแยกกันเพื่อไม่ให้กระทบระบบจริง:
+* **โฟลเดอร์แยก:** เช่น `/opt/doctor-assistant-ai` (แยก `config.json` และฐานข้อมูล SQLite Audit อิสระ)
+* **พอร์ตว่าง:** กำหนดพอร์ตแยก เช่น `3032` หรือ `3040` (`PORT=3032 sudo -E bash install.sh`)
+* **Systemd Service แยก:** เช่น `doctor-assistant-ai.service` (สคริปต์ `update.sh` จะตรวจจับให้อัตโนมัติเมื่อชื่อโฟลเดอร์หรือ branch มีคำว่า `ai`)
+* **Local AI เป็น Optional:** หากยังไม่เปิดใช้งาน `/setup/ai/` ระบบหลักยังคงทำงานได้ตามปกติ 100%
 
 ---
 
@@ -98,6 +105,11 @@ install-windows.bat
 3. **หน้าจอทำงานของผู้ช่วยแพทย์ (Doctor Sidebar):**
    - เข้าผ่านไอคอนพี่หมอที่ถาดระบบ (System Tray) หรือเปิด URL: `http://<SERVER_IP>:3030/assistant/`
 
+4. **หน้าตั้งค่าเพิ่มเติม (Optional Modules):**
+   - **ตั้งค่า Local AI (On-Premise):** `http://<SERVER_IP>:3030/setup/ai/`
+   - **ตั้งค่าการแสดงผล & Offline Fonts:** `http://<SERVER_IP>:3030/setup/display/`
+   - **ตรวจสอบ Audit Log:** `http://<SERVER_IP>:3030/setup/audit/`
+
 ---
 
 ## 🛡️ สถาปัตยกรรมความปลอดภัยและ PDPA (Security & Compliance)
@@ -111,6 +123,12 @@ install-windows.bat
 
 ## 📚 เอกสารคู่มือฉบับเต็ม (Documentation)
 
+* 🛠️ **[คู่มือการติดตั้งสำหรับทีม IT (IT_INSTALL_GUIDE.md)](IT_INSTALL_GUIDE.md):**  
+  ขั้นตอนติดตั้งบนเซิร์ฟเวอร์ การเปิด Firewall การตั้งค่า Database Read-Only และการรันระบบคู่ขนาน (`main` vs `feat/local-ai`)
+* 👩‍⚕️ **[คู่มือการใช้งานสำหรับแพทย์และบุคลากร (USER_MANUAL.md)](USER_MANUAL.md):**  
+  วิธีใช้งาน Companion, หน้าจอ Sidebar Doctor Assistant, การอ่านผลแจ้งเตือน และการตั้งค่าการแสดงผลส่วนตัว
+* 📊 **[สไลด์นำเสนอผู้บริหารแบบออฟไลน์ (docs/executive-presentation.html)](docs/executive-presentation.html):**  
+  เอกสารนำเสนอ 12 หน้า (HTML Offline 16:9 รองรับเต็มจอและพิมพ์เป็น PDF)
 * 📖 **[คู่มือการติดตั้งระดับ Production (PRODUCTION_DEPLOYMENT_GUIDE.md)](PRODUCTION_DEPLOYMENT_GUIDE.md):**  
   ครอบคลุมการประเมินผลกระทบต่อระบบเดิม, การตั้งค่า Reverse Proxy (Nginx/IIS), คำสั่ง SQL สร้าง User สำหรับ DBA, และรายการตรวจสอบก่อนเปิดใช้งานจริง (Readiness Checklist)
 * 🩺 **[คู่มือเกณฑ์และการตัดสินใจทางคลินิก (CLINICAL_DECISION_SUPPORT_SPEC.md)](CLINICAL_DECISION_SUPPORT_SPEC.md):**  

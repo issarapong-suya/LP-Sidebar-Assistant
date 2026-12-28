@@ -13,6 +13,7 @@ import {
   setupCopyPeButton, setupFloatingTooltip, setupFontScaler, setupFeedbackModal
 } from './ui-utils.js';
 import { setupLocalAiPanel, refreshLocalAiStatus, resetAiPanel } from './ai-panel.js';
+import { setupDisplaySettings } from './display-settings.js';
 
 // Bind global handlers used by inline HTML attributes
 window.toggleLabOrder = toggleLabOrder;
@@ -214,8 +215,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // ตั้งค่า Tooltip สไตล์ Modern Floating
   setupFloatingTooltip();
 
-  // ตั้งค่าระบบปรับขนาดตัวอักษร Font Scaler
+  // ตั้งค่าระบบปรับขนาดตัวอักษร Font Scaler และค่าการแสดงผล/ฟอนต์เริ่มต้นของโรงพยาบาล
   setupFontScaler();
+  setupDisplaySettings();
 });
 
 // ─── 2. Real-Time SSE + Backup Polling คอยตรวจว่าแพทย์เปลี่ยนคนไข้ใน HOSxP หรือไม่ ───

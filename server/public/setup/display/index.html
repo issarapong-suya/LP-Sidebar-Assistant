@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0d766d">
+  <title>ตั้งค่าการแสดงผลและฟอนต์ · Sidebar Doctor Assistant</title>
+  <link rel="icon" type="image/png" href="/doctor-icon.png">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/vendor/fonts/fonts.css">
+  <script src="/vendor/sweetalert2/sweetalert2.all.min.js"></script>
+  <style>
+    :root{font-family:'Sarabun',system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#173247;background:#f3f7fa;--green:#08796e;--muted:#64748b;--line:#e2eaf0;--surface:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;min-width:320px;min-height:100vh;background:radial-gradient(ellipse at 95% 0%,#dff3ee 0,transparent 32%),#f3f7fa}
+    button,input,select{font:inherit}
+    .topbar{height:76px;background:#fff;border-bottom:1px solid #e6edf2;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,64px);position:sticky;top:0;z-index:5}
+    .brand{display:flex;align-items:center;gap:13px}
+    .brand-logo{width:46px;height:46px;border-radius:12px;object-fit:contain;box-shadow:0 4px 12px rgba(8,121,110,0.2);flex-shrink:0}
+    .brand-title{font-size:18px;font-weight:800;line-height:1.3;color:#0f2738}
+    .brand-sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+    .top-actions{display:flex;align-items:center;gap:10px}
+    .back-link{border:1px solid #dce8ed;border-radius:10px;background:#fff;color:#31566b;text-decoration:none;padding:9px 15px;font-size:13px;font-weight:650;transition:all .15s}
+    .back-link:hover{background:#f3faf8;border-color:#a6d3cb}
+    .build-chip{border:1px solid #d7e8e7;background:#f2fbf8;color:#39756e;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:650;white-space:nowrap}
+    main{width:min(980px,100%);margin:auto;padding:24px clamp(16px,3.5vw,40px) 46px}
+    .welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:4px 4px 18px}
+    .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#69899a;font-weight:700}
+    .welcome h1{font-size:clamp(24px,2.5vw,32px);letter-spacing:-.02em;margin:5px 0;font-weight:800;color:#0f2738}
+    .welcome p{margin:0;color:var(--muted);font-size:14px}
+    .optional-pill{border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:700;white-space:nowrap}
+    .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 32px #23415b0b;padding:24px 26px}
+    .section-title{font-size:15px;font-weight:800;color:#0f2738;margin:0 0 4px}
+    .section-desc{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+    .sub-section{margin-top:22px;padding-top:20px;border-top:1px solid #edf1f4}
+    .font-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+    .font-card{border:1.5px solid #dce5eb;background:#fff;border-radius:12px;padding:12px 10px;text-align:center;cursor:pointer;transition:all .15s;color:#1e3a4c}
+    .font-card:hover{border-color:#5fafa2;background:#f5fcfa;transform:translateY(-1px)}
+    .font-card.active{border-color:#08796e;background:#f0fdfa;box-shadow:0 0 0 2px rgba(8,121,110,0.16);color:#065f56}
+    .font-card-sample{font-size:20px;font-weight:700;line-height:1.2;margin-bottom:4px}
+    .font-card-name{font-size:12px;font-weight:700;line-height:1.3}
+    .font-card-sub{font-size:10.5px;color:#64748b;margin-top:2px}
+    .preview-box{margin-top:14px;border:1.5px dashed #99f6e4;background:#f0fdfa;border-radius:14px;padding:16px 18px}
+    .preview-label{font-size:11px;font-weight:700;color:#0f766e;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .preview-text{color:#0f172a;line-height:1.55;font-size:13.5px}
+    .preview-metrics{font-weight:800;color:#0c4a6e;margin-bottom:4px}
+    .scale-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    .scale-slider{flex:1;min-width:180px;accent-color:#08796e;cursor:pointer}
+    .scale-num-wrap{display:inline-flex;align-items:center;gap:6px}
+    .scale-num{width:76px;height:40px;border:1px solid #dce5eb;border-radius:10px;padding:0 10px;text-align:center;font-weight:700;color:#0f2738}
+    .preset-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+    .preset-btn{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:650;cursor:pointer;transition:all .15s}
+    .preset-btn:hover{border-color:#5fafa2;background:#f0fdfa;color:#0f766e}
+    .preset-btn.active{border-color:#08796e;background:#08796e;color:#fff}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .field label{display:block;font-size:13px;font-weight:700;color:#334155;margin-bottom:6px}
+    .field input[type="number"]{width:100%;height:44px;border:1px solid #dce5eb;border-radius:10px;background:#fff;padding:0 13px;color:#1e3a4c;font-size:13.5px;outline:none}
+    .field input[type="number"]:focus{border-color:#5fafa2;box-shadow:0 0 0 3px #238b7b18}
+    .help{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.45}
+    .check-card{margin-top:14px;display:flex;align-items:flex-start;gap:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;cursor:pointer}
+    .check-card input{width:18px;height:18px;margin-top:2px;accent-color:#08796e;flex-shrink:0}
+    .check-card b{display:block;font-size:13.5px;color:#0f2738}
+    .check-card small{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.45}
+    .notice{margin-top:18px;padding:13px 16px;border-radius:12px;border:1px solid #bae6fd;background:#f0f9ff;color:#0c4a6e;font-size:12.5px;line-height:1.6}
+    .status-box{margin-top:16px;padding:12px 15px;border-radius:10px;font-size:13px;display:none}
+    .status-box.ok{display:block;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46}
+    .status-box.err{display:block;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}
+    .actions{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid #edf1f4;flex-wrap:wrap}
+    .btn{height:44px;border-radius:10px;padding:0 22px;font-size:13.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .15s}
+    .btn-primary{border:1px solid #08796e;background:#08796e;color:#fff}
+    .btn-primary:hover:not(:disabled){background:#065f56}
+    .btn-secondary{border:1px solid #dce5eb;background:#fff;color:#334155}
+    .btn-secondary:hover:not(:disabled){background:#f1f5f9}
+    .btn:disabled{opacity:.55;cursor:not-allowed}
+    .footnote{margin:16px 4px;color:#8b9aa8;font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    @media(max-width:780px){.font-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:680px){.form-grid{grid-template-columns:1fr}.welcome{flex-direction:column;align-items:flex-start}.build-chip{display:none}}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/doctor-icon.png" class="brand-logo" alt="Doctor Assistant Logo">
+      <div>
+        <div class="brand-title">Sidebar Doctor Assistant</div>
+        <div class="brand-sub">ตั้งค่าการแสดงผลและฟอนต์เริ่มต้น (Display &amp; Fonts)</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a class="back-link" href="/setup/">← กลับหน้าตั้งค่า</a>
+      <div class="build-chip" id="topBuildChip">PRODUCT v1</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="welcome">
+      <div>
+        <div class="eyebrow">DISPLAY &amp; TYPOGRAPHY</div>
+        <h1>การแสดงผลและแบบอักษร</h1>
+        <p>กำหนดฟอนต์เริ่มต้น ขนาดตัวอักษร และขนาดหน้าต่าง Sidebar สำหรับทุกห้องตรวจ (แพทย์ยังปรับเองรายเครื่องได้)</p>
+      </div>
+      <div class="optional-pill">📦 ใช้งานได้ Offline 100%</div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">🔤 แบบอักษรเริ่มต้นของโรงพยาบาล (Hospital Default Font)</h2>
+      <p class="section-desc">ทุกแบบอักษรถูกติดตั้งไว้ภายในเครื่อง Server แล้ว ไม่ต้องเชื่อมต่ออินเทอร์เน็ต</p>
+      <div class="font-grid" id="fontGrid" role="radiogroup" aria-label="เลือกแบบอักษรเริ่มต้น"></div>
+
+      <div class="preview-box">
+        <div class="preview-label">
+          <span>ตัวอย่างการแสดงผลจริง (Live Preview)</span>
+          <span id="previewMeta">Sarabun · 100%</span>
+        </div>
+        <div class="preview-text" id="previewText">
+          <div class="preview-metrics">HN 0001234 · eGFR 58 · BP 135/82</div>
+          <div>ผู้ป่วยมาตรวจติดตามเบาหวาน ความดันโลหิตสูง และผลแล็บการทำงานของไตประจำรอบ 3 เดือน</div>
+        </div>
+      </div>
+
+      <div class="sub-section">
+        <h2 class="section-title">🔎 ขนาดตัวอักษรเริ่มต้น (Default Font Scale)</h2>
+        <p class="section-desc">รองรับ 85%–130% (ค่าแนะนำ: 100%) แพทย์สามารถกดปุ่ม A- / A+ ในหน้า Sidebar เพื่อปรับเฉพาะเครื่องได้</p>
+        <div class="scale-row">
+          <input type="range" class="scale-slider" id="fontScaleRange" min="85" max="130" step="1" value="100" aria-label="แถบปรับขนาดตัวอักษร">
+          <div class="scale-num-wrap">
+            <input type="number" class="scale-num" id="fontScaleNum" min="85" max="130" step="1" value="100" aria-label="ขนาดตัวอักษรเป็นเปอร์เซ็นต์">
+            <span>%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-section">
+        <h2 class="section-title">🪟 ขนาดหน้าต่างเริ่มต้นของ Sidebar (Default Initial Window Size)</h2>
+        <p class="section-desc">ใช้เป็นขนาดหน้าต่างเริ่มต้นเมื่อเปิด Sidebar Doctor Assistant ผ่าน Companion</p>
+        <div class="preset-row" id="presetRow">
+          <button type="button" class="preset-btn" data-w="420" data-h="820">กะทัดรัด 420×820</button>
+          <button type="button" class="preset-btn active" data-w="480" data-h="900">มาตรฐาน 480×900</button>
+          <button type="button" class="preset-btn" data-w="600" data-h="960">กว้างสำหรับ AI 600×960</button>
+          <button type="button" class="preset-btn" data-w="custom" data-h="custom">กำหนดเอง</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="windowWidth">ความกว้างหน้าต่าง (px)</label>
+            <input type="number" id="windowWidth" min="360" max="960" step="10" value="480">
+            <div class="help">ช่วงที่รองรับ: 360–960 พิกเซล</div>
+          </div>
+          <div class="field">
+            <label for="windowHeight">ความสูงหน้าต่าง (px)</label>
+            <input type="number" id="windowHeight" min="560" max="1200" step="10" value="900">
+            <div class="help">ช่วงที่รองรับ: 560–1200 พิกเซล</div>
+          </div>
+        </div>
+
+        <label class="check-card" for="fitScreenHeight">
+          <input type="checkbox" id="fitScreenHeight" checked>
+          <span>
+            <b>เต็มความสูงหน้าจออัตโนมัติ (fitScreenHeight)</b>
+            <small>ให้หน้าต่างขยายเต็มพื้นที่แนวตั้งของหน้าจอห้องตรวจ (เว้นแถบ Taskbar) โดยใช้ค่าความกว้างด้านบนเป็นหลัก</small>
+          </span>
+        </label>
+      </div>
+
+      <div class="notice">
+        <b>ℹ️ หมายเหตุการใช้งานกับ Companion:</b> ตัวติดตั้ง Companion รุ่นใหม่จะอ่านค่าขนาดหน้าต่างเริ่มต้นจาก Server อัตโนมัติในการเปิดครั้งถัดไป หากเครื่องห้องตรวจยังใช้งาน Companion <code>.exe</code> รุ่นเดิม จะใช้ขนาดหน้าต่างเดิมจนกว่าจะอัปเดตตัว Companion (แต่ฟอนต์และขนาดตัวอักษรในหน้าเว็บจะมีผลทันที)
+      </div>
+
+      <div class="status-box" id="statusBox" role="status"></div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" id="btnResetDefaults">↩ คืนค่ามาตรฐาน</button>
+        <button type="button" class="btn btn-primary" id="btnSaveUi">💾 บันทึกการตั้งค่าการแสดงผล</button>
+      </div>
+    </section>
+
+    <div class="footnote">
+      <span>บันทึกแยกได้ทันทีโดยไม่ต้องทดสอบฐานข้อมูล HOSxP ซ้ำ</span>
+      <span>เข้าถึงได้เฉพาะเครื่อง Server หรือ HOSxP Admin ตามสิทธิ์หน้า Setup</span>
+    </div>
+  </main>
+
+  <script>
+    'use strict';
+    const FONT_META = [
+      { name: 'Sarabun', sub: 'มาตรฐานราชการ/อ่านง่าย' },
+      { name: 'Noto Sans Thai', sub: 'คมชัด ทันสมัย' },
+      { name: 'Prompt', sub: 'โค้งมน เป็นกันเอง' },
+      { name: 'IBM Plex Sans Thai', sub: 'โปร่ง ตัวเลขเด่น' },
+      { name: 'Kanit', sub: 'ชัดเจน กระชับ' }
+    ];
+    const AVAILABLE_FONTS = FONT_META.map(f => f.name);
+    const el = id => document.getElementById(id);
+
+    let selectedFont = 'Sarabun';
+
+    function clampInt(val, min, max, fallback) {
+      const n = Math.round(Number(val));
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
+    }
+
+    function showStatus(msg, isOk) {
+      const box = el('statusBox');
+      box.className = 'status-box ' + (isOk ? 'ok' : 'err');
+      box.textContent = msg;
+    }
+
+    function renderFontCards() {
+      const grid = el('fontGrid');
+      grid.replaceChildren();
+      for (const item of FONT_META) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'font-card' + (item.name === selectedFont ? ' active' : '');
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', item.name === selectedFont ? 'true' : 'false');
+        btn.dataset.font = item.name;
+        btn.style.fontFamily = `'${item.name}', system-ui, sans-serif`;
+
+        const sample = document.createElement('div');
+        sample.className = 'font-card-sample';
+        sample.textContent = 'กข 123';
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'font-card-name';
+        nameEl.textContent = item.name;
+
+        const subEl = document.createElement('div');
+        subEl.className = 'font-card-sub';
+        subEl.textContent = item.sub;
+
+        btn.append(sample, nameEl, subEl);
+        btn.addEventListener('click', () => {
+          selectedFont = item.name;
+          renderFontCards();
+          updatePreview();
+        });
+        grid.append(btn);
+      }
+    }
+
+    function updatePreview() {
+      const scale = clampInt(el('fontScaleNum').value, 85, 130, 100);
+      const preview = el('previewText');
+      const meta = el('previewMeta');
+      preview.style.fontFamily = `'${selectedFont}', system-ui, sans-serif`;
+      preview.style.fontSize = (13.5 * scale / 100).toFixed(2) + 'px';
+      meta.textContent = `${selectedFont} · ${scale}%`;
+    }
+
+    function syncPresetHighlight() {
+      const w = clampInt(el('windowWidth').value, 360, 960, 480);
+      const h = clampInt(el('windowHeight').value, 560, 1200, 900);
+      let matched = false;
+      el('presetRow').querySelectorAll('.preset-btn').forEach(btn => {
+        const bw = btn.dataset.w;
+        const bh = btn.dataset.h;
+        if (bw !== 'custom' && Number(bw) === w && Number(bh) === h) {
+          btn.classList.add('active');
+          matched = true;
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+      if (!matched) {
+        const customBtn = el('presetRow').querySelector('[data-w="custom"]');
+        if (customBtn) customBtn.classList.add('active');
+      }
+    }
+
+    function collectPayload() {
+      return {
+        ui: {
+          defaultFont: AVAILABLE_FONTS.includes(selectedFont) ? selectedFont : 'Sarabun',
+          defaultFontScale: clampInt(el('fontScaleNum').value, 85, 130, 100),
+          defaultWindowWidth: clampInt(el('windowWidth').value, 360, 960, 480),
+          defaultWindowHeight: clampInt(el('windowHeight').value, 560, 1200, 900),
+          fitScreenHeight: el('fitScreenHeight').checked
+        }
+      };
+    }
+
+    function applyUiToForm(ui) {
+      const src = ui && typeof ui === 'object' ? ui : {};
+      selectedFont = AVAILABLE_FONTS.includes(src.defaultFont) ? src.defaultFont : 'Sarabun';
+      const scale = clampInt(src.defaultFontScale, 85, 130, 100);
+      el('fontScaleRange').value = String(scale);
+      el('fontScaleNum').value = String(scale);
+      el('windowWidth').value = String(clampInt(src.defaultWindowWidth, 360, 960, 480));
+      el('windowHeight').value = String(clampInt(src.defaultWindowHeight, 560, 1200, 900));
+      el('fitScreenHeight').checked = src.fitScreenHeight !== undefined ? Boolean(src.fitScreenHeight) : true;
+      renderFontCards();
+      updatePreview();
+      syncPresetHighlight();
+    }
+
+    el('fontScaleRange').addEventListener('input', () => {
+      el('fontScaleNum').value = el('fontScaleRange').value;
+      updatePreview();
+    });
+
+    el('fontScaleNum').addEventListener('input', () => {
+      const n = Number(el('fontScaleNum').value);
+      if (Number.isFinite(n) && n >= 85 && n <= 130) {
+        el('fontScaleRange').value = String(Math.round(n));
+        updatePreview();
+      }
+    });
+
+    el('fontScaleNum').addEventListener('blur', () => {
+      const v = clampInt(el('fontScaleNum').value, 85, 130, 100);
+      el('fontScaleNum').value = String(v);
+      el('fontScaleRange').value = String(v);
+      updatePreview();
+    });
+
+    el('presetRow').querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.w === 'custom') {
+          el('windowWidth').focus();
+          syncPresetHighlight();
+          return;
+        }
+        el('windowWidth').value = btn.dataset.w;
+        el('windowHeight').value = btn.dataset.h;
+        syncPresetHighlight();
+      });
+    });
+
+    el('windowWidth').addEventListener('input', syncPresetHighlight);
+    el('windowHeight').addEventListener('input', syncPresetHighlight);
+
+    el('btnResetDefaults').addEventListener('click', () => {
+      applyUiToForm({
+        defaultFont: 'Sarabun',
+        defaultFontScale: 100,
+        defaultWindowWidth: 480,
+        defaultWindowHeight: 900,
+        fitScreenHeight: true
+      });
+      showStatus('คืนค่ามาตรฐานในแบบฟอร์มแล้ว กดบันทึกเพื่อนำไปใช้งาน', true);
+    });
+
+    el('btnSaveUi').addEventListener('click', async () => {
+      const btn = el('btnSaveUi');
+      btn.disabled = true;
+      btn.textContent = '◌ กำลังบันทึก...';
+      try {
+        const r = await fetch('/api/setup/save-ui', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(collectPayload())
+        });
+        const data = await r.json().catch(() => ({}));
+        if (r.status === 401 && data?.requireLogin) {
+          location.href = '/setup/';
+          return;
+        }
+        if (!r.ok || !data.success) throw new Error(data.error || 'บันทึกไม่สำเร็จ');
+        if (data.ui) applyUiToForm(data.ui);
+        const msg = `✅ ${data.message || 'บันทึกการตั้งค่าการแสดงผลแล้ว'} (${selectedFont} · ${el('fontScaleNum').value}% · ${el('windowWidth').value}×${el('windowHeight').value})`;
+        showStatus(msg, true);
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            toast: true, position: 'top-end', icon: 'success',
+            title: 'บันทึกการตั้งค่าการแสดงผลแล้ว', showConfirmButton: false, timer: 2400
+          });
+        }
+      } catch (err) {
+        showStatus('❌ ' + (err.message || 'บันทึกไม่สำเร็จ'), false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 บันทึกการตั้งค่าการแสดงผล';
+      }
+    });
+
+    async function loadVersion() {
+      try {
+        const r = await fetch('/api/version', { cache: 'no-store' });
+        const info = await r.json();
+        if (info?.version && info?.build) {
+          el('topBuildChip').textContent = `PRODUCT v${info.version} · BUILD ${info.build}`;
+        }
+      } catch (_) {}
+    }
+
+    async function loadStatus() {
+      try {
+        const r = await fetch('/api/setup/status', { cache: 'no-store' });
+        const data = await r.json();
+        if (data?.configured && !data.authenticated) {
+          showStatus('กรุณากลับไปเข้าสู่ระบบ HOSxP Admin ที่หน้าตั้งค่าหลักก่อนแก้ไขการตั้งค่าการแสดงผล', false);
+          return;
+        }
+        if (data?.config?.ui) {
+          applyUiToForm(data.config.ui);
+        }
+      } catch (err) {
+        showStatus('โหลดค่าการตั้งค่าไม่สำเร็จ: ' + (err.message || err), false);
+      }
+    }
+
+    renderFontCards();
+    updatePreview();
+    syncPresetHighlight();
+    loadVersion();
+    loadStatus();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LP Sidebar Doctor Assistant + Local AI — เอกสารนำเสนอผู้บริหาร</title>
+  <!-- Offline bundled Google Fonts (zero external CDN requests; relative fallback works via file:// too) -->
+  <link rel="stylesheet" href="../server/public/vendor/fonts/fonts.css">
+  <style>
+    /* Relative @font-face declarations so opening directly via file:// renders bundled Thai fonts */
+    @font-face { font-family: 'Sarabun'; font-style: normal; font-weight: 400; font-display: swap; src: url('../server/public/vendor/fonts/sarabun/sarabun-thai-400.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Sarabun'; font-style: normal; font-weight: 400; font-display: swap; src: url('../server/public/vendor/fonts/sarabun/sarabun-latin-400.woff2') format('woff2'); }
+    @font-face { font-family: 'Sarabun'; font-style: normal; font-weight: 600; font-display: swap; src: url('../server/public/vendor/fonts/sarabun/sarabun-thai-600.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Sarabun'; font-style: normal; font-weight: 600; font-display: swap; src: url('../server/public/vendor/fonts/sarabun/sarabun-latin-600.woff2') format('woff2'); }
+    @font-face { font-family: 'Sarabun'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/sarabun/sarabun-thai-700.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Sarabun'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/sarabun/sarabun-latin-700.woff2') format('woff2'); }
+    @font-face { font-family: 'Prompt'; font-style: normal; font-weight: 600; font-display: swap; src: url('../server/public/vendor/fonts/prompt/prompt-thai-600.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Prompt'; font-style: normal; font-weight: 600; font-display: swap; src: url('../server/public/vendor/fonts/prompt/prompt-latin-600.woff2') format('woff2'); }
+    @font-face { font-family: 'Prompt'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/prompt/prompt-thai-700.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Prompt'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/prompt/prompt-latin-700.woff2') format('woff2'); }
+    @font-face { font-family: 'Noto Sans Thai'; font-style: normal; font-weight: 400; font-display: swap; src: url('../server/public/vendor/fonts/noto-sans-thai/noto-sans-thai-thai-400.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Noto Sans Thai'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/noto-sans-thai/noto-sans-thai-thai-700.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 400; font-display: swap; src: url('../server/public/vendor/fonts/ibm-plex-sans-thai/ibm-plex-sans-thai-thai-400.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/ibm-plex-sans-thai/ibm-plex-sans-thai-thai-700.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Kanit'; font-style: normal; font-weight: 400; font-display: swap; src: url('../server/public/vendor/fonts/kanit/kanit-thai-400.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Kanit'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/kanit/kanit-thai-700.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+  </style>
+  <style>
+    :root {
+      --teal-950: #042f2e;
+      --teal-900: #115e59;
+      --teal-800: #0f766e;
+      --teal-700: #08796e;
+      --teal-600: #0d9488;
+      --teal-500: #14b8a6;
+      --teal-300: #5eead4;
+      --teal-200: #99f6e4;
+      --teal-100: #ccfbf1;
+      --teal-50: #f0fdfa;
+      --slate-900: #0f2738;
+      --slate-800: #1e3a4c;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-500: #64748b;
+      --slate-300: #cbd5e1;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --bg-page: #0c1f29;
+      --amber-600: #d97706;
+      --amber-50: #fffbeb;
+      --amber-200: #fde68a;
+      --rose-600: #e11d48;
+      --rose-50: #fff1f2;
+      --rose-200: #fecdd3;
+      --sky-700: #0369a1;
+      --sky-50: #f0f9ff;
+      --sky-200: #bae6fd;
+      --font-main: 'Sarabun', 'Noto Sans Thai', 'Prompt', 'IBM Plex Sans Thai', 'Segoe UI', Tahoma, sans-serif;
+      --font-head: 'Prompt', 'Sarabun', 'Noto Sans Thai', 'Segoe UI', Tahoma, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 15% 15%, #113540 0%, #091720 65%, #050f15 100%);
+      font-family: var(--font-main);
+      color: var(--slate-900);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Viewport wrapper that centers & scales the 1280x720 deck stage */
+    .deck-viewport {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 16px 64px;
+    }
+
+    .deck-stage {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      flex-shrink: 0;
+      transform-origin: center center;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(94, 234, 212, 0.16);
+      background: #ffffff;
+    }
+
+    /* Individual slide */
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 1280px;
+      height: 720px;
+      padding: 48px 60px 54px;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(ellipse at 96% 4%, rgba(153, 246, 228, 0.38) 0%, transparent 42%),
+        radial-gradient(ellipse at 4% 98%, rgba(204, 251, 241, 0.35) 0%, transparent 38%),
+        linear-gradient(180deg, #fbfeff 0%, #f4f9fa 100%);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(28px);
+      transition: opacity 0.32s ease, transform 0.32s ease, visibility 0.32s ease;
+    }
+
+    .slide.active {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(0);
+      z-index: 2;
+    }
+
+    .slide.hero {
+      background:
+        radial-gradient(circle at 86% 24%, rgba(45, 212, 191, 0.28) 0%, transparent 38%),
+        radial-gradient(circle at 12% 88%, rgba(13, 148, 136, 0.32) 0%, transparent 44%),
+        linear-gradient(135deg, #07383a 0%, #0f5f5a 52%, #0d4a57 100%);
+      color: #ffffff;
+    }
+
+    .slide.closing {
+      background:
+        radial-gradient(circle at 82% 18%, rgba(94, 234, 212, 0.25) 0%, transparent 40%),
+        linear-gradient(140deg, #063335 0%, #0f766e 60%, #115e59 100%);
+      color: #ffffff;
+    }
+
+    /* Slide Header */
+    .slide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--teal-800);
+      background: var(--teal-50);
+      border: 1px solid var(--teal-200);
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    .hero .eyebrow, .closing .eyebrow {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(153, 246, 228, 0.45);
+      color: var(--teal-100);
+    }
+
+    .slide-tag {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--slate-500);
+    }
+
+    .hero .slide-tag, .closing .slide-tag {
+      color: rgba(240, 253, 250, 0.8);
+    }
+
+    h1.hero-title {
+      font-family: var(--font-head);
+      font-size: 54px;
+      line-height: 1.16;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin-bottom: 18px;
+    }
+
+    h2.slide-title {
+      font-family: var(--font-head);
+      font-size: 36px;
+      line-height: 1.22;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-bottom: 8px;
+    }
+
+    .closing h2.slide-title { color: #ffffff; }
+
+    p.slide-sub {
+      font-size: 19px;
+      line-height: 1.48;
+      color: var(--slate-600);
+      margin-bottom: 22px;
+    }
+
+    .hero p.hero-sub {
+      font-size: 22px;
+      line-height: 1.55;
+      color: rgba(240, 253, 250, 0.9);
+      max-width: 790px;
+      margin-bottom: 30px;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    /* Footer bar inside each slide */
+    .slide-footer {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--slate-500);
+      border-top: 1px solid rgba(203, 213, 225, 0.55);
+      padding-top: 9px;
+    }
+
+    .hero .slide-footer, .closing .slide-footer {
+      color: rgba(204, 251, 241, 0.78);
+      border-top-color: rgba(153, 246, 228, 0.25);
+    }
+
+    /* Layout Helpers */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .grid-asym { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 24px; align-items: stretch; }
+    .grid-hero { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 34px; align-items: center; height: 100%; }
+
+    /* Cards */
+    .card {
+      background: #ffffff;
+      border: 1px solid #dbe7ec;
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 8px 24px rgba(15, 39, 56, 0.045);
+    }
+
+    .card.teal {
+      background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 78%);
+      border-color: var(--teal-200);
+    }
+
+    .card.warn {
+      background: linear-gradient(180deg, #fffbeb 0%, #ffffff 78%);
+      border-color: var(--amber-200);
+    }
+
+    .card.danger {
+      background: linear-gradient(180deg, #fff1f2 0%, #ffffff 78%);
+      border-color: var(--rose-200);
+    }
+
+    .card.sky {
+      background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 78%);
+      border-color: var(--sky-200);
+    }
+
+    .card.dark-glass {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(153, 246, 228, 0.32);
+      border-radius: 18px;
+      padding: 22px;
+      color: #ffffff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+    }
+
+    .card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      background: var(--teal-50);
+      border: 1px solid var(--teal-200);
+      margin-bottom: 12px;
+    }
+
+    .card.warn .card-icon { background: var(--amber-50); border-color: var(--amber-200); }
+    .card.danger .card-icon { background: var(--rose-50); border-color: var(--rose-200); }
+    .card.sky .card-icon { background: var(--sky-50); border-color: var(--sky-200); }
+
+    .card h3 {
+      font-family: var(--font-head);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+
+    .dark-glass h3 { color: #ffffff; }
+
+    .card p, .card li {
+      font-size: 15.5px;
+      line-height: 1.54;
+      color: var(--slate-700);
+    }
+
+    .dark-glass p, .dark-glass li { color: rgba(240, 253, 250, 0.9); }
+
+    ul.clean-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    ul.clean-list li {
+      position: relative;
+      padding-left: 22px;
+    }
+
+    ul.clean-list li::before {
+      content: "•";
+      position: absolute;
+      left: 6px;
+      top: 0;
+      color: var(--teal-600);
+      font-weight: 900;
+    }
+
+    .dark-glass ul.clean-list li::before { color: var(--teal-300); }
+
+    /* Pills & Metrics */
+    .pill-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--teal-50);
+      color: var(--teal-800);
+      border: 1px solid var(--teal-200);
+    }
+
+    .hero .pill {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(153, 246, 228, 0.42);
+      color: #f0fdfa;
+    }
+
+    .kpi-value {
+      font-family: var(--font-head);
+      font-size: 38px;
+      font-weight: 700;
+      color: var(--teal-800);
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+
+    .kpi-value.light { color: var(--teal-200); }
+
+    .kpi-label {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-bottom: 4px;
+    }
+
+    /* Callout Banner */
+    .callout {
+      margin-top: 16px;
+      padding: 13px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--teal-200);
+      background: var(--teal-50);
+      color: var(--teal-900);
+      font-size: 15px;
+      line-height: 1.5;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .callout.sky {
+      border-color: var(--sky-200);
+      background: var(--sky-50);
+      color: var(--sky-700);
+    }
+
+    .callout strong { color: var(--slate-900); }
+
+    /* Architecture Diagram Boxes */
+    .arch-row {
+      display: grid;
+      grid-template-columns: 1fr 48px 1.2fr 48px 1fr;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .arch-arrow {
+      text-align: center;
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--teal-600);
+    }
+
+    .arch-box {
+      background: #ffffff;
+      border: 1.5px solid var(--slate-300);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+
+    .arch-box.prod { border-color: var(--sky-700); background: #f8fcff; }
+    .arch-box.ai { border-color: var(--teal-700); background: #f0fdfa; }
+
+    .arch-badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      background: var(--slate-100);
+      color: var(--slate-700);
+    }
+
+    .arch-box.prod .arch-badge { background: #e0f2fe; color: var(--sky-700); }
+    .arch-box.ai .arch-badge { background: var(--teal-100); color: var(--teal-900); }
+
+    .code-chip {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 600;
+      background: #eef6f6;
+      color: var(--teal-900);
+      border: 1px solid #cce3e0;
+      border-radius: 6px;
+      padding: 2px 7px;
+    }
+
+    /* Comparison Table */
+    table.clean-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #ffffff;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #dbe7ec;
+      font-size: 15px;
+    }
+
+    table.clean-table th {
+      background: var(--teal-800);
+      color: #ffffff;
+      text-align: left;
+      padding: 12px 16px;
+      font-family: var(--font-head);
+      font-weight: 600;
+      font-size: 14.5px;
+    }
+
+    table.clean-table td {
+      padding: 11px 16px;
+      border-bottom: 1px solid #e7eff3;
+      color: var(--slate-700);
+      line-height: 1.42;
+      vertical-align: top;
+    }
+
+    table.clean-table tr:last-child td { border-bottom: none; }
+    table.clean-table tr:nth-child(even) td { background: #f8fbfc; }
+
+    /* Phase timeline */
+    .phase-card {
+      background: #ffffff;
+      border: 1px solid #dbe7ec;
+      border-top: 6px solid var(--teal-600);
+      border-radius: 16px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(15, 39, 56, 0.045);
+    }
+
+    .phase-card.p2 { border-top-color: #0284c7; }
+    .phase-card.p3 { border-top-color: #0f766e; }
+
+    .phase-num {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--teal-800);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .phase-card.p2 .phase-num { color: var(--sky-700); }
+
+    /* Font Preview Swatch */
+    .font-swatch {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 13px;
+      border: 1px solid #e0eaee;
+      border-radius: 10px;
+      background: #f9fcfc;
+      font-size: 14.5px;
+    }
+
+    .font-swatch + .font-swatch { margin-top: 8px; }
+
+    .font-name {
+      font-weight: 700;
+      color: var(--teal-900);
+    }
+
+    /* Bottom Presenter Control Bar */
+    .controls-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 52px;
+      background: rgba(6, 22, 30, 0.92);
+      border-top: 1px solid rgba(94, 234, 212, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      color: #e2f5f2;
+      z-index: 40;
+      gap: 14px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      border: 1px solid rgba(153, 246, 228, 0.3);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f0fdfa;
+      border-radius: 8px;
+      height: 34px;
+      padding: 0 12px;
+      font-family: var(--font-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      background: rgba(20, 184, 166, 0.35);
+      border-color: rgba(153, 246, 228, 0.65);
+    }
+
+    .ctrl-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .ctrl-counter {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--teal-200);
+      min-width: 68px;
+      text-align: center;
+    }
+
+    .progress-wrap {
+      flex: 1;
+      max-width: 420px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 8.33%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #2dd4bf 0%, #0d9488 100%);
+      transition: width 0.25s ease;
+    }
+
+    .ctrl-hint {
+      font-size: 12px;
+      color: rgba(226, 245, 242, 0.68);
+      white-space: nowrap;
+    }
+
+    /* Slide Overview / Thumbnail Drawer */
+    .overview-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 18, 25, 0.9);
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      padding: 28px 34px;
+      overflow-y: auto;
+    }
+
+    .overview-overlay.open { display: flex; }
+
+    .overview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #f0fdfa;
+      margin-bottom: 20px;
+    }
+
+    .overview-head h3 {
+      font-family: var(--font-head);
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .thumb-card {
+      text-align: left;
+      border: 1.5px solid rgba(153, 246, 228, 0.28);
+      background: rgba(12, 42, 50, 0.92);
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: #f0fdfa;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s, background 0.15s;
+      font-family: var(--font-main);
+    }
+
+    .thumb-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--teal-300);
+      background: rgba(15, 118, 110, 0.42);
+    }
+
+    .thumb-card.current {
+      border-color: var(--teal-300);
+      background: rgba(15, 118, 110, 0.6);
+      box-shadow: 0 0 0 2px rgba(94, 234, 212, 0.28);
+    }
+
+    .thumb-num {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--teal-300);
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+
+    .thumb-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    /* Fullscreen hides extra padding slightly */
+    @media (max-width: 780px) {
+      .ctrl-hint { display: none; }
+      .progress-wrap { max-width: 140px; }
+    }
+
+    /* Print / PDF Export: 1 slide per landscape 16:9 page */
+    @media print {
+      @page {
+        size: 1280px 720px;
+        margin: 0;
+      }
+      html, body {
+        width: 1280px;
+        height: auto;
+        overflow: visible;
+        background: #ffffff !important;
+      }
+      .controls-bar, .overview-overlay { display: none !important; }
+      .deck-viewport {
+        position: static;
+        display: block;
+        padding: 0;
+      }
+      .deck-stage {
+        width: 1280px;
+        height: auto;
+        transform: none !important;
+        box-shadow: none;
+        border-radius: 0;
+        overflow: visible;
+      }
+      .slide {
+        position: relative !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+        page-break-after: always;
+        break-after: page;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .slide:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <main class="deck-stage" id="deckStage">
+
+      <!-- SLIDE 1: Title / Vision -->
+      <section class="slide hero active" data-title="วิสัยทัศน์: ผู้ช่วยแพทย์ HOSxP + Local AI">
+        <div class="slide-top">
+          <span class="eyebrow">EXECUTIVE PROPOSAL · OFFLINE DECK</span>
+          <span class="slide-tag">Branch: feat/local-ai · On-Premise Hospital AI</span>
+        </div>
+        <div class="slide-body">
+          <div class="grid-hero">
+            <div>
+              <h1 class="hero-title">LP Sidebar Doctor Assistant<br>ยกระดับด้วย Local AI</h1>
+              <p class="hero-sub">
+                ผู้ช่วยแพทย์ข้างโต๊ะตรวจ HOSxP แบบ <strong>อ่านอย่างเดียว 100%</strong> สู่ยุค AI วิเคราะห์ข้อมูลย้อนหลังแบบองค์รวม ทำงานเฉพาะภายในเครือข่าย LAN โรงพยาบาล เพื่อความปลอดภัยของข้อมูลผู้ป่วยสูงสุด
+              </p>
+              <div class="pill-row">
+                <span class="pill">🛡️ Zero-Write HOSxP</span>
+                <span class="pill">🔒 100% On-Premise LAN</span>
+                <span class="pill">🩺 PDPA Ready</span>
+                <span class="pill">⚡ ไม่กระทบระบบเดิม</span>
+              </div>
+            </div>
+            <div class="card dark-glass">
+              <div style="font-size:13px;font-weight:700;color:#99f6e4;letter-spacing:.08em;margin-bottom:14px;">HIGHLIGHTS</div>
+              <div style="display:grid;gap:16px;">
+                <div>
+                  <div class="kpi-value light">360°</div>
+                  <div style="font-size:15px;color:#e2f5f2;">สรุปภาพรวมผู้ป่วยตรงโรค พร้อมเชื่อมโยงแล็บและยาเดิม</div>
+                </div>
+                <div style="height:1px;background:rgba(153,246,228,.22);"></div>
+                <div>
+                  <div class="kpi-value light">0 Byte</div>
+                  <div style="font-size:15px;color:#e2f5f2;">ข้อมูลระบุตัวตนผู้ป่วย (PII) ส่งออกนอกโรงพยาบาล</div>
+                </div>
+                <div style="height:1px;background:rgba(153,246,228,.22);"></div>
+                <div>
+                  <div class="kpi-value light">Parallel</div>
+                  <div style="font-size:15px;color:#e2f5f2;">ติดตั้งคู่ขนานกับระบบหลัก คนละโฟลเดอร์ พอร์ต และเซอร์วิส</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>Sidebar Doctor Assistant · เอกสารนำเสนอผู้บริหารและคณะกรรมการ</span>
+          <span>01 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: Clinical Pain Points -->
+      <section class="slide" data-title="ปัญหาหน้างานในห้องตรวจ">
+        <div class="slide-top">
+          <span class="eyebrow">01 · CLINICAL CHALLENGES</span>
+          <span class="slide-tag">บริบทห้องตรวจ OPD / NCD</span>
+        </div>
+        <h2 class="slide-title">ปัญหาหน้างานในห้องตรวจแพทย์</h2>
+        <p class="slide-sub">ปริมาณผู้ป่วยหนาแน่นและข้อมูลกระจายหลายแท็บ เพิ่มภาระการตัดสินใจและลดเวลาสนทนากับผู้ป่วย</p>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="card danger">
+              <div class="card-icon">🗂️</div>
+              <h3>ข้อมูลกระจายหลายหน้าจอใน HOSxP</h3>
+              <p>แพทย์ต้องคลิกสลับดูผลแล็บ ยาเดิม ประวัติการนอน รพ. สัญญาณชีพย้อนหลัง และคลินิกโรคเรื้อรังหลายครั้งต่อผู้ป่วยหนึ่งราย</p>
+            </div>
+            <div class="card warn">
+              <div class="card-icon">📈</div>
+              <h3>ติดตามแนวโน้มแล็บย้อนหลังใช้เวลานาน</h3>
+              <p>การเทียบค่า Cr/eGFR, HbA1c, LDL, uACR หรือ Platelets ย้อนหลัง 6–12 เดือน ต้องไล่เปิดทีละใบสั่งตรวจ เสี่ยงพลาดสัญญาณเสื่อมถอยระยะแรก</p>
+            </div>
+            <div class="card sky">
+              <div class="card-icon">💊</div>
+              <h3>ความเสี่ยงด้านยาและ Care Gap</h3>
+              <p>การปรับขนาดยาตามการทำงานของไต (eGFR/CrCl) ยาซ้ำซ้อน และรายการตรวจตกหล่นในผู้ป่วยเบาหวาน–ความดันต้องอาศัยการตรวจสอบซ้ำทุกครั้ง</p>
+            </div>
+            <div class="card teal">
+              <div class="card-icon">⏱️</div>
+              <h3>ภาระสื่อสารคำแนะนำให้ผู้ป่วย</h3>
+              <p>ภายใต้เวลาตรวจจำกัด การสรุปคำแนะนำการดูแลตนเองเฉพาะบุคคล (สัญญาณอันตราย อาหาร ยา และวันนัด) ให้เข้าใจง่ายทำได้ไม่เต็มที่</p>
+            </div>
+          </div>
+          <div class="callout sky">
+            <span style="font-size:20px;">💡</span>
+            <div><strong>เป้าหมายของโครงการ:</strong> ลดเวลาค้นข้อมูลและสรุปภาพรวมทางคลินิก เพื่อให้แพทย์มีเวลามากขึ้นในการวินิจฉัยและดูแลผู้ป่วยตรงหน้า</div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>02 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: Existing System Strengths -->
+      <section class="slide" data-title="ภาพรวม Sidebar Doctor Assistant (จุดเด่นระบบเดิม)">
+        <div class="slide-top">
+          <span class="eyebrow">02 · PROVEN FOUNDATION</span>
+          <span class="slide-tag">โครงสร้างพื้นฐานที่มีอยู่แล้วบน main</span>
+        </div>
+        <h2 class="slide-title">จุดเด่นระบบเดิม: Sidebar Doctor Assistant</h2>
+        <p class="slide-sub">ทำงานคู่ขนานข้างหน้าจอ HOSxP อย่างปลอดภัย ไม่เขียนทับฐานข้อมูล และผ่านการออกแบบเพื่อโรงพยาบาล</p>
+        <div class="slide-body">
+          <div class="grid-3">
+            <div class="card teal">
+              <div class="card-icon">🛡️</div>
+              <h3>Zero-Write 100%</h3>
+              <p>เชื่อมต่อฐานข้อมูล HOSxP ด้วยบัญชี <strong>SELECT-Only</strong> เท่านั้น ไม่มีคำสั่งแก้ไข เพิ่ม หรือลบข้อมูลและตารางใดๆ ในระบบเดิม</p>
+            </div>
+            <div class="card teal">
+              <div class="card-icon">🩺</div>
+              <h3>Zero-Touch Companion</h3>
+              <p>ตรวจจับ HN/VN จากหน้าต่าง HOSxP อัตโนมัติ แสดงข้อมูลทันทีโดยแพทย์ไม่ต้องพิมพ์ค้นหาซ้ำ พร้อมเมนูคลิกขวาใช้งานง่าย</p>
+            </div>
+            <div class="card teal">
+              <div class="card-icon">🧮</div>
+              <h3>คำนวณไตแม่นยำ</h3>
+              <p>คำนวณ <strong>eGFR (CKD-EPI 2021)</strong> และ <strong>CrCl (Cockcroft-Gault)</strong> อัตโนมัติ พร้อมแบ่งระยะ CKD และเตือนการปรับขนาดยาไต</p>
+            </div>
+            <div class="card">
+              <div class="card-icon">⚠️</div>
+              <h3>เฝ้าระวังความปลอดภัยยา</h3>
+              <p>แจ้งเตือนประวัติแพ้ยา, Drug-Drug Interaction, ยาซ้ำซ้อน และเกณฑ์ Warfarin / ยาความเสี่ยงสูงแบบทันท่วงที</p>
+            </div>
+            <div class="card">
+              <div class="card-icon">📋</div>
+              <h3>Chronic Care Gap</h3>
+              <p>ติดตามสิ่งตกค้างโรคเรื้อรัง DM/HT/CKD เช่น HbA1c, LDL, Creatinine, uACR (พร้อม UA Protein Fallback) และ Potassium</p>
+            </div>
+            <div class="card">
+              <div class="card-icon">🚨</div>
+              <h3>Critical &amp; Lab Trends</h3>
+              <p>คัดกรองสัญญาณเตือนภาวะวิกฤต (Sepsis / Dengue), กราฟแล็บย้อนหลัง, แยกสีผล Critical / Abnormal / Watch / Normal ชัดเจน</p>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>03 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: Why Local AI On-Premise -->
+      <section class="slide" data-title="ยกระดับด้วย Local AI On-Premise">
+        <div class="slide-top">
+          <span class="eyebrow">03 · WHY ON-PREMISE LOCAL AI</span>
+          <span class="slide-tag">เปรียบเทียบทางเลือก AI สำหรับโรงพยาบาล</span>
+        </div>
+        <h2 class="slide-title">ทำไมต้องยกระดับด้วย Local AI ภายในโรงพยาบาล</h2>
+        <p class="slide-sub">เชื่อมโยงความฉลาดของ LLM รุ่นใหม่ เข้ากับข้อกำหนดด้านความลับทางการแพทย์และงบประมาณระยะยาว</p>
+        <div class="slide-body">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th style="width:24%;">ประเด็นพิจารณา</th>
+                <th style="width:38%;">Cloud AI ภายนอก</th>
+                <th style="width:38%;">Local AI On-Premise (ที่เลือกใช้)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>ความเป็นส่วนตัวข้อมูล (PDPA)</strong></td>
+                <td>ข้อมูลผู้ป่วยต้องส่งออกนอกโรงพยาบาลไปยังเซิร์ฟเวอร์ผู้ให้บริการต่างประเทศ</td>
+                <td><strong>ประมวลผลเฉพาะใน LAN โรงพยาบาล 100%</strong> ไม่ส่งข้อมูลออกอินเทอร์เน็ต</td>
+              </tr>
+              <tr>
+                <td><strong>ค่าใช้จ่ายระยะยาว</strong></td>
+                <td>คิดค่า API ตามจำนวน Token / เดือน เพิ่มขึ้นต่อเนื่องตามปริมาณผู้ป่วย</td>
+                <td><strong>ลงทุนฮาร์ดแวร์ครั้งเดียว</strong> ไม่มีค่าสมาชิกหรือค่า Token รายเดือน</td>
+              </tr>
+              <tr>
+                <td><strong>ความต่อเนื่องเมื่อเน็ตล่ม</strong></td>
+                <td>หยุดทำงานทันทีเมื่ออินเทอร์เน็ตโรงพยาบาลมีปัญหาหรือ API ขัดข้อง</td>
+                <td><strong>ใช้งานได้ต่อเนื่องแม้ออฟไลน์</strong> และปิดเปิดเป็น Optional Module ได้</td>
+              </tr>
+              <tr>
+                <td><strong>การควบคุมโมเดลและ Audit</strong></td>
+                <td>ขึ้นกับนโยบายการอัปเดตและเก็บ Log ของผู้ให้บริการภายนอก</td>
+                <td><strong>รพ. ควบคุมเวอร์ชันโมเดลและ Audit Log เอง</strong> ผ่านหน้า <code>/setup/ai/</code></td>
+              </tr>
+              <tr>
+                <td><strong>การเชื่อมต่อ HOSxP</strong></td>
+                <td>ต้องทำ Gateway ภายนอกและควบคุมสิทธิ์ซับซ้อน</td>
+                <td><strong>ดึงข้อมูลแบบ On-Demand</strong> เฉพาะเมื่อแพทย์กดสั่ง และตัด PII ก่อนส่งโมเดล</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="callout">
+            <span style="font-size:20px;">🧩</span>
+            <div><strong>ออกแบบเป็น Optional Add-on:</strong> โรงพยาบาลที่ยังไม่พร้อมด้านเครื่อง AI ยังคงใช้งาน Sidebar ระบบหลักได้ครบทุกฟีเจอร์โดยไม่ติดขัด</div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>04 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: New AI Features -->
+      <section class="slide" data-title="ฟีเจอร์ AI ใหม่ทั้ง 4 มิติ">
+        <div class="slide-top">
+          <span class="eyebrow">04 · NEW AI CAPABILITIES</span>
+          <span class="slide-tag">Longitudinal &amp; Disease-Aware Intelligence</span>
+        </div>
+        <h2 class="slide-title">ฟีเจอร์ Local AI ใหม่: วิเคราะห์ลึกกว่าเดิม 4 มิติ</h2>
+        <p class="slide-sub">ไม่ใช่แค่สรุปข้อความวันเดียว แต่เชื่อมโยงประวัติโรคเรื้อรัง ผลแล็บย้อนหลัง และสัญญาณชีพเป็นภาพเดียวกัน</p>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="card teal">
+              <div class="card-icon">🎯</div>
+              <h3>1. สรุปทางคลินิก 360° ตรงโรค</h3>
+              <ul class="clean-list">
+                <li>รวมอาการสำคัญวันนี้ + <strong>Chronic Registry</strong> (DM/HT/CKD ฯลฯ) + ICD-10 ย้อนหลัง</li>
+                <li>แยกชัดเจนระหว่างผล <strong>CRITICAL</strong> กับ <strong>ABNORMAL</strong> เพื่อลดการเตือนเกินจำเป็น</li>
+                <li>สรุปภาษาไทยกระชับ ~250–350 คำ อ่านจบในหน้าจอข้างเดียว</li>
+              </ul>
+            </div>
+            <div class="card sky">
+              <div class="card-icon">📊</div>
+              <h3>2. วิเคราะห์แล็บย้อนหลัง &amp; สัญญาณชีพ</h3>
+              <ul class="clean-list">
+                <li>จัดกลุ่ม <strong>Per-Item Lab Trends</strong> ดูแนวโน้ม Cr/eGFR, HbA1c, LDL, CBC เทียบอดีต</li>
+                <li>ใช้ <strong>Precomputed Signals</strong> คำนวณความเปลี่ยนแปลงสำคัญก่อนส่งเข้าโมเดล</li>
+                <li>แสดงจำนวนบริบทที่ใช้จริง เช่น Visit ย้อนหลัง · แล็บ · สัญญาณชีพ · ยาเดิม</li>
+              </ul>
+            </div>
+            <div class="card">
+              <div class="card-icon">📝</div>
+              <h3>3. ร่างคำแนะนำผู้ป่วยเฉพาะบุคคล</h3>
+              <ul class="clean-list">
+                <li>สร้างคำแนะนำภาษาเข้าใจง่าย สอดคล้องกับโรค อาการ ผลแล็บ และยาปัจจุบัน</li>
+                <li>เน้นข้อควรปฏิบัติตัว การกินยา อาการฉุกเฉินที่ต้องกลับมาพบแพทย์ก่อนนัด</li>
+                <li>แพทย์คัดลอกหรือปรับแก้ก่อนส่งมอบให้ผู้ป่วยได้ทันที</li>
+              </ul>
+            </div>
+            <div class="card">
+              <div class="card-icon">💬</div>
+              <h3>4. Q&amp;A ถามตอบเชิงคลินิกแบบ Streaming</h3>
+              <ul class="clean-list">
+                <li>พิมพ์ถามคำถามต่อยอดเกี่ยวกับเคสปัจจุบันได้ทันที ตอบแบบ Real-Time Stream</li>
+                <li>ป้องกันข้อมูลข้ามเคส (<strong>Zero Cross-Patient Leak</strong>) ล้างบริบทอัตโนมัติเมื่อเปลี่ยนคนไข้</li>
+                <li>บันทึก Audit ชนิด <code>AI_CLINICAL_QA</code> แบบ Metadata-only</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>05 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: Parallel Architecture -->
+      <section class="slide" data-title="สถาปัตยกรรมระบบ &amp; การทำงานคู่ขนานไม่กระทบระบบเดิม">
+        <div class="slide-top">
+          <span class="eyebrow">05 · PARALLEL ARCHITECTURE</span>
+          <span class="slide-tag">Zero-Downtime Side-by-Side Deployment</span>
+        </div>
+        <h2 class="slide-title">สถาปัตยกรรมคู่ขนาน: ทดลองใช้ได้โดยไม่กระทบระบบหลัก</h2>
+        <p class="slide-sub">แยกโฟลเดอร์ พอร์ต และ systemd service ออกจากกันเด็ดขาด ปิด–เปิดหรือย้อนกลับได้ตลอดเวลา</p>
+        <div class="slide-body">
+          <div class="arch-row" style="margin-bottom:18px;">
+            <div class="arch-box">
+              <span class="arch-badge">WORKSTATION</span>
+              <h3 style="font-size:17px;margin-bottom:6px;">ห้องตรวจแพทย์</h3>
+              <p style="font-size:14px;color:var(--slate-600);">HOSxP + Companion<br>Browser Sidebar (Edge/Chrome)<br>เชื่อมต่อเฉพาะพอร์ตที่กำหนด</p>
+            </div>
+            <div class="arch-arrow">⇄</div>
+            <div style="display:grid;gap:12px;">
+              <div class="arch-box prod">
+                <span class="arch-badge">PRODUCTION (main)</span>
+                <div style="font-weight:700;color:var(--slate-900);font-size:15.5px;margin-bottom:4px;">Sidebar ระบบหลัก</div>
+                <div style="font-size:13.5px;color:var(--slate-700);">
+                  พอร์ต: <span class="code-chip">3030</span> (หรือ <span class="code-chip">3031</span>)<br>
+                  Service: <span class="code-chip">doctor-assistant.service</span>
+                </div>
+              </div>
+              <div class="arch-box ai">
+                <span class="arch-badge">PILOT AI (feat/local-ai)</span>
+                <div style="font-weight:700;color:var(--slate-900);font-size:15.5px;margin-bottom:4px;">Sidebar + Local AI (แยกโฟลเดอร์)</div>
+                <div style="font-size:13.5px;color:var(--slate-700);">
+                  พอร์ต: <span class="code-chip">3032</span> (หรือ <span class="code-chip">3040</span>)<br>
+                  Service: <span class="code-chip">doctor-assistant-ai.service</span>
+                </div>
+              </div>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div style="display:grid;gap:12px;">
+              <div class="arch-box">
+                <span class="arch-badge">READ-ONLY DB</span>
+                <div style="font-weight:700;font-size:15.5px;margin-bottom:3px;">HOSxP MariaDB</div>
+                <div style="font-size:13.5px;color:var(--slate-600);">สิทธิ์ <code>SELECT</code> เท่านั้น<br>ไม่กระทบตารางเดิม</div>
+              </div>
+              <div class="arch-box ai">
+                <span class="arch-badge">ON-PREMISE LLM</span>
+                <div style="font-weight:700;font-size:15.5px;margin-bottom:3px;">Local AI Server</div>
+                <div style="font-size:13.5px;color:var(--slate-600);">Ollama · <code>qwen2.5:32b</code><br>LAN-Only (ไม่ต่อเน็ต)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <h3 style="font-size:17px;">📦 แยกโฟลเดอร์และ Config</h3>
+              <p style="font-size:14.5px;">ไฟล์ <code>config.json</code> และ SQLite Audit แยกกันอิสระ ไม่มีโอกาสเขียนทับการตั้งค่าของระบบจริง</p>
+            </div>
+            <div class="card">
+              <h3 style="font-size:17px;">🔄 สคริปต์อัปเดตตาม Branch</h3>
+              <p style="font-size:14.5px;"><code>update.sh</code> และ <code>update-windows.bat</code> ตรวจจับ Branch และ Service อัตโนมัติ ลดความเสี่ยงดึงโค้ดผิดสาย</p>
+            </div>
+            <div class="card">
+              <h3 style="font-size:17px;">🧯 Safe Graceful Fallback</h3>
+              <p style="font-size:14.5px;">หากเครื่อง AI ปิดหรือหน่วง หน้าจอหลัก eGFR / Drug Alert / Lab ยังทำงานเร็วตามปกติทุกฟังก์ชัน</p>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>06 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: Security & PDPA -->
+      <section class="slide" data-title="ความปลอดภัยข้อมูล &amp; PDPA">
+        <div class="slide-top">
+          <span class="eyebrow">06 · SECURITY &amp; PDPA GOVERNANCE</span>
+          <span class="slide-tag">Privacy by Design &amp; Clinical Safety</span>
+        </div>
+        <h2 class="slide-title">ความปลอดภัยข้อมูลและมาตรฐาน PDPA</h2>
+        <p class="slide-sub">วางมาตรการป้องกัน 4 ชั้น เพื่อให้ผู้บริหาร แพทย์ และทีม IT มั่นใจได้ทั้งด้านข้อมูลและวิชาชีพ</p>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="card teal">
+              <div class="card-icon">🧹</div>
+              <h3>1. Zero-PII Redaction ก่อนส่งเข้า AI</h3>
+              <p>ระบบใช้ <strong>Field Whitelisting</strong> และตัวกรองข้อความอัตโนมัติ ตัดข้อมูลระบุตัวตนออกทั้งหมดก่อนส่งให้โมเดล Local AI:</p>
+              <div class="pill-row" style="margin-top:10px;">
+                <span class="pill">ตัด HN / VN / AN</span>
+                <span class="pill">ตัด CID</span>
+                <span class="pill">ตัดชื่อ–นามสกุล</span>
+                <span class="pill">ตัดเบอร์โทร / ชื่อแพทย์</span>
+              </div>
+            </div>
+            <div class="card sky">
+              <div class="card-icon">🌐</div>
+              <h3>2. LAN-Only Isolation &amp; Auth</h3>
+              <p>อนุญาตเฉพาะวงเครือข่ายภายในที่กำหนด (<code>allowedLanSubnets</code>), หน้าตั้งค่า <code>/setup/</code> ป้องกันด้วย Admin Session, และหน้าแพทย์ล็อกอินผ่านบัญชี HOSxP โดยตรงโดยไม่บันทึกรหัสผ่าน</p>
+            </div>
+            <div class="card">
+              <div class="card-icon">🧾</div>
+              <h3>3. Audit Log แบบ Metadata-Only</h3>
+              <p>บันทึกการเรียกใช้งานลง SQLite ภายในเซิร์ฟเวอร์ เช่น <code>AI_CLINICAL_QA</code>, <code>DISPLAY_CONFIG_UPDATED</code> โดยเก็บเฉพาะประเภทคำสั่ง เวลา และสถานะ ไม่เก็บเนื้อหาคำถาม–คำตอบที่มีความอ่อนไหว</p>
+            </div>
+            <div class="card warn">
+              <div class="card-icon">⚖️</div>
+              <h3>4. Non-Autonomous Clinical Guardrail</h3>
+              <p>AI มีบทบาทเป็น <strong>"ผู้ช่วยสรุปและข้อสังเกต"</strong> เท่านั้น <strong>ไม่ใช่ระบบสั่งยาหรือวินิจฉัยอัตโนมัติ</strong> แพทย์เป็นผู้ทบทวนและตัดสินใจให้การรักษาขั้นสุดท้าย 100% ทุกกรณี</p>
+            </div>
+          </div>
+          <div class="callout">
+            <span style="font-size:20px;">✅</span>
+            <div><strong>ผลการตรวจสอบโค้ด:</strong> Unit test ยืนยัน <strong>Zero PII Leak (0 รายการหลุดรอด)</strong> ทั้งในบริบทผู้ป่วยและ Prompt ที่ส่งเข้าโมเดล และไม่มีการส่งข้อมูลออกอินเทอร์เน็ต</div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>07 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 8: Hardware Readiness & Live Verification -->
+      <section class="slide" data-title="ความพร้อมด้านฮาร์ดแวร์ &amp; ผลทดสอบจริง">
+        <div class="slide-top">
+          <span class="eyebrow">07 · HARDWARE &amp; LIVE TEST</span>
+          <span class="slide-tag">Verified Against On-Premise AI Appliance</span>
+        </div>
+        <h2 class="slide-title">ความพร้อมด้านฮาร์ดแวร์และผลการทดสอบจริง</h2>
+        <p class="slide-sub">ทดสอบเชื่อมโยงจริงบนโครงสร้างพื้นฐาน Local AI ภายในเครือข่าย (อ้างอิงเฉพาะสเปกโดยไม่เปิดเผย IP ภายใน)</p>
+        <div class="slide-body">
+          <div class="grid-asym">
+            <div style="display:grid;gap:16px;">
+              <div class="card teal">
+                <h3 style="margin-bottom:10px;">🖥️ สเปกเครื่องประมวลผลที่ทดสอบ</h3>
+                <ul class="clean-list">
+                  <li><strong>สถาปัตยกรรม:</strong> NVIDIA Grace Blackwell (<strong>GB10</strong>) Unified Memory</li>
+                  <li><strong>Inference Engine:</strong> <strong>Ollama</strong> (รองรับสลับเป็น vLLM / OpenAI-compatible ในอนาคต)</li>
+                  <li><strong>โมเดลหลัก:</strong> <strong><code>qwen2.5:32b</code></strong> คุณภาพภาษาไทยและการให้เหตุผลทางคลินิกสูง</li>
+                  <li><strong>การเชื่อมต่อ:</strong> REST / Server-Sent Events (Streaming) ผ่าน LAN ภายในเท่านั้น</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3 style="margin-bottom:10px;">⚙️ ปรับแต่งยืดหยุ่นได้จากหน้า <code>/setup/ai/</code></h3>
+                <ul class="clean-list">
+                  <li>ดึงรายชื่อโมเดลจาก AI Server อัตโนมัติ (<strong>Auto-fetch Model Dropdown</strong>)</li>
+                  <li>ตั้งค่าหน้าต่างประวัติย้อนหลังได้ตามความพร้อมของเครื่อง (ค่าเริ่มต้น: <strong>12 เดือน · 10 Visits · 4 ผลแล็บ/รายการ · ยา 90 วัน</strong>)</li>
+                  <li>กำหนด Timeout &amp; Max Tokens ได้ (แนะนำ <code>90s</code> / <code>1,200 tokens</code>)</li>
+                </ul>
+              </div>
+            </div>
+            <div class="card sky" style="display:flex;flex-direction:column;justify-content:space-between;">
+              <div>
+                <div style="font-size:12.5px;font-weight:700;color:var(--sky-700);letter-spacing:.08em;margin-bottom:10px;">LIVE VERIFICATION RESULTS</div>
+                <div style="display:grid;gap:14px;">
+                  <div>
+                    <div class="kpi-value" style="color:var(--sky-700);">PASS</div>
+                    <div class="kpi-label">Real-Time Streaming กับ <code>qwen2.5:32b</code></div>
+                    <p style="font-size:14px;">สรุป 360° + วิเคราะห์แล็บย้อนหลัง + Q&amp;A แสดงผลภาษาไทยต่อเนื่องลื่นไหล</p>
+                  </div>
+                  <div style="height:1px;background:#cde7f5;"></div>
+                  <div>
+                    <div class="kpi-value" style="color:var(--teal-800);">0 Leak</div>
+                    <div class="kpi-label">Cross-Patient &amp; PII Isolation</div>
+                    <p style="font-size:14px;">ทดสอบเปลี่ยนเคสและกรองข้อมูลระบุตัวตนผ่านครบถ้วน 100%</p>
+                  </div>
+                  <div style="height:1px;background:#cde7f5;"></div>
+                  <div>
+                    <div class="kpi-value" style="color:var(--teal-800);">0 Error</div>
+                    <div class="kpi-label">ผลกระทบต่อ API ระบบหลัก</div>
+                    <p style="font-size:14px;">ดึงประวัติย้อนหลังเฉพาะตอนแพทย์กด AI ไม่ทำให้ <code>/visit-data</code> ช้าลง</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>08 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 9: UX/UI Upgrades -->
+      <section class="slide" data-title="การปรับแต่ง UX/UI ใหม่ (Offline &amp; Friendly)">
+        <div class="slide-top">
+          <span class="eyebrow">08 · UX/UI &amp; OFFLINE POLISH</span>
+          <span class="slide-tag">Designed for Long Clinical Hours</span>
+        </div>
+        <h2 class="slide-title">ยกระดับ UX/UI ให้สบายตา ออฟไลน์ 100% และตั้งค่าง่าย</h2>
+        <p class="slide-sub">ปรับแต่งได้ทั้งระดับโรงพยาบาลโดย IT และระดับเครื่องตรวจโดยแพทย์แต่ละท่าน</p>
+        <div class="slide-body">
+          <div class="grid-asym">
+            <div class="card">
+              <div class="card-icon">🔤</div>
+              <h3>Offline Google Fonts 5 ตระกูล (ไม่มี CDN ภายนอก)</h3>
+              <p style="margin-bottom:12px;">บันทึกไฟล์ <code>.woff2</code> (thai + latin, น้ำหนัก 400–700) ไว้ในเซิร์ฟเวอร์โรงพยาบาลโดยตรง โหลดเร็วและใช้งานได้แม้ตัดอินเทอร์เน็ต:</p>
+              <div class="font-swatch" style="font-family:'Sarabun',sans-serif;"><span class="font-name">Sarabun (ค่าเริ่มต้น)</span><span style="color:var(--slate-600);">อ่านสบายตา · HN 0001234</span></div>
+              <div class="font-swatch" style="font-family:'Noto Sans Thai',sans-serif;"><span class="font-name">Noto Sans Thai</span><span style="color:var(--slate-600);">ทันสมัย ชัดเจน · eGFR 58</span></div>
+              <div class="font-swatch" style="font-family:'Prompt',sans-serif;"><span class="font-name">Prompt</span><span style="color:var(--slate-600);">คมชัด หัวข้อเด่น · BP 135/82</span></div>
+              <div class="font-swatch" style="font-family:'IBM Plex Sans Thai',sans-serif;"><span class="font-name">IBM Plex Sans Thai</span><span style="color:var(--slate-600);">ตัวเลขแม่นยำ · Lab 12.4</span></div>
+              <div class="font-swatch" style="font-family:'Kanit',sans-serif;"><span class="font-name">Kanit</span><span style="color:var(--slate-600);">โปร่ง โค้งนุ่ม · DM/HT</span></div>
+            </div>
+            <div style="display:grid;gap:16px;">
+              <div class="card teal">
+                <div class="card-icon">🖥️</div>
+                <h3>กำหนดขนาดจอเริ่มต้นอัตโนมัติ</h3>
+                <ul class="clean-list">
+                  <li>Presets: กะทัดรัด <code>420×820</code>, มาตรฐาน <code>480×900</code>, กว้างสำหรับ AI <code>600×960</code></li>
+                  <li>รองรับ <strong>fitScreenHeight</strong> เต็มความสูงหน้าจอไม่ทับ Taskbar</li>
+                  <li>Companion ดึงค่าเริ่มต้นจากเซิร์ฟเวอร์อัตโนมัติแบบ Safe Fallback</li>
+                </ul>
+              </div>
+              <div class="card sky">
+                <div class="card-icon">🎛️</div>
+                <h3>แยกหน้าตั้งค่าชัดเจน 2 โมดูล</h3>
+                <ul class="clean-list">
+                  <li><code>/setup/ai/</code> — เปิด/ปิด AI, เลือกโมเดล, ทดสอบการเชื่อมต่อ, กำหนดช่วงประวัติ</li>
+                  <li><code>/setup/display/</code> — ตั้งฟอนต์เริ่มต้น, ขนาดตัวอักษร 85–130%, ขนาดหน้าต่าง พร้อมตัวอย่างสด</li>
+                  <li>แพทย์ปรับเปลี่ยนฟอนต์และ <strong>A- / A+</strong> เฉพาะเครื่องได้ทันทีผ่าน <code>localStorage</code></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>09 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 10: 3-Phase Pilot Plan -->
+      <section class="slide" data-title="แผนการนำร่อง 3 ระยะ">
+        <div class="slide-top">
+          <span class="eyebrow">09 · IMPLEMENTATION ROADMAP</span>
+          <span class="slide-tag">Low-Risk Phased Rollout</span>
+        </div>
+        <h2 class="slide-title">แผนการนำร่องและขยายผล 3 ระยะ</h2>
+        <p class="slide-sub">เริ่มต้นจากกลุ่มนำร่องขนาดเล็ก วัดผลจริง ปรับจูนคุณภาพก่อนขยายการใช้งานทั้งโรงพยาบาล</p>
+        <div class="slide-body">
+          <div class="grid-3">
+            <div class="phase-card">
+              <div class="phase-num">PHASE 1 · สัปดาห์ที่ 1–4</div>
+              <h3 style="font-family:var(--font-head);font-size:21px;color:var(--slate-900);">Pilot นำร่องคู่ขนาน</h3>
+              <ul class="clean-list" style="font-size:15px;color:var(--slate-700);">
+                <li>ติดตั้ง <code>feat/local-ai</code> แยกโฟลเดอร์ พอร์ต และ service บนเซิร์ฟเวอร์เดิม</li>
+                <li>คัดเลือกแพทย์อาสา 3–5 ห้องตรวจ (OPD / NCD คลินิกโรคเรื้อรัง)</li>
+                <li>ตั้งค่าโมเดลและ <code>/setup/display/</code> ร่วมกับทีม IT</li>
+                <li>อบรมสั้น 15 นาทีเน้นย้ำบทบาทผู้ช่วย (Non-Autonomous)</li>
+              </ul>
+            </div>
+            <div class="phase-card p2">
+              <div class="phase-num">PHASE 2 · สัปดาห์ที่ 5–8</div>
+              <h3 style="font-family:var(--font-head);font-size:21px;color:var(--slate-900);">ประเมินผลแพทย์ &amp; ปรับจูน</h3>
+              <ul class="clean-list" style="font-size:15px;color:var(--slate-700);">
+                <li>ทบทวนความถูกต้องของสรุป AI เทียบเคสจริงโดยทีมแพทย์</li>
+                <li>ปรับปรุง Prompt, ช่วงประวัติย้อนหลัง และเกณฑ์แจ้งเตือนตาม Feedback</li>
+                <li>ตรวจสอบความเร็วตอบสนอง (Latency), Uptime และ Audit Log</li>
+                <li>ตรวจประเมินความปลอดภัยข้อมูลร่วมกับทีม DPO / IT Security</li>
+              </ul>
+            </div>
+            <div class="phase-card p3">
+              <div class="phase-num">PHASE 3 · เดือนที่ 3 เป็นต้นไป</div>
+              <h3 style="font-family:var(--font-head);font-size:21px;color:var(--slate-900);">ขยายผลทั้งโรงพยาบาล</h3>
+              <ul class="clean-list" style="font-size:15px;color:var(--slate-700);">
+                <li>เสนอผลประเมินต่อคณะกรรมการเพื่อรวม <code>feat/local-ai</code> เข้าสู่สายหลัก</li>
+                <li>ขยายไปยังห้องตรวจ OPD, ER และคลินิกเฉพาะทางตามความพร้อม</li>
+                <li>จัดทำคู่มือการใช้งาน (USER_MANUAL) และคู่มือ IT ฉบับสมบูรณ์</li>
+                <li>วางรอบทบทวนคุณภาพ AI และประสิทธิภาพฮาร์ดแวร์ทุกไตรมาส</li>
+              </ul>
+            </div>
+          </div>
+          <div class="callout sky">
+            <span style="font-size:20px;">🧭</span>
+            <div><strong>Exit / Rollback Plan:</strong> หากพบปัญหาในระยะที่ 1 หรือ 2 สามารถปิดสวิตช์ใน <code>/setup/ai/</code> หรือหยุดเฉพาะ <code>doctor-assistant-ai.service</code> ได้ทันทีภายในไม่กี่วินาทีโดยระบบหลักยังให้บริการตามปกติ</div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>10 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 11: Success KPIs -->
+      <section class="slide" data-title="ตัวชี้วัดความสำเร็จ (KPIs)">
+        <div class="slide-top">
+          <span class="eyebrow">10 · SUCCESS METRICS</span>
+          <span class="slide-tag">Measurable Clinical, Operational &amp; Safety KPIs</span>
+        </div>
+        <h2 class="slide-title">ตัวชี้วัดความสำเร็จของโครงการ (KPIs)</h2>
+        <p class="slide-sub">วัดผลทั้งมิติประสิทธิภาพทางคลินิก ความพึงพอใจของผู้ใช้งาน และความปลอดภัยข้อมูล</p>
+        <div class="slide-body">
+          <div class="grid-3">
+            <div class="card teal">
+              <div class="kpi-value">↓ 30–50%</div>
+              <div class="kpi-label">เวลาสืบค้นประวัติย้อนหลัง</div>
+              <p>ลดเวลาการคลิกเปิดดูแล็บ ยาเดิม และสัญญาณชีพย้อนหลังก่อนเริ่มวางแผนการรักษาในผู้ป่วยโรคเรื้อรัง</p>
+            </div>
+            <div class="card teal">
+              <div class="kpi-value">≥ 85%</div>
+              <div class="kpi-label">ความพึงพอใจแพทย์นำร่อง</div>
+              <p>ประเมินจากแบบสอบถามด้านความชัดเจน ความแม่นยำของสรุป ความสะดวก UI และความเร็วใช้งานจริง</p>
+            </div>
+            <div class="card sky">
+              <div class="kpi-value">↑ Care Gap</div>
+              <div class="kpi-label">ความครบถ้วนคัดกรอง NCD</div>
+              <p>เพิ่มอัตราการสั่งตรวจตามเกณฑ์ (HbA1c, LDL, eGFR, uACR) ในผู้ป่วย DM/HT/CKD ที่มาตรวจติดตาม</p>
+            </div>
+            <div class="card">
+              <div class="kpi-value">≥ 99%</div>
+              <div class="kpi-label">ความเสถียรระบบ (Uptime)</div>
+              <p>ให้บริการต่อเนื่องในเวลาราชการ พร้อมวัดเวลาเริ่มสตรีมคำตอบแรก (TTFT) ให้รวดเร็วเหมาะสมกับห้องตรวจ</p>
+            </div>
+            <div class="card danger">
+              <div class="kpi-value" style="color:var(--rose-600);">0 ครั้ง</div>
+              <div class="kpi-label">อุบัติการณ์ข้อมูล PII รั่วไหล</div>
+              <p>ไม่พบข้อมูลระบุตัวตนผู้ป่วยถูกส่งออกนอก LAN และไม่พบข้อมูลข้ามเคสในการถาม–ตอบ Q&amp;A</p>
+            </div>
+            <div class="card danger">
+              <div class="kpi-value" style="color:var(--rose-600);">0 ครั้ง</div>
+              <div class="kpi-label">ผลกระทบต่อฐานข้อมูล HOSxP</div>
+              <p>ยืนยันสิทธิ์ SELECT-Only 100% ไม่มีการเขียนทับหรือทำให้ระบบหลักของโรงพยาบาลช้าลง</p>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>11 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 12: Closing / Decisions Requested -->
+      <section class="slide closing" data-title="สรุปข้อเสนอเพื่อพิจารณาอนุมัติ">
+        <div class="slide-top">
+          <span class="eyebrow">11 · CALL TO ACTION</span>
+          <span class="slide-tag">ข้อเสนอเพื่อพิจารณาอนุมัติ</span>
+        </div>
+        <h2 class="slide-title">สรุปข้อเสนอเพื่อพิจารณาอนุมัติ</h2>
+        <p style="font-size:19px;color:rgba(240,253,250,0.88);margin-bottom:24px;">ก้าวสำคัญสู่การใช้ AI ทางการแพทย์อย่างรับผิดชอบ ปลอดภัย และควบคุมได้เองภายในโรงพยาบาล</p>
+        <div class="slide-body">
+          <div class="grid-3" style="margin-bottom:24px;">
+            <div class="card dark-glass">
+              <div style="font-size:28px;margin-bottom:10px;">1️⃣</div>
+              <h3>อนุมัติการนำร่องคู่ขนาน</h3>
+              <p>อนุญาตให้ติดตั้ง <code>feat/local-ai</code> แยกโฟลเดอร์ พอร์ต และเซอร์วิส ทดลองใช้งานในห้องตรวจนำร่อง 3–5 ห้อง เป็นเวลา 4 สัปดาห์โดยไม่กระทบระบบหลัก</p>
+            </div>
+            <div class="card dark-glass">
+              <div style="font-size:28px;margin-bottom:10px;">2️⃣</div>
+              <h3>สนับสนุนโครงสร้างพื้นฐาน</h3>
+              <p>จัดสรรการใช้งานเครื่อง Local AI On-Premise ภายใน LAN โรงพยาบาล พร้อมมอบหมายทีม IT ดูแลการติดตั้ง Firewall, Service และ Audit Log</p>
+            </div>
+            <div class="card dark-glass">
+              <div style="font-size:28px;margin-bottom:10px;">3️⃣</div>
+              <h3>แต่งตั้งทีมติดตามประเมินผล</h3>
+              <p>กำหนดตัวแทนแพทย์ พยาบาล IT และผู้ดูแล PDPA ร่วมประเมินผลลัพธ์ทางคลินิก ความปลอดภัย และความพึงพอใจเพื่อประกอบการตัดสินใจขยายผล</p>
+            </div>
+          </div>
+
+          <div class="card dark-glass" style="display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 26px;">
+            <div>
+              <div style="font-family:var(--font-head);font-size:20px;font-weight:700;color:#ffffff;margin-bottom:4px;">พร้อมเริ่มการนำร่องได้ทันทีเมื่อได้รับอนุมัติ</div>
+              <div style="font-size:15px;color:#ccfbf1;">ระบบทดสอบผ่านการตรวจความปลอดภัย โค้ด และ Offline Font พร้อมเอกสารคู่มือครบถ้วน</div>
+            </div>
+            <div class="pill-row">
+              <span class="pill" style="background:rgba(94,234,212,0.2);border-color:rgba(153,246,228,0.55);color:#ffffff;">กด F เต็มจอ</span>
+              <span class="pill" style="background:rgba(94,234,212,0.2);border-color:rgba(153,246,228,0.55);color:#ffffff;">กด P พิมพ์ PDF</span>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI · ขอบคุณคณะผู้บริหารและทีมงานทุกท่าน</span>
+          <span>12 / 12</span>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Presenter Bottom Controls -->
+  <nav class="controls-bar" aria-label="ควบคุมสไลด์">
+    <div class="ctrl-group">
+      <button type="button" class="ctrl-btn" id="btnPrev" title="สไลด์ก่อนหน้า (←)">◀ ก่อนหน้า</button>
+      <span class="ctrl-counter" id="slideCounter">01 / 12</span>
+      <button type="button" class="ctrl-btn" id="btnNext" title="สไลด์ถัดไป (→ / Space)">ถัดไป ▶</button>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap" title="คลิกเพื่อข้ามไปยังสไลด์">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <div class="ctrl-group">
+      <span class="ctrl-hint">←/→/Space · F เต็มจอ · O ภาพรวม · P พิมพ์ PDF</span>
+      <button type="button" class="ctrl-btn" id="btnOverview" title="ดูภาพรวมทุกสไลด์ (O)">ภาพรวม</button>
+      <button type="button" class="ctrl-btn" id="btnFullscreen" title="เต็มจอ (F)">เต็มจอ</button>
+      <button type="button" class="ctrl-btn" id="btnPrint" title="พิมพ์หรือส่งออก PDF (P)">PDF</button>
+    </div>
+  </nav>
+
+  <!-- Overview Thumbnail Modal -->
+  <div class="overview-overlay" id="overviewOverlay" role="dialog" aria-modal="true" aria-label="ภาพรวมสไลด์ทั้งหมด">
+    <div class="overview-head">
+      <h3>ภาพรวมสไลด์ทั้งหมด (12 หน้า)</h3>
+      <button type="button" class="ctrl-btn" id="btnCloseOverview">ปิด (Esc)</button>
+    </div>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var stage = document.getElementById('deckStage');
+      var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+      var total = slides.length;
+      var current = 0;
+
+      var btnPrev = document.getElementById('btnPrev');
+      var btnNext = document.getElementById('btnNext');
+      var btnOverview = document.getElementById('btnOverview');
+      var btnCloseOverview = document.getElementById('btnCloseOverview');
+      var btnFullscreen = document.getElementById('btnFullscreen');
+      var btnPrint = document.getElementById('btnPrint');
+      var slideCounter = document.getElementById('slideCounter');
+      var progressWrap = document.getElementById('progressWrap');
+      var progressFill = document.getElementById('progressFill');
+      var overviewOverlay = document.getElementById('overviewOverlay');
+      var overviewGrid = document.getElementById('overviewGrid');
+
+      var thumbButtons = [];
+
+      function pad2(n) {
+        return n < 10 ? '0' + n : String(n);
+      }
+
+      function scaleStage() {
+        var w = window.innerWidth - 32;
+        var h = window.innerHeight - 80;
+        var scale = Math.min(w / 1280, h / 720);
+        if (!Number.isFinite(scale) || scale <= 0) scale = 1;
+        stage.style.transform = 'scale(' + Math.min(scale, 1.5) + ')';
+      }
+
+      function updateView() {
+        for (var i = 0; i < total; i++) {
+          slides[i].classList.toggle('active', i === current);
+          if (thumbButtons[i]) {
+            thumbButtons[i].classList.toggle('current', i === current);
+          }
+        }
+        slideCounter.textContent = pad2(current + 1) + ' / ' + pad2(total);
+        progressFill.style.width = (((current + 1) / total) * 100).toFixed(2) + '%';
+        btnPrev.disabled = current === 0;
+        btnNext.disabled = current === total - 1;
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', '#slide-' + (current + 1));
+        }
+      }
+
+      function goTo(index) {
+        var next = Math.max(0, Math.min(total - 1, index));
+        if (next === current) return;
+        current = next;
+        updateView();
+      }
+
+      function toggleOverview(force) {
+        var shouldOpen = typeof force === 'boolean' ? force : !overviewOverlay.classList.contains('open');
+        overviewOverlay.classList.toggle('open', shouldOpen);
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          if (document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(function () {});
+          }
+        } else if (document.exitFullscreen) {
+          document.exitFullscreen().catch(function () {});
+        }
+      }
+
+      // Build overview thumbnails using safe DOM APIs
+      slides.forEach(function (slide, idx) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'thumb-card';
+        var numEl = document.createElement('div');
+        numEl.className = 'thumb-num';
+        numEl.textContent = 'SLIDE ' + pad2(idx + 1);
+        var titleEl = document.createElement('div');
+        titleEl.className = 'thumb-title';
+        titleEl.textContent = slide.getAttribute('data-title') || ('สไลด์ ' + (idx + 1));
+        btn.appendChild(numEl);
+        btn.appendChild(titleEl);
+        btn.addEventListener('click', function () {
+          goTo(idx);
+          toggleOverview(false);
+        });
+        overviewGrid.appendChild(btn);
+        thumbButtons.push(btn);
+      });
+
+      // Read initial hash if present
+      var match = /^#slide-(\d+)$/.exec(window.location.hash || '');
+      if (match) {
+        var parsed = parseInt(match[1], 10);
+        if (parsed >= 1 && parsed <= total) current = parsed - 1;
+      }
+
+      // Control button events
+      btnPrev.addEventListener('click', function () { goTo(current - 1); });
+      btnNext.addEventListener('click', function () { goTo(current + 1); });
+      btnOverview.addEventListener('click', function () { toggleOverview(); });
+      btnCloseOverview.addEventListener('click', function () { toggleOverview(false); });
+      btnFullscreen.addEventListener('click', toggleFullscreen);
+      btnPrint.addEventListener('click', function () { window.print(); });
+
+      overviewOverlay.addEventListener('click', function (e) {
+        if (e.target === overviewOverlay) toggleOverview(false);
+      });
+
+      progressWrap.addEventListener('click', function (e) {
+        var rect = progressWrap.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        var ratio = (e.clientX - rect.left) / rect.width;
+        goTo(Math.floor(ratio * total));
+      });
+
+      // Keyboard navigation
+      document.addEventListener('keydown', function (e) {
+        var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+        if (e.key === 'Escape') {
+          toggleOverview(false);
+          return;
+        }
+        if (overviewOverlay.classList.contains('open')) return;
+
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+          e.preventDefault();
+          goTo(current + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
+          e.preventDefault();
+          goTo(current - 1);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          goTo(0);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          goTo(total - 1);
+        } else if (e.key === 'f' || e.key === 'F') {
+          toggleFullscreen();
+        } else if (e.key === 'o' || e.key === 'O' || e.key === 'g' || e.key === 'G') {
+          toggleOverview();
+        } else if (e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
+          window.print();
+        }
+      });
+
+      // Touch swipe navigation
+      var touchStartX = null;
+      stage.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches.length === 1) touchStartX = e.touches[0].clientX;
+      }, { passive: true });
+      stage.addEventListener('touchend', function (e) {
+        if (touchStartX === null || !e.changedTouches || !e.changedTouches.length) return;
+        var dx = e.changedTouches[0].clientX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(dx) > 50) {
+          goTo(dx < 0 ? current + 1 : current - 1);
+        }
+      }, { passive: true });
+
+      window.addEventListener('resize', scaleStage);
+      scaleStage();
+      updateView();
+    })();
+  </script>
+</body>
+</html>

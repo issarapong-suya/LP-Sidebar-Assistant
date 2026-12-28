@@ -26,10 +26,22 @@
   },
   "localAi": {
     "enabled": false,
-    "engine": "vllm",
-    "endpoint": "http://192.168.1.50:8000",
-    "model": "Qwen/Qwen3-32B",
+    "engine": "ollama",
+    "endpoint": "http://192.168.1.50:11434",
+    "model": "qwen2.5:32b",
     "apiKey": "",
-    "timeoutMs": 45000
+    "timeoutMs": 90000,
+    "maxTokens": 1200,
+    "historyMonths": 12,
+    "pastVisitsLimit": 10,
+    "labsPerItemLimit": 4,
+    "medHistoryDays": 90
+  },
+  "ui": {
+    "defaultFont": "Sarabun",
+    "defaultFontScale": 100,
+    "defaultWindowWidth": 480,
+    "defaultWindowHeight": 900,
+    "fitScreenHeight": true
   }
 }

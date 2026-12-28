@@ -5,8 +5,12 @@
   padding: 0;
 }
 
+:root {
+  --app-font-family: 'Sarabun', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+}
+
 body, button, input, select, textarea {
-  font-family: 'Prompt', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-family: var(--app-font-family) !important;
 }
 
 body {
@@ -105,6 +109,111 @@ body {
 .btn-font-scale:hover {
   background: #e2e8f0;
   color: #0f172a;
+}
+
+.font-scaler-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-font-picker {
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-font-picker:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.font-picker-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 215px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+  padding: 6px;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.font-picker-popover[hidden] {
+  display: none !important;
+}
+
+.font-picker-heading {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+  padding: 4px 8px 3px;
+}
+
+.font-picker-option {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #1e293b;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.font-picker-option:hover {
+  background: #f1f5f9;
+}
+
+.font-picker-option.active {
+  background: #f0fdfa;
+  border-color: #99f6e4;
+  color: #0f766e;
+  font-weight: 700;
+}
+
+.font-picker-tag {
+  font-size: 10px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.font-picker-option.active .font-picker-tag {
+  color: #0f766e;
+}
+
+.font-picker-sep {
+  height: 1px;
+  background: #e2e8f0;
+  margin: 3px 4px;
+}
+
+.font-picker-reset {
+  font-size: 11px;
+  color: #475569;
+  justify-content: flex-start;
 }
 
 .font-scale-text {
@@ -636,6 +745,16 @@ body {
 
 
 /* ─── Font Scale Classes (ปรับขนาดตัวอักษรแบบได้สัดส่วน ไม่ล้นขอบจอ) ─── */
+body.scale-85 {
+  font-size: 11.5px;
+}
+body.scale-85 .patient-name { font-size: 14px; }
+body.scale-85 .metric-val { font-size: 19px; }
+body.scale-85 .metric-label { font-size: 10.5px; }
+body.scale-85 .section-title { font-size: 13px; }
+body.scale-85 .history-table { font-size: 10.5px; }
+body.scale-85 .history-table th, body.scale-85 .history-table td { font-size: 10.5px; padding: 4px 5px; }
+
 body.scale-90 {
   font-size: 12.5px;
 }

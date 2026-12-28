@@ -11,6 +11,9 @@ const {
   companionSessions,
   setupAdminSessions,
   COMPANION_SESSION_TTL_MS,
+  AVAILABLE_FONTS,
+  normalizeUiConfig,
+  normalizeSubnetRule,
   isLocal,
   requestClientIp,
   requestIsSecure,
@@ -316,6 +319,10 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
           pastVisitsLimit: Math.min(Math.max(Number(config.localAi?.pastVisitsLimit) || 10, 4), 20),
           labsPerItemLimit: Math.min(Math.max(Number(config.localAi?.labsPerItemLimit) || 4, 2), 8),
           medHistoryDays: Math.min(Math.max(Number(config.localAi?.medHistoryDays) || 90, 14), 180)
+        },
+        ui: {
+          ...normalizeUiConfig(config.ui),
+          availableFonts: [...AVAILABLE_FONTS]
         }
       } : null
     });
@@ -564,6 +571,30 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
     }
   });
 
+  router.post('/api/setup/save-ui', localSetupOnly, (req, res) => {
+    try {
+      const config = db.getConfig();
+      if (!config) {
+        return res.status(400).json({ success: false, error: 'กรุณาตั้งค่าการเชื่อมต่อฐานข้อมูล HOSxP ในหน้า Setup หลักให้เสร็จก่อน' });
+      }
+      const submitted = req.body?.ui && typeof req.body.ui === 'object' ? req.body.ui : (req.body || {});
+      const normalized = normalizeUiConfig(submitted, config.ui || {});
+      config.ui = normalized;
+      persistConfig(config);
+      audit.record({ requestId: req.requestId, action: 'DISPLAY_CONFIG_UPDATED', actor: 'local-setup', outcome: 'success' });
+      res.json({
+        success: true,
+        message: 'บันทึกการตั้งค่าการแสดงผลเรียบร้อยแล้ว',
+        ui: {
+          ...normalized,
+          availableFonts: [...AVAILABLE_FONTS]
+        }
+      });
+    } catch (error) {
+      res.status(400).json({ success: false, error: `บันทึกการตั้งค่าการแสดงผลไม่สำเร็จ: ${error.message}` });
+    }
+  });
+
   router.post('/api/setup/save', localSetupOnly, async (req, res) => {
     try {
       const body = req.body || {};
@@ -572,11 +603,13 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
       if (!h.host || !h.database || !h.user) return res.status(400).json({ success: false, error: 'กรอกค่าฐานข้อมูล HOSxP ให้ครบ' });
       if (!h.password && old?.hosxp?.password) h.password = old.hosxp.password;
       const dbCheck = await db.testConnection(h);
-      const parsedAllow = String(body.allowedLanSubnets || '127.0.0.1,::1')
+      const rawAllow = Array.isArray(body.allowedLanSubnets)
+        ? body.allowedLanSubnets.join(',')
+        : String(body.allowedLanSubnets || '127.0.0.1,::1');
+      const parsedAllow = rawAllow
         .split(/[,;\s]+/)
-        .map(item => item.trim().replace(/^[;,]+|[;,]+$/g, ''))
-        .filter(Boolean)
-        .map(item => (/^\d{1,3}(\.\d{1,3}){1,2}$/.test(item) ? `${item}.` : item));
+        .map(normalizeSubnetRule)
+        .filter(Boolean);
       const allow = Array.from(new Set(['127.0.0.1', '::1', ...parsedAllow]));
       const config = {
         port: Math.min(Math.max(Number(body.port) || 3030, 1), 65535),
@@ -628,8 +661,9 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
           const endpoint = String(submitted.endpoint || '').trim().replace(/\/+$/, '').slice(0, 200);
           const model = String(submitted.model || '').trim().slice(0, 120);
           const apiKey = String(submitted.apiKey || '').trim() || String(previous.apiKey || '');
-          const timeoutMs = Math.min(Math.max(Number(submitted.timeoutMs) || Number(previous.timeoutMs) || 45000, 5000), 120000);
+          const timeoutMs = Math.min(Math.max(Number(submitted.timeoutMs) || Number(previous.timeoutMs) || 90000, 10000), 180000);
           return {
+            ...previous,
             enabled: Boolean(submitted.enabled),
             engine,
             endpoint,
@@ -637,7 +671,8 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
             apiKey,
             timeoutMs
           };
-        })()
+        })(),
+        ui: normalizeUiConfig(body.ui || {}, old?.ui || {})
       };
       await db.closePool();
       fs.mkdirSync(path.dirname(db.CONFIG_PATH), { recursive: true });

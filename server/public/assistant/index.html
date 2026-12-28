@@ -6,8 +6,8 @@
   <title>Sidebar Doctor Assistant — ผู้ช่วยแพทย์ในหน้าจอทำงาน</title>
   <link rel="icon" type="image/png" href="/doctor-icon.png">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
-  <!-- Bundled font for offline hospital networks -->
-  <link rel="stylesheet" href="/fonts/prompt.css">
+  <!-- Bundled offline Google Fonts for hospital networks -->
+  <link rel="stylesheet" href="/vendor/fonts/fonts.css">
   <link rel="stylesheet" href="assistant.css">
 </head>
 <body>
@@ -39,11 +39,15 @@
         <span class="app-name">OPD Doctor Assistant</span>
       </div>
       <div class="header-controls">
-        <!-- ปุ่มปรับขนาด Font: A- / A / A+ -->
-        <div class="font-scaler-box" id="fontScalerBox" title="ปรับขนาดตัวอักษรของระบบ">
-          <button type="button" class="btn-font-scale" id="btnFontDown" title="ลดขนาดตัวอักษร">A-</button>
-          <span class="font-scale-text" id="fontScaleText">100%</span>
-          <button type="button" class="btn-font-scale" id="btnFontUp" title="เพิ่มขนาดตัวอักษร">A+</button>
+        <!-- ปุ่มปรับขนาด Font: A- / 100% / A+ และปุ่มเลือกแบบอักษร Aa -->
+        <div class="font-scaler-wrap">
+          <div class="font-scaler-box" id="fontScalerBox" title="ปรับขนาดตัวอักษรของระบบ">
+            <button type="button" class="btn-font-scale" id="btnFontDown" title="ลดขนาดตัวอักษร">A-</button>
+            <span class="font-scale-text" id="fontScaleText">100%</span>
+            <button type="button" class="btn-font-scale" id="btnFontUp" title="เพิ่มขนาดตัวอักษร">A+</button>
+          </div>
+          <button type="button" class="btn-font-picker" id="btnFontPicker" title="เลือกแบบอักษร (Font)">Aa</button>
+          <div class="font-picker-popover" id="fontPickerPopover" hidden></div>
         </div>
         <button type="button" class="btn-audio-toggle" id="btnAudioToggle" aria-pressed="true" title="เปิดเสียงแจ้งเตือนอัตโนมัติอยู่ — กดเพื่อปิด">🔊</button>
         <div class="sync-badge" id="syncStatusBadge" title="ระบบเชื่อมต่อ HOSxP แบบ Real-Time อัตโนมัติ">
