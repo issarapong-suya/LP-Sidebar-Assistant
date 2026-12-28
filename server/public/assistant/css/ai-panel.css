@@ -85,6 +85,48 @@
   cursor: not-allowed;
 }
 
+.local-ai-deep-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.local-ai-deep-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+  margin-right: 2px;
+}
+
+.btn-ai-deep {
+  appearance: none;
+  border: 1px dashed #5eead4;
+  background: #f8fffe;
+  color: #0f766e;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.btn-ai-deep:hover:not(:disabled),
+.btn-ai-deep.active {
+  background: #ccfbf1;
+  border-style: solid;
+  border-color: #0f766e;
+}
+
+.btn-ai-deep:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .local-ai-output-wrap {
   margin-top: 9px;
   border-top: 1px dashed #99f6e4;

@@ -90,6 +90,10 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
   const liveDiag = String(req.body?.liveDiag || '').slice(0, 200);
   const rawQuestion = String(req.body?.question || '').trim();
   const rawHistory = Array.isArray(req.body?.history) ? req.body.history : [];
+  const isDeep = Boolean(req.body?.deep) && task !== 'pe_suggestion';
+  const deepMonths = isDeep
+    ? Math.min(Math.max(Math.round(Number(req.body?.deepMonths) || 24), 12), 36)
+    : aiCfg.historyMonths;
 
   if (!/^\d+$/.test(vn)) {
     return res.status(400).json({ success: false, error: 'รูปแบบ VN ไม่ถูกต้อง' });
@@ -115,7 +119,9 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
     ? 'AI_PATIENT_COUNSELING'
     : (task === 'chat'
         ? 'AI_CLINICAL_QA'
-        : (task === 'pe_suggestion' ? 'AI_PE_SUGGESTION' : 'AI_SUMMARY_360'));
+        : (task === 'pe_suggestion'
+            ? 'AI_PE_SUGGESTION'
+            : (isDeep ? 'AI_SUMMARY_DEEP' : 'AI_SUMMARY_360')));
   const session = req.assistantSession || {};
   const clientIp = requestClientIp(req);
 
@@ -161,10 +167,11 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
       history = await fetchLongitudinalHistory(getPool(), visitResult.payload.visit, vn, config, {
         visitPayload: visitResult.payload,
         liveDiag,
-        historyMonths: aiCfg.historyMonths,
-        pastVisitsLimit: aiCfg.pastVisitsLimit,
-        labsPerItemLimit: aiCfg.labsPerItemLimit,
-        medHistoryDays: aiCfg.medHistoryDays
+        historyMonths: deepMonths,
+        pastVisitsLimit: isDeep ? Math.max(aiCfg.pastVisitsLimit, 20) : aiCfg.pastVisitsLimit,
+        labsPerItemLimit: isDeep ? Math.max(aiCfg.labsPerItemLimit, 8) : aiCfg.labsPerItemLimit,
+        medHistoryDays: isDeep ? Math.max(aiCfg.medHistoryDays, 365) : aiCfg.medHistoryDays,
+        vitalsLimit: isDeep ? 15 : 8
       });
     } catch (histErr) {
       console.warn('[local-ai] Failed to fetch longitudinal history:', histErr.code || histErr.name || 'error');
@@ -188,6 +195,8 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
     highAlertMeds24m: Array.isArray(history?.highAlertMeds24m) ? history.highAlertMeds24m.length : 0,
     majorDiagnoses24m: Array.isArray(history?.majorDiagnoses24m) ? history.majorDiagnoses24m.length : 0,
     recentIpd24m: Array.isArray(history?.recentAdmissions24m) ? history.recentAdmissions24m.length : 0,
+    deep: isDeep,
+    historyMonths: deepMonths,
     focusTopics: focus.primaryTopics || [],
     focusLabel: focus.summaryLabel || 'OPD ทั่วไป'
   };
@@ -214,6 +223,8 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
     model: aiCfg.model,
     engine: aiCfg.engine,
     deidentified: true,
+    deep: isDeep,
+    deepMonths: isDeep ? deepMonths : null,
     historyCounts
   });
 
@@ -223,8 +234,8 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
       task,
       safeContext,
       options: task === 'chat'
-        ? { question: rawQuestion, history: chatHistory, redactor }
-        : { redactor },
+        ? { question: rawQuestion, history: chatHistory, redactor, deep: isDeep, deepMonths }
+        : { redactor, deep: isDeep, deepMonths },
       signal: abortController.signal,
       onToken: (token) => {
         if (!res.writableEnded) sendSse(res, 'token', { text: token });

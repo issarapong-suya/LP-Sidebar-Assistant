@@ -670,8 +670,26 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
 }
 
 function buildMessages(task, safeContext, options = {}) {
-  const jsonPayload = JSON.stringify(safeContext);
+  // Keep prompt safely within 16K context even during 24-36 month deep reviews
+  let ctxForPrompt = safeContext;
+  let jsonPayload = JSON.stringify(ctxForPrompt);
+  if (jsonPayload.length > 34000 && Array.isArray(ctxForPrompt?.historical_labs_by_item)) {
+    const trimmedLabs = ctxForPrompt.historical_labs_by_item.slice(0, 14).map(item => ({
+      ...item,
+      readings: Array.isArray(item.readings) ? item.readings.slice(-5) : []
+    }));
+    ctxForPrompt = {
+      ...ctxForPrompt,
+      historical_labs_by_item: trimmedLabs,
+      historical_visits: Array.isArray(ctxForPrompt.historical_visits)
+        ? ctxForPrompt.historical_visits.slice(0, 16)
+        : ctxForPrompt.historical_visits
+    };
+    jsonPayload = JSON.stringify(ctxForPrompt);
+  }
   const redactText = typeof options.redactor === 'function' ? options.redactor : redactFreeText;
+  const isDeep = Boolean(options.deep);
+  const deepMonths = Number(options.deepMonths) || 24;
 
   if (task === 'pe_suggestion') {
     return [
@@ -769,6 +787,9 @@ function buildMessages(task, safeContext, options = {}) {
   }
 
   // Default: summary360
+  const deepInstruction = isDeep
+    ? `\n**โหมดเจาะลึก ${deepMonths} เดือน:** ให้เน้นวิเคราะห์แนวโน้มระยะยาวข้ามปี (เช่น eGFR/Cr slope, HbA1c/LDL/BP/น้ำหนักที่เปลี่ยนไป, การนอน รพ. ซ้ำ, และการปรับสูตรยาในรอบ ${deepMonths} เดือน) เพื่อกันพลาดบริบทสำคัญในเคสซับซ้อน`
+    : '';
   return [
     {
       role: 'system',
@@ -780,14 +801,16 @@ function buildMessages(task, safeContext, options = {}) {
         '3. แยกให้ชัดเจนระหว่าง "ผลแล็บวันนี้ (current_visit_labs)" กับ "แนวโน้มผลแล็บย้อนหลังรายรายการ (historical_labs_by_item และ precomputed_signals)" พร้อมระบุวันที่และตัวเลขจริงเสมอ หากวันนี้ยังไม่มีผลแล็บแต่มีผลเดิมให้ระบุชัดเจน',
         '4. การเชื่อมโยงประวัติ/แล็บ/ยาเดิมกับอาการวันนี้ให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณา" เท่านั้น ห้ามวินิจฉัยโรคแทนแพทย์และห้ามสั่ง/ปรับขนาดยาเอง',
         '5. หากข้อมูลใดไม่มีใน JSON ให้ระบุสั้นๆ ว่า "ไม่มีข้อมูล"',
-        '6. ตอบภาษาไทยกระชับ มีโครงสร้างชัดเจน ประมาณ 250–350 คำ อ่านจบได้ภายใน 15 วินาทีหน้าห้องตรวจ OPD',
+        isDeep
+          ? '6. ตอบภาษาไทยกระชับเป็นระบบ ประมาณ 350–450 คำ ครอบคลุมแนวโน้มระยะยาวครบถ้วน'
+          : '6. ตอบภาษาไทยกระชับ มีโครงสร้างชัดเจน ประมาณ 250–350 คำ อ่านจบได้ภายใน 15 วินาทีหน้าห้องตรวจ OPD',
         '7. ลงท้ายด้วยบรรทัดสั้นๆ ว่า: "_สรุปโดย Local AI เพื่อให้แพทย์พิจารณาตัดสินใจ ไม่ใช่การสั่งการรักษาอัตโนมัติ_"'
       ].join('\n')
     },
     {
       role: 'user',
       content: [
-        'วิเคราะห์และสรุปข้อมูลผู้ป่วย 360° รายนี้แบบเชื่อมโยงประวัติย้อนหลัง ตามโครงสร้าง 4 หัวข้อต่อไปนี้:',
+        `วิเคราะห์และสรุปข้อมูลผู้ป่วย 360° รายนี้แบบเชื่อมโยงประวัติย้อนหลัง ตามโครงสร้าง 4 หัวข้อต่อไปนี้:${deepInstruction}`,
         '**1. อาการ/โรคที่มาวันนี้:** อายุ เพศ แผนก กลุ่มโรคหลัก (clinical_focus / chronic_registry), อาการสำคัญ (CC/HPI/live_typing), วินิจฉัยปัจจุบัน และสัญญาณชีพวันนี้เทียบกับแนวโน้มเดิม (historical_vitals_trend / precomputed_signals)',
         '**2. วิเคราะห์ผลแล็บวันนี้ + แนวโน้มย้อนหลัง:** แยกชัดระหว่างผลแล็บวันนี้ (current_visit_labs) กับแนวโน้มรายรายการ (historical_labs_by_item + precomputed_signals) อ้างวันที่+ตัวเลขจริง แยกคำว่า วิกฤต (CRITICAL) กับ ผิดปกติ (ABNORMAL) แม่นยำ ชี้แนวโน้มดีขึ้น/แย่ลง และระบุชัดหากวันนี้ไม่มีผลแล็บแต่มีผลเดิม',
         '**3. ความเชื่อมโยงกับอาการป่วยวันนี้:** สรุปประวัติโรค/การรักษาย้อนหลัง (เน้น historical_visits ที่ relevant=true, major_past_diagnoses_24m, recent_ipd_admissions_24m), ผลแล็บเดิม และยาเดิม (historical_medications + high_alert_meds_24m) ที่อาจเกี่ยวข้องหรือช่วยอธิบายอาการที่มาวันนี้ได้ (เชิงข้อสังเกต ไม่วินิจฉัยแทนแพทย์)',

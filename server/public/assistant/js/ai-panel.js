@@ -14,6 +14,7 @@ let suggestionsController = null;
 let lastSuggestedVn = null;
 let lastPlainText = '';
 let currentTask = '';
+let currentDeepMonths = 0;
 let chatHistory = []; // In-memory only; strictly wiped in resetAiPanel()
 let patientVnObserver = null;
 
@@ -96,6 +97,8 @@ function renderChatThread(historyTurns, activeQuestion = '', activeReply = '', s
 function setUiGenerating(generating, statusText = '', isError = false) {
   const btnSummary = document.getElementById('btnAiSummary360');
   const btnCounsel = document.getElementById('btnAiCounseling');
+  const btnDeep24 = document.getElementById('btnAiDeep24');
+  const btnDeep36 = document.getElementById('btnAiDeep36');
   const btnAsk = document.getElementById('btnAiAsk');
   const questionInput = document.getElementById('localAiQuestionInput');
   const btnStop = document.getElementById('btnAiStop');
@@ -105,11 +108,19 @@ function setUiGenerating(generating, statusText = '', isError = false) {
 
   if (btnSummary) {
     btnSummary.disabled = generating;
-    btnSummary.classList.toggle('active', generating && currentTask === 'summary360');
+    btnSummary.classList.toggle('active', generating && currentTask === 'summary360' && !currentDeepMonths);
   }
   if (btnCounsel) {
     btnCounsel.disabled = generating;
     btnCounsel.classList.toggle('active', generating && currentTask === 'patient_counseling');
+  }
+  if (btnDeep24) {
+    btnDeep24.disabled = generating;
+    btnDeep24.classList.toggle('active', generating && currentTask === 'summary360' && currentDeepMonths === 24);
+  }
+  if (btnDeep36) {
+    btnDeep36.disabled = generating;
+    btnDeep36.classList.toggle('active', generating && currentTask === 'summary360' && currentDeepMonths === 36);
   }
   if (btnAsk) btnAsk.disabled = generating;
   if (questionInput) questionInput.disabled = generating;
@@ -143,6 +154,9 @@ function setHistoryMetaLabel(historyCounts) {
   const focusLabel = String(historyCounts.focusLabel || '').trim();
 
   const parts = [];
+  if (historyCounts.deep && historyCounts.historyMonths) {
+    parts.push(`🔎 เจาะลึก ${historyCounts.historyMonths} เดือน`);
+  }
   if (focusLabel) parts.push(`บริบท: ${focusLabel}`);
   if (pastVisits > 0) {
     parts.push(relevantVisits > 0 ? `Visit ${pastVisits} (ตรงโรค ${relevantVisits})` : `Visit ย้อนหลัง ${pastVisits} ครั้ง`);
@@ -255,6 +269,7 @@ export function resetAiPanel() {
   lastSuggestedVn = null;
   lastPlainText = '';
   currentTask = '';
+  currentDeepMonths = 0;
   chatHistory = [];
   const outputWrap = document.getElementById('localAiOutputWrap');
   const outputEl = document.getElementById('localAiOutput');
@@ -379,7 +394,7 @@ async function runPeSuggestion() {
   }
 }
 
-async function runAiTask(task, questionText = '') {
+async function runAiTask(task, questionText = '', opts = {}) {
   if (!aiEnabled) return;
   if (!state.currentVn) {
     showAppNotice('กรุณาเลือกหรือรอโหลดข้อมูลผู้ป่วยก่อนเรียกใช้ Local AI', 'warning');
@@ -387,6 +402,8 @@ async function runAiTask(task, questionText = '') {
   }
 
   const isChat = task === 'chat';
+  const isDeep = Boolean(opts?.deep) && task === 'summary360';
+  const deepMonths = isDeep ? (Number(opts.deepMonths) || 24) : 0;
   const cleanQuestion = isChat ? String(questionText || '').trim().slice(0, MAX_QUESTION_LEN) : '';
   if (isChat && !cleanQuestion) {
     document.getElementById('localAiQuestionInput')?.focus();
@@ -401,6 +418,7 @@ async function runAiTask(task, questionText = '') {
   const controller = new AbortController();
   activeController = controller;
   currentTask = task;
+  currentDeepMonths = deepMonths;
   lastPlainText = '';
 
   const historySnapshot = isChat ? chatHistory.slice(-MAX_CHAT_MESSAGES) : [];
@@ -424,7 +442,9 @@ async function runAiTask(task, questionText = '') {
 
   const label = isChat
     ? 'กำลังตอบคำถาม...'
-    : (task === 'patient_counseling' ? 'กำลังร่างคำแนะนำผู้ป่วย...' : 'กำลังสรุปประวัติ 360°...');
+    : (task === 'patient_counseling'
+        ? 'กำลังร่างคำแนะนำผู้ป่วย...'
+        : (isDeep ? `กำลังวิเคราะห์เจาะลึก ${deepMonths} เดือน...` : 'กำลังสรุปประวัติ 360°...'));
   setUiGenerating(true, label);
 
   try {
@@ -433,6 +453,10 @@ async function runAiTask(task, questionText = '') {
       task,
       liveDiag: state.currentLiveDiag || ''
     };
+    if (isDeep) {
+      bodyPayload.deep = true;
+      bodyPayload.deepMonths = deepMonths;
+    }
     if (isChat) {
       bodyPayload.question = cleanQuestion;
       bodyPayload.history = historySnapshot;
@@ -641,6 +665,8 @@ function observePatientVnChanges() {
 export function setupLocalAiPanel() {
   document.getElementById('btnAiSummary360')?.addEventListener('click', () => runAiTask('summary360'));
   document.getElementById('btnAiCounseling')?.addEventListener('click', () => runAiTask('patient_counseling'));
+  document.getElementById('btnAiDeep24')?.addEventListener('click', () => runAiTask('summary360', '', { deep: true, deepMonths: 24 }));
+  document.getElementById('btnAiDeep36')?.addEventListener('click', () => runAiTask('summary360', '', { deep: true, deepMonths: 36 }));
   document.getElementById('btnAiSuggestPe')?.addEventListener('click', runPeSuggestion);
   document.getElementById('localAiChatForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
