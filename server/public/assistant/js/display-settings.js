@@ -7,7 +7,8 @@ export const AVAILABLE_FONTS = [
   'Noto Sans Thai',
   'Prompt',
   'IBM Plex Sans Thai',
-  'Kanit'
+  'Kanit',
+  'Google Sans'
 ];
 
 export const DEFAULT_UI_CONFIG = {

@@ -33,7 +33,7 @@
     .section-title{font-size:15px;font-weight:800;color:#0f2738;margin:0 0 4px}
     .section-desc{font-size:12.5px;color:var(--muted);margin:0 0 14px}
     .sub-section{margin-top:22px;padding-top:20px;border-top:1px solid #edf1f4}
-    .font-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+    .font-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
     .font-card{border:1.5px solid #dce5eb;background:#fff;border-radius:12px;padding:12px 10px;text-align:center;cursor:pointer;transition:all .15s;color:#1e3a4c}
     .font-card:hover{border-color:#5fafa2;background:#f5fcfa;transform:translateY(-1px)}
     .font-card.active{border-color:#08796e;background:#f0fdfa;box-shadow:0 0 0 2px rgba(8,121,110,0.16);color:#065f56}
@@ -187,7 +187,8 @@
       { name: 'Noto Sans Thai', sub: 'คมชัด ทันสมัย' },
       { name: 'Prompt', sub: 'โค้งมน เป็นกันเอง' },
       { name: 'IBM Plex Sans Thai', sub: 'โปร่ง ตัวเลขเด่น' },
-      { name: 'Kanit', sub: 'ชัดเจน กระชับ' }
+      { name: 'Kanit', sub: 'ชัดเจน กระชับ' },
+      { name: 'Google Sans', sub: 'เรียบหรู ทันสมัย' }
     ];
     const AVAILABLE_FONTS = FONT_META.map(f => f.name);
     const el = id => document.getElementById(id);

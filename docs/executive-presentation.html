@@ -24,6 +24,14 @@
     @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/ibm-plex-sans-thai/ibm-plex-sans-thai-thai-700.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
     @font-face { font-family: 'Kanit'; font-style: normal; font-weight: 400; font-display: swap; src: url('../server/public/vendor/fonts/kanit/kanit-thai-400.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
     @font-face { font-family: 'Kanit'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/kanit/kanit-thai-700.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Google Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('../server/public/vendor/fonts/google-sans/google-sans-thai-400.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Google Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('../server/public/vendor/fonts/google-sans/google-sans-latin-400.woff2') format('woff2'); }
+    @font-face { font-family: 'Google Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('../server/public/vendor/fonts/google-sans/google-sans-thai-500.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Google Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('../server/public/vendor/fonts/google-sans/google-sans-latin-500.woff2') format('woff2'); }
+    @font-face { font-family: 'Google Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('../server/public/vendor/fonts/google-sans/google-sans-thai-600.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Google Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('../server/public/vendor/fonts/google-sans/google-sans-latin-600.woff2') format('woff2'); }
+    @font-face { font-family: 'Google Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/google-sans/google-sans-thai-700.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'Google Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('../server/public/vendor/fonts/google-sans/google-sans-latin-700.woff2') format('woff2'); }
   </style>
   <style>
     :root {
@@ -524,7 +532,28 @@
       font-size: 14.5px;
     }
 
-    .font-swatch + .font-swatch { margin-top: 8px; }
+    .font-swatch + .font-swatch { margin-top: 6px; }
+    .font-swatch.compact { padding: 7px 12px; font-size: 14px; }
+
+    .mini-chip-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .mini-chip {
+      display: inline-flex;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #f0fdfa;
+      color: var(--teal-900);
+      border: 1px solid var(--teal-200);
+    }
+    .mini-chip.sky { background: #f0f9ff; color: var(--sky-700); border-color: var(--sky-200); }
+    .mini-chip.warn { background: #fffbeb; color: #92400e; border-color: var(--amber-200); }
+    .mini-chip.danger { background: #fff1f2; color: #9f1239; border-color: var(--rose-200); }
+    .card.tight { padding: 14px 17px; }
+    .card.tight h3 { font-size: 17px; margin-bottom: 6px; }
+    .card.tight p, .card.tight li { font-size: 13.8px; line-height: 1.44; }
+    .card.tight ul.clean-list { gap: 5px; }
 
     .font-name {
       font-weight: 700;
@@ -597,7 +626,7 @@
 
     .progress-fill {
       height: 100%;
-      width: 8.33%;
+      width: 6.67%;
       border-radius: 999px;
       background: linear-gradient(90deg, #2dd4bf 0%, #0d9488 100%);
       transition: width 0.25s ease;
@@ -777,7 +806,7 @@
         </div>
         <div class="slide-footer">
           <span>Sidebar Doctor Assistant · เอกสารนำเสนอผู้บริหารและคณะกรรมการ</span>
-          <span>01 / 12</span>
+          <span>01 / 15</span>
         </div>
       </section>
 
@@ -819,7 +848,7 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI</span>
-          <span>02 / 12</span>
+          <span>02 / 15</span>
         </div>
       </section>
 
@@ -867,7 +896,7 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI</span>
-          <span>03 / 12</span>
+          <span>03 / 15</span>
         </div>
       </section>
 
@@ -923,7 +952,7 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI</span>
-          <span>04 / 12</span>
+          <span>04 / 15</span>
         </div>
       </section>
 
@@ -977,14 +1006,201 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI</span>
-          <span>05 / 12</span>
+          <span>05 / 15</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: Clinical Rules (1/3) — Renal, Vitals & Critical Alerts -->
+      <section class="slide" data-title="เกณฑ์คลินิก (1/3): ไต, สัญญาณชีพ &amp; เตือนภาวะวิกฤต">
+        <div class="slide-top">
+          <span class="eyebrow">05 · CLINICAL RULES (1/3)</span>
+          <span class="slide-tag">อ้างอิงโค้ดจริง: clinical-engine.js &amp; renderers.js</span>
+        </div>
+        <h2 class="slide-title">การประเมินไต สัญญาณชีพ &amp; แจ้งเตือนภาวะวิกฤต</h2>
+        <p class="slide-sub">ทุกเกณฑ์คำนวณอัตโนมัติจาก HOSxP แบบ Real-Time พร้อมแยกความรุนแรงชัดเจนเพื่อลด Alert Fatigue</p>
+        <div class="slide-body">
+          <div class="grid-2" style="gap:16px;">
+            <div class="card tight teal">
+              <h3>🧮 ประเมินการทำงานของไต &amp; สัญญาณชีพ</h3>
+              <ul class="clean-list">
+                <li><strong>eGFR (CKD-EPI 2021):</strong> สูตร Race-free แบ่งระยะ <code>Stage 1 (≥90)</code>, <code>2 (60–89)</code>, <code>3a (45–59)</code>, <code>3b (30–44)</code>, <code>4 (15–29)</code>, <code>5 (&lt;15)</code></li>
+                <li><strong>CrCl (Cockcroft-Gault):</strong> ใช้น้ำหนักจริง (Actual BW) พร้อมคำนวณ <strong>IBW / AdjBW</strong> เมื่อ <code>BW &gt; 1.2×IBW</code></li>
+                <li><strong>ความดันโลหิต:</strong> เตือน <code>BP ≥ 140/90 mmHg</code> อัตโนมัติ พร้อมแสดงสรุป <strong>FBS / HbA1c</strong> และชีพจร</li>
+                <li><strong>หมายเหตุ:</strong> แสดงค่าไตจากแล็บล่าสุด หรือคำนวณสดทันทีเมื่อมี <code>Cr</code></li>
+              </ul>
+            </div>
+            <div class="card tight danger">
+              <h3>🚨 แจ้งเตือน Sepsis / qSOFA</h3>
+              <ul class="clean-list">
+                <li><strong>เกณฑ์ qSOFA 3 ข้อ:</strong> <code>RR ≥ 22/min</code> · <code>SBP ≤ 100 mmHg</code> · <strong>สติเปลี่ยน (AMS)</strong> จากระดับสติ <code>&gt;1</code> หรือคำสำคัญ (ซึม/สับสน/ไม่ตอบสนอง)</li>
+                <li><strong>ระดับวิกฤต (Critical):</strong> <code>qSOFA ≥ 2/3</code> → แนะนำเปิดเส้น IV, CBC, Hemoculture×2, Lactate, ATB ตาม Protocol</li>
+                <li><strong>ระดับเฝ้าระวัง (Warning):</strong> <code>qSOFA = 1</code> ร่วมกับสงสัยติดเชื้อ (<code>T ≥ 38.0°C</code> / <code>&lt; 36°C</code>, <code>P ≥ 90</code>, ICD-10 ติดเชื้อ) และ (มีไข้ / <code>RR ≥ 24</code> / <code>SBP ≤ 90</code>)</li>
+              </ul>
+            </div>
+            <div class="card tight warn">
+              <h3>🦟 เฝ้าระวังไข้เลือดออก (Dengue Alert)</h3>
+              <ul class="clean-list">
+                <li><strong>เงื่อนไขคัดกรอง:</strong> ICD-10 <code>A90/A91/A97</code>, CC ไข้เลือดออก, ผล Dengue บวก, หรือไข้ร่วมกับ <code>Plt ≤ 150,000</code></li>
+                <li><strong>วิกฤต (Critical / Plasma Leakage):</strong> <code>Hct</code> เพิ่ม <strong>≥ 20%</strong> เทียบ Baseline เดิม, หรือ <code>Hct ≥ 48% + Plt ≤ 100,000</code>, หรือ <code>Plt ≤ 50,000 /uL</code></li>
+                <li><strong>เฝ้าระวัง (Warning):</strong> <code>Plt ≤ 100,000 /uL</code>, ผลบวก, หรือวินิจฉัยสงสัย → เตือนห้ามใช้ <strong>NSAIDs / Aspirin / สเตียรอยด์</strong></li>
+              </ul>
+            </div>
+            <div class="card tight sky">
+              <h3>🚦 มาตรฐานการจัดระดับผลแล็บ 4 ชั้น</h3>
+              <div class="mini-chip-grid" style="margin-bottom:8px;">
+                <span class="mini-chip danger">🚨 วิกฤต (CRITICAL)</span>
+                <span class="mini-chip warn">🔺🔻 ผิดปกติ (ABNORMAL)</span>
+                <span class="mini-chip" style="background:#fefce8;border-color:#fde047;color:#854d0e;">👀 เฝ้าระวัง (WATCH)</span>
+                <span class="mini-chip">✅ ปกติ (NORMAL)</span>
+              </div>
+              <ul class="clean-list">
+                <li><strong>CRITICAL</strong> เฉพาะเมื่อ <code>critical_result='Y'</code> (แสดงขอบกระพริบสีแดง + เรียงบนสุด)</li>
+                <li><strong>ABNORMAL</strong> เมื่อ <code>abnormal_result='Y'</code> หรือค่าออกนอกช่วงอ้างอิง</li>
+                <li><strong>WATCH</strong> เฉพาะค่าก้ำกึ่งใกล้ขอบค่าปกติ (ระยะ 5% / borderline) เพื่อให้แพทย์สังเกตล่วงหน้า</li>
+                <li>เรียงลำดับอัตโนมัติ: <strong>วิกฤต → ผิดปกติ → เฝ้าระวัง → ปกติ</strong></li>
+              </ul>
+            </div>
+          </div>
+          <div class="callout" style="margin-top:12px;padding:10px 16px;font-size:14px;">
+            <span>🔍</span>
+            <div><strong>ความแม่นยำทางคลินิก:</strong> ตัวระบบและ Local AI ถูกบังคับใช้กฎแยกคำว่า <strong>“วิกฤต (CRITICAL)”</strong> กับ <strong>“ผิดปกติ (ABNORMAL)”</strong> อย่างเคร่งครัด ไม่ปะปนกัน</div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>06 / 15</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: Clinical Rules (2/3) — Continuity, Care Gaps, Drug Safety & Herbs -->
+      <section class="slide" data-title="เกณฑ์คลินิก (2/3): ความต่อเนื่อง, Care Gap, ยา &amp; สมุนไพร">
+        <div class="slide-top">
+          <span class="eyebrow">06 · CLINICAL RULES (2/3)</span>
+          <span class="slide-tag">ความปลอดภัยยา โรคเรื้อรัง &amp; แพทย์แผนไทย</span>
+        </div>
+        <h2 class="slide-title">ความต่อเนื่องในการรักษา, Care Gap, ยา/แพ้ยา &amp; สมุนไพร</h2>
+        <p class="slide-sub">ดักจับความเสี่ยงก่อนสั่งยา เชื่อมโยงประวัติรักษาเดิม และกรองคำแนะนำสมุนไพรอย่างรัดกุม</p>
+        <div class="slide-body">
+          <div class="grid-2" style="gap:16px;">
+            <div class="card tight sky">
+              <h3>🔁 ความต่อเนื่อง &amp; ประวัติแพ้ยา</h3>
+              <ul class="clean-list">
+                <li><strong>ER Revisit 48 ชม.:</strong> แจ้งเตือนพร้อมเวลากลับมา (ชม./นาที), อาการ และวินิจฉัยที่ ER</li>
+                <li><strong>IPD Readmission 28 วัน:</strong> ดึงวันจำหน่าย, วอร์ด และ PDx (ยกเว้นสถานะ <code>dchstts/dchtype 08, 09</code>)</li>
+                <li><strong>ประวัติแพ้ยา 3 สถานะ:</strong> รวม <code>opd_allergy</code> + <code>patient.drugallergy</code> แยก <code>พบประวัติ</code> / <code>ปฏิเสธแพ้</code> / <code>ยังไม่ทราบ</code></li>
+                <li><strong>ยาเดิม 30 วัน &amp; ยาซ้ำซ้อน:</strong> แสดงรายการยาเดิมขยายทันที และเตือนเมื่อสั่งยาซ้ำภายใน <strong>≤ 20 วัน</strong></li>
+              </ul>
+            </div>
+            <div class="card tight warn">
+              <h3>📋 Chronic Care Gap (DM / HT / CKD)</h3>
+              <p style="margin-bottom:5px;color:var(--slate-600);">ตรวจจาก <code>clinicmember</code> (001/002/CKD), ICD-10 <code>E10/E11/E14/I10/N18</code> และ <code>eGFR &lt; 60</code>:</p>
+              <ul class="clean-list">
+                <li><strong>HbA1c (DM):</strong> เกณฑ์ทุก <strong>6 เดือน (180 วัน)</strong></li>
+                <li><strong>LDL-C (DM/HT):</strong> เกณฑ์ทุก <strong>1 ปี (365 วัน)</strong></li>
+                <li><strong>Creatinine / eGFR (DM/HT/CKD):</strong> เกณฑ์ทุก <strong>1 ปี (365 วัน)</strong></li>
+                <li><strong>uACR (DM/HT/CKD):</strong> ทุก <strong>1 ปี</strong> (ขยายคำค้น + <strong>UA Protein รหัส 100 Fallback</strong>)</li>
+                <li><strong>Potassium / K (eGFR &lt; 30):</strong> เกณฑ์ทุก <strong>6 เดือน (180 วัน)</strong></li>
+              </ul>
+            </div>
+            <div class="card tight danger">
+              <h3>💊 ความปลอดภัยยา &amp; ปฏิกิริยาระหว่างยา (DDI)</h3>
+              <ul class="clean-list">
+                <li><strong>Metformin:</strong> <code>eGFR &lt; 30</code> ห้ามใช้ · <code>30–44</code> ไม่เกิน <code>1,000 mg/วัน</code></li>
+                <li><strong>NSAIDs:</strong> <code>eGFR &lt; 30</code> หรือ <code>Cr ≥ 2.0</code> ห้ามใช้ · <code>30–59</code> หลีกเลี่ยง/สั้นที่สุด · เตือนสั่งซ้ำ ≥ 2 ตัว</li>
+                <li><strong>Colchicine / Allopurinol (<code>eGFR &lt; 30</code>):</strong> ปรับลดขนาดยาป้องกันพิษสะสม/AHS</li>
+                <li><strong>Spironolactone:</strong> ห้ามใช้เมื่อ <code>eGFR &lt; 30</code> หรือ <code>K ≥ 5.0</code> (เสี่ยง Hyperkalemia)</li>
+                <li><strong>Critical DDI:</strong> <strong>Warfarin + NSAIDs/Tramadol</strong> · <strong>Dual RAAS (ACEI + ARB)</strong></li>
+              </ul>
+            </div>
+            <div class="card tight teal">
+              <h3>🌿 แพทย์แผนไทย สมุนไพร &amp; อุปกรณ์กายภาพ</h3>
+              <ul class="clean-list">
+                <li><strong>งดแนะนำสมุนไพรอัตโนมัติ (Global Suppression)</strong> เมื่อพบ: ใช้ <strong>Warfarin/ยาต้านแข็งตัวเลือด</strong>, <code>eGFR &lt; 30</code> / <code>Cr ≥ 2.0</code>, <code>AST หรือ ALT &gt; 100 U/L</code>, หรือ <strong>ตั้งครรภ์</strong></li>
+                <li><strong>กรองเฉพาะตัวยา:</strong> เช่น สหัสธารางดเมื่อ <code>BP ≥ 150/95</code> หรือ <code>T ≥ 38°C</code>, ขมิ้นชันงดเมื่อนิ่ว/อุดตันทางเดินน้ำดี, ชุมเห็ดเทศงดเมื่อลำไส้อุดตัน</li>
+                <li><strong>ตัวกรอง <code>isLowBack</code>:</strong> แนะนำ <strong>เสื้อพยุงหลัง (LS Support)</strong> เฉพาะปวดหลัง/เอว/LBP จริง (ตัดคำลวง เช่น หลังเท้า/หลังมือ/หลังเข่า/หลังกิน/หลังคลอด) พร้อมร่าง <strong>PE</strong> ตรงตำแหน่ง</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>07 / 15</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 8: Clinical Rules (3/3) — Local AI Intelligence & Safety Guardrails -->
+      <section class="slide" data-title="เกณฑ์คลินิก (3/3): ความอัจฉริยะ Local AI &amp; Guardrails">
+        <div class="slide-top">
+          <span class="eyebrow">07 · CLINICAL RULES (3/3)</span>
+          <span class="slide-tag">Disease-Aware Context &amp; Deterministic Signals</span>
+        </div>
+        <h2 class="slide-title">เงื่อนไขอัจฉริยะของ Local AI &amp; Safety Guardrails</h2>
+        <p class="slide-sub">คำนวณสัญญาณแนวโน้มเชิงตัวเลขก่อนส่งให้โมเดล เพื่อให้ AI วิเคราะห์ตรงโรคและลดความเสี่ยงการหลอน (Hallucination)</p>
+        <div class="slide-body">
+          <div class="grid-asym" style="gap:18px;">
+            <div style="display:grid;gap:14px;">
+              <div class="card tight teal">
+                <h3>🎯 9 กลุ่มโรค (<code>detectClinicalFocus</code>)</h3>
+                <p style="margin-bottom:5px;">ให้คะแนนจาก ICD-10 (<code>+4</code>), CC/HPI/PE/live typing (<code>+3</code>), PMH/<code>chronic_registry</code> (<code>+2</code>), eGFR&lt;60/Warfarin (<code>+2</code>), Alert วิกฤต (<code>+4</code>) แล้วเลือก <strong>Top 3</strong>:</p>
+                <div class="mini-chip-grid">
+                  <span class="mini-chip">ไต/CKD</span>
+                  <span class="mini-chip">เบาหวาน/เมตาบอลิก</span>
+                  <span class="mini-chip">ความดัน/หัวใจ</span>
+                  <span class="mini-chip">วัณโรค/ทางเดินหายใจ</span>
+                  <span class="mini-chip">ติดเชื้อ/Sepsis</span>
+                  <span class="mini-chip">ไข้เลือดออก/โลหิตวิทยา</span>
+                  <span class="mini-chip">ทางเดินอาหาร/ตับ</span>
+                  <span class="mini-chip">กระดูกและข้อ/ปวดกล้ามเนื้อ</span>
+                  <span class="mini-chip">ระบบประสาท/หลอดเลือดสมอง</span>
+                </div>
+              </div>
+              <div class="card tight sky">
+                <h3>🗂️ การจัดบริบทประวัติย้อนหลังอัจฉริยะ</h3>
+                <ul class="clean-list">
+                  <li><strong><code>chronic_registry</code>:</strong> ดึงทะเบียนคลินิกโรคเรื้อรังที่ยัง Active จาก <code>clinicmember</code></li>
+                  <li><strong>Hybrid Past Visits:</strong> ผสม <strong>50% Visit ตรงโรค + 50% ล่าสุดทั่วไป</strong> (ค่าเริ่มต้น 10 Visits ใน 12 เดือน)</li>
+                  <li><strong><code>historical_labs_by_item</code>:</strong> เรียงเก่า → ใหม่ รายตัว (4 ค่า/รายการ, สูงสุด 90 รายการ) จัดลำดับ: <em>ผิดปกติ 6 เดือนล่าสุด → ตรงกลุ่มโรค → อวัยวะสำคัญ → อื่นๆ</em></li>
+                </ul>
+              </div>
+            </div>
+            <div style="display:grid;gap:14px;">
+              <div class="card tight">
+                <h3>📐 9 <code>precomputed_signals</code> (คำนวณจริงก่อนส่ง AI)</h3>
+                <div class="mini-chip-grid" style="margin-bottom:8px;">
+                  <span class="mini-chip sky"><code>egfr_trend</code> (eGFR/Cr)</span>
+                  <span class="mini-chip danger"><code>weight_change</code> (≥ 5% loss)</span>
+                  <span class="mini-chip sky"><code>bp_trend</code> (เทียบค่าเฉลี่ยเดิม)</span>
+                  <span class="mini-chip"><code>hba1c_trend</code></span>
+                  <span class="mini-chip"><code>ldl_trend</code></span>
+                  <span class="mini-chip"><code>platelet_trend</code></span>
+                  <span class="mini-chip"><code>hct_trend</code></span>
+                  <span class="mini-chip warn"><code>ast_alt_flag</code> (2× / 3× ULN)</span>
+                  <span class="mini-chip warn"><code>active_med_overlaps</code></span>
+                </div>
+                <p style="font-size:13.2px;color:var(--slate-600);">ลดภาระโมเดลในการคิดเลขเอง เช่น <code>ast_alt_flag</code> เตือน &gt;80 U/L (<code>2×</code>) และ ≥120 U/L (<code>3×</code> ระวังยาพิษตับ)</p>
+              </div>
+              <div class="card tight danger">
+                <h3>🛡️ กฎเหล็กความปลอดภัยของ AI</h3>
+                <ul class="clean-list">
+                  <li><strong>Zero-PII &amp; LAN-Only:</strong> ตัด HN/VN/AN/CID/ชื่อ/เบอร์โทร/ชื่อแพทย์ก่อนส่ง และบล็อก Public URL อัตโนมัติ</li>
+                  <li><strong>ห้ามแต่งเติมข้อมูล:</strong> ไม่มีใน JSON ให้ตอบ <em>“ไม่พบข้อมูลดังกล่าวในประวัติที่ดึงมา”</em></li>
+                  <li><strong>ห้ามสั่ง/ปรับขนาดยาเอง:</strong> ระบุเป็นข้อสังเกตประกอบการพิจารณาของแพทย์เท่านั้น</li>
+                  <li><strong>Zero Cross-Patient Leak:</strong> ล้างประวัติ Q&amp;A อัตโนมัติทันทีเมื่อเปลี่ยนคนไข้</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>LP Sidebar Doctor Assistant + Local AI</span>
+          <span>08 / 15</span>
         </div>
       </section>
 
       <!-- SLIDE 6: Parallel Architecture -->
       <section class="slide" data-title="สถาปัตยกรรมระบบ &amp; การทำงานคู่ขนานไม่กระทบระบบเดิม">
         <div class="slide-top">
-          <span class="eyebrow">05 · PARALLEL ARCHITECTURE</span>
+          <span class="eyebrow">08 · PARALLEL ARCHITECTURE</span>
           <span class="slide-tag">Zero-Downtime Side-by-Side Deployment</span>
         </div>
         <h2 class="slide-title">สถาปัตยกรรมคู่ขนาน: ทดลองใช้ได้โดยไม่กระทบระบบหลัก</h2>
@@ -1047,14 +1263,14 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI</span>
-          <span>06 / 12</span>
+          <span>09 / 15</span>
         </div>
       </section>
 
       <!-- SLIDE 7: Security & PDPA -->
       <section class="slide" data-title="ความปลอดภัยข้อมูล &amp; PDPA">
         <div class="slide-top">
-          <span class="eyebrow">06 · SECURITY &amp; PDPA GOVERNANCE</span>
+          <span class="eyebrow">09 · SECURITY &amp; PDPA GOVERNANCE</span>
           <span class="slide-tag">Privacy by Design &amp; Clinical Safety</span>
         </div>
         <h2 class="slide-title">ความปลอดภัยข้อมูลและมาตรฐาน PDPA</h2>
@@ -1095,14 +1311,14 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI</span>
-          <span>07 / 12</span>
+          <span>10 / 15</span>
         </div>
       </section>
 
       <!-- SLIDE 8: Hardware Readiness & Live Verification -->
       <section class="slide" data-title="ความพร้อมด้านฮาร์ดแวร์ &amp; ผลทดสอบจริง">
         <div class="slide-top">
-          <span class="eyebrow">07 · HARDWARE &amp; LIVE TEST</span>
+          <span class="eyebrow">10 · HARDWARE &amp; LIVE TEST</span>
           <span class="slide-tag">Verified Against On-Premise AI Appliance</span>
         </div>
         <h2 class="slide-title">ความพร้อมด้านฮาร์ดแวร์และผลการทดสอบจริง</h2>
@@ -1156,14 +1372,14 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI</span>
-          <span>08 / 12</span>
+          <span>11 / 15</span>
         </div>
       </section>
 
       <!-- SLIDE 9: UX/UI Upgrades -->
       <section class="slide" data-title="การปรับแต่ง UX/UI ใหม่ (Offline &amp; Friendly)">
         <div class="slide-top">
-          <span class="eyebrow">08 · UX/UI &amp; OFFLINE POLISH</span>
+          <span class="eyebrow">11 · UX/UI &amp; OFFLINE POLISH</span>
           <span class="slide-tag">Designed for Long Clinical Hours</span>
         </div>
         <h2 class="slide-title">ยกระดับ UX/UI ให้สบายตา ออฟไลน์ 100% และตั้งค่าง่าย</h2>
@@ -1172,13 +1388,14 @@
           <div class="grid-asym">
             <div class="card">
               <div class="card-icon">🔤</div>
-              <h3>Offline Google Fonts 5 ตระกูล (ไม่มี CDN ภายนอก)</h3>
-              <p style="margin-bottom:12px;">บันทึกไฟล์ <code>.woff2</code> (thai + latin, น้ำหนัก 400–700) ไว้ในเซิร์ฟเวอร์โรงพยาบาลโดยตรง โหลดเร็วและใช้งานได้แม้ตัดอินเทอร์เน็ต:</p>
-              <div class="font-swatch" style="font-family:'Sarabun',sans-serif;"><span class="font-name">Sarabun (ค่าเริ่มต้น)</span><span style="color:var(--slate-600);">อ่านสบายตา · HN 0001234</span></div>
-              <div class="font-swatch" style="font-family:'Noto Sans Thai',sans-serif;"><span class="font-name">Noto Sans Thai</span><span style="color:var(--slate-600);">ทันสมัย ชัดเจน · eGFR 58</span></div>
-              <div class="font-swatch" style="font-family:'Prompt',sans-serif;"><span class="font-name">Prompt</span><span style="color:var(--slate-600);">คมชัด หัวข้อเด่น · BP 135/82</span></div>
-              <div class="font-swatch" style="font-family:'IBM Plex Sans Thai',sans-serif;"><span class="font-name">IBM Plex Sans Thai</span><span style="color:var(--slate-600);">ตัวเลขแม่นยำ · Lab 12.4</span></div>
-              <div class="font-swatch" style="font-family:'Kanit',sans-serif;"><span class="font-name">Kanit</span><span style="color:var(--slate-600);">โปร่ง โค้งนุ่ม · DM/HT</span></div>
+              <h3>Offline Google Fonts 6 ตระกูล (ไม่มี CDN ภายนอก)</h3>
+              <p style="margin-bottom:10px;font-size:14.5px;">บันทึกไฟล์ <code>.woff2</code> (thai + latin, น้ำหนัก 400–700, 48 ไฟล์ ~0.86 MB) ไว้ในเซิร์ฟเวอร์โรงพยาบาลโดยตรง โหลดเร็วและใช้งานได้แม้ตัดอินเทอร์เน็ต:</p>
+              <div class="font-swatch compact" style="font-family:'Sarabun',sans-serif;"><span class="font-name">Sarabun (ค่าเริ่มต้น)</span><span style="color:var(--slate-600);">อ่านสบายตา · HN 0001234</span></div>
+              <div class="font-swatch compact" style="font-family:'Google Sans',sans-serif;"><span class="font-name">Google Sans (ใหม่)</span><span style="color:var(--slate-600);">เรียบหรู ทันสมัย · eGFR 58</span></div>
+              <div class="font-swatch compact" style="font-family:'Noto Sans Thai',sans-serif;"><span class="font-name">Noto Sans Thai</span><span style="color:var(--slate-600);">ชัดเจน อ่านง่าย · BP 135/82</span></div>
+              <div class="font-swatch compact" style="font-family:'Prompt',sans-serif;"><span class="font-name">Prompt</span><span style="color:var(--slate-600);">คมชัด หัวข้อเด่น · Cr 1.1</span></div>
+              <div class="font-swatch compact" style="font-family:'IBM Plex Sans Thai',sans-serif;"><span class="font-name">IBM Plex Sans Thai</span><span style="color:var(--slate-600);">ตัวเลขแม่นยำ · Lab 12.4</span></div>
+              <div class="font-swatch compact" style="font-family:'Kanit',sans-serif;"><span class="font-name">Kanit</span><span style="color:var(--slate-600);">โปร่ง โค้งนุ่ม · DM/HT</span></div>
             </div>
             <div style="display:grid;gap:16px;">
               <div class="card teal">
@@ -1204,14 +1421,14 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI</span>
-          <span>09 / 12</span>
+          <span>12 / 15</span>
         </div>
       </section>
 
       <!-- SLIDE 10: 3-Phase Pilot Plan -->
       <section class="slide" data-title="แผนการนำร่อง 3 ระยะ">
         <div class="slide-top">
-          <span class="eyebrow">09 · IMPLEMENTATION ROADMAP</span>
+          <span class="eyebrow">12 · IMPLEMENTATION ROADMAP</span>
           <span class="slide-tag">Low-Risk Phased Rollout</span>
         </div>
         <h2 class="slide-title">แผนการนำร่องและขยายผล 3 ระยะ</h2>
@@ -1256,14 +1473,14 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI</span>
-          <span>10 / 12</span>
+          <span>13 / 15</span>
         </div>
       </section>
 
       <!-- SLIDE 11: Success KPIs -->
       <section class="slide" data-title="ตัวชี้วัดความสำเร็จ (KPIs)">
         <div class="slide-top">
-          <span class="eyebrow">10 · SUCCESS METRICS</span>
+          <span class="eyebrow">13 · SUCCESS METRICS</span>
           <span class="slide-tag">Measurable Clinical, Operational &amp; Safety KPIs</span>
         </div>
         <h2 class="slide-title">ตัวชี้วัดความสำเร็จของโครงการ (KPIs)</h2>
@@ -1304,14 +1521,14 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI</span>
-          <span>11 / 12</span>
+          <span>14 / 15</span>
         </div>
       </section>
 
       <!-- SLIDE 12: Closing / Decisions Requested -->
       <section class="slide closing" data-title="สรุปข้อเสนอเพื่อพิจารณาอนุมัติ">
         <div class="slide-top">
-          <span class="eyebrow">11 · CALL TO ACTION</span>
+          <span class="eyebrow">14 · CALL TO ACTION</span>
           <span class="slide-tag">ข้อเสนอเพื่อพิจารณาอนุมัติ</span>
         </div>
         <h2 class="slide-title">สรุปข้อเสนอเพื่อพิจารณาอนุมัติ</h2>
@@ -1348,7 +1565,7 @@
         </div>
         <div class="slide-footer">
           <span>LP Sidebar Doctor Assistant + Local AI · ขอบคุณคณะผู้บริหารและทีมงานทุกท่าน</span>
-          <span>12 / 12</span>
+          <span>15 / 15</span>
         </div>
       </section>
 
@@ -1359,7 +1576,7 @@
   <nav class="controls-bar" aria-label="ควบคุมสไลด์">
     <div class="ctrl-group">
       <button type="button" class="ctrl-btn" id="btnPrev" title="สไลด์ก่อนหน้า (←)">◀ ก่อนหน้า</button>
-      <span class="ctrl-counter" id="slideCounter">01 / 12</span>
+      <span class="ctrl-counter" id="slideCounter">01 / 15</span>
       <button type="button" class="ctrl-btn" id="btnNext" title="สไลด์ถัดไป (→ / Space)">ถัดไป ▶</button>
     </div>
 
@@ -1378,7 +1595,7 @@
   <!-- Overview Thumbnail Modal -->
   <div class="overview-overlay" id="overviewOverlay" role="dialog" aria-modal="true" aria-label="ภาพรวมสไลด์ทั้งหมด">
     <div class="overview-head">
-      <h3>ภาพรวมสไลด์ทั้งหมด (12 หน้า)</h3>
+      <h3>ภาพรวมสไลด์ทั้งหมด (15 หน้า)</h3>
       <button type="button" class="ctrl-btn" id="btnCloseOverview">ปิด (Esc)</button>
     </div>
     <div class="overview-grid" id="overviewGrid"></div>

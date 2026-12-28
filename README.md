@@ -128,7 +128,7 @@ install-windows.bat
 * 👩‍⚕️ **[คู่มือการใช้งานสำหรับแพทย์และบุคลากร (USER_MANUAL.md)](USER_MANUAL.md):**  
   วิธีใช้งาน Companion, หน้าจอ Sidebar Doctor Assistant, การอ่านผลแจ้งเตือน และการตั้งค่าการแสดงผลส่วนตัว
 * 📊 **[สไลด์นำเสนอผู้บริหารแบบออฟไลน์ (docs/executive-presentation.html)](docs/executive-presentation.html):**  
-  เอกสารนำเสนอ 12 หน้า (HTML Offline 16:9 รองรับเต็มจอและพิมพ์เป็น PDF)
+  เอกสารนำเสนอ 15 หน้า (HTML Offline 16:9 รองรับเต็มจอและพิมพ์เป็น PDF — ครอบคลุมฟีเจอร์ AI และเกณฑ์คลินิกครบถ้วน)
 * 📖 **[คู่มือการติดตั้งระดับ Production (PRODUCTION_DEPLOYMENT_GUIDE.md)](PRODUCTION_DEPLOYMENT_GUIDE.md):**  
   ครอบคลุมการประเมินผลกระทบต่อระบบเดิม, การตั้งค่า Reverse Proxy (Nginx/IIS), คำสั่ง SQL สร้าง User สำหรับ DBA, และรายการตรวจสอบก่อนเปิดใช้งานจริง (Readiness Checklist)
 * 🩺 **[คู่มือเกณฑ์และการตัดสินใจทางคลินิก (CLINICAL_DECISION_SUPPORT_SPEC.md)](CLINICAL_DECISION_SUPPORT_SPEC.md):**  

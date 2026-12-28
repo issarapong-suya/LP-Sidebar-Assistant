@@ -15,6 +15,7 @@ const COMPANION_SESSION_TTL_MS = 35000;
 const DEVICE_ID_RE = /^[a-zA-Z0-9._-]{4,100}$/;
 const AVAILABLE_FONTS = Object.freeze([
   'Sarabun',
+  'Google Sans',
   'Noto Sans Thai',
   'Prompt',
   'IBM Plex Sans Thai',
