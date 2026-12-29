@@ -95,6 +95,8 @@ function renderChatThread(historyTurns, activeQuestion = '', activeReply = '', s
 }
 
 function setUiGenerating(generating, statusText = '', isError = false) {
+  const aiCard = document.getElementById('localAiCard');
+  if (aiCard) aiCard.classList.toggle('is-generating', Boolean(generating));
   const btnSummary = document.getElementById('btnAiSummary360');
   const btnCounsel = document.getElementById('btnAiCounseling');
   const btnDeep24 = document.getElementById('btnAiDeep24');
