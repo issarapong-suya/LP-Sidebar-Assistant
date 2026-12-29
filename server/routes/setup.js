@@ -319,7 +319,7 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
           historyMonths: Math.min(Math.max(Number(config.localAi?.historyMonths) || 12, 1), 36),
           pastVisitsLimit: Math.min(Math.max(Number(config.localAi?.pastVisitsLimit) || 10, 4), 20),
           labsPerItemLimit: Math.min(Math.max(Number(config.localAi?.labsPerItemLimit) || 4, 2), 8),
-          medHistoryDays: Math.min(Math.max(Number(config.localAi?.medHistoryDays) || 90, 14), 180)
+          medHistoryDays: Math.min(Math.max(Number(config.localAi?.medHistoryDays) || 90, 14), 365)
         },
         ui: {
           ...normalizeUiConfig(config.ui),
