@@ -324,6 +324,9 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
         ui: {
           ...normalizeUiConfig(config.ui),
           availableFonts: [...AVAILABLE_FONTS]
+        },
+        demoMode: {
+          enabled: Boolean(config.demoMode?.enabled)
         }
       } : null
     });
@@ -596,6 +599,31 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
     }
   });
 
+  router.post('/api/setup/save-demo', localSetupOnly, (req, res) => {
+    try {
+      const config = db.getConfig();
+      if (!config) {
+        return res.status(400).json({ success: false, error: 'กรุณาตั้งค่าการเชื่อมต่อฐานข้อมูล HOSxP ในหน้า Setup หลักให้เสร็จก่อน' });
+      }
+      const rawEnabled = req.body?.demoMode && typeof req.body.demoMode === 'object'
+        ? req.body.demoMode.enabled
+        : req.body?.enabled;
+      const enabled = Boolean(rawEnabled);
+      config.demoMode = { enabled };
+      persistConfig(config);
+      audit.record({ requestId: req.requestId, action: 'DEMO_MODE_CONFIG_UPDATED', actor: 'local-setup', outcome: 'success' });
+      res.json({
+        success: true,
+        message: enabled
+          ? 'เปิดใช้งานโหมดนำเสนอเคสตัวอย่าง (Demo Mode) เรียบร้อยแล้ว'
+          : 'ปิดใช้งานโหมดนำเสนอเคสตัวอย่าง (Demo Mode) เรียบร้อยแล้ว',
+        demoMode: { enabled }
+      });
+    } catch (error) {
+      res.status(400).json({ success: false, error: `บันทึกการตั้งค่าโหมดนำเสนอไม่สำเร็จ: ${error.message}` });
+    }
+  });
+
   router.post('/api/setup/save', localSetupOnly, async (req, res) => {
     try {
       const body = req.body || {};
@@ -679,7 +707,12 @@ function createSetupRouter({ productVersion, productBuild, getCurrentPort, resta
             timeoutMs
           };
         })(),
-        ui: normalizeUiConfig(body.ui || {}, old?.ui || {})
+        ui: normalizeUiConfig(body.ui || {}, old?.ui || {}),
+        demoMode: {
+          enabled: body.demoMode && typeof body.demoMode === 'object' && body.demoMode.enabled !== undefined
+            ? Boolean(body.demoMode.enabled)
+            : Boolean(old?.demoMode?.enabled)
+        }
       };
       await db.closePool();
       fs.mkdirSync(path.dirname(db.CONFIG_PATH), { recursive: true });

@@ -859,7 +859,11 @@ function buildMessages(task, safeContext, options = {}) {
     const safeTurns = [];
     for (const turn of priorHistory) {
       if (!turn || !['user', 'assistant'].includes(turn.role)) continue;
-      const content = redactText(turn.content || '', 900);
+      // Strip any stray <think>...</think> or orphan </think> from prior turns so Qwen3 never mimics them
+      const rawContent = String(turn.content || '')
+        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .replace(/<\/?think>/gi, '');
+      const content = redactText(rawContent, 900);
       if (!content) continue;
       safeTurns.push({ role: turn.role, content });
     }
@@ -870,12 +874,17 @@ function buildMessages(task, safeContext, options = {}) {
         role: 'system',
         content: [
           'คุณคือผู้ช่วยแพทย์ตอบคำถามทางคลินิกแบบโต้ตอบ (Interactive Clinical Q&A Assistant) ทำงานภายในเครือข่ายโรงพยาบาลเท่านั้น',
-          'กฎเหล็กด้านความปลอดภัย:',
-          '1. ตอบคำถามโดยอ้างอิงเฉพาะข้อเท็จจริง ตัวเลข วันที่ ผลแล็บ สัญญาณชีพ ยา และแนวโน้มที่มีในข้อมูล JSON (รวมถึง precomputed_signals, clinical_focus, chronic_registry, historical_labs_by_item, historical_visits, high_alert_meds_24m, major_past_diagnoses_24m, recent_ipd_admissions_24m) เท่านั้น ห้ามแต่งเติมข้อมูลเองโดยเด็ดขาด',
-          '2. หากข้อมูลที่แพทย์ถามไม่มีอยู่ใน JSON ให้ตอบตรงๆ ว่า "ไม่พบข้อมูลดังกล่าวในประวัติที่ดึงมา" ห้ามคาดเดาหรือเติมตัวเลขเอง',
-          '3. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่า flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วน flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)" และห้ามระบุค่าที่ flag="ABNORMAL" หรือ "CRITICAL" ว่าเป็น "(ปกติ)"',
-          '4. ห้ามคำนวณหรือสั่งขนาดยาแทนแพทย์ หากมีประเด็นเรื่องยาให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณาของแพทย์"',
-          '5. ตอบภาษาไทยกระชับ ตรงประเด็น อ่านง่าย (Bullet สั้นๆ เมื่อเหมาะสม) และลงท้ายด้วย: "_ตอบโดย Local AI เพื่อประกอบการพิจารณาของแพทย์ ไม่ใช่การสั่งการรักษาอัตโนมัติ_"',
+          'กฎเหล็กด้านความปลอดภัยและการสื่อสารทางคลินิก:',
+          '1. ห้ามแต่งเติมข้อเท็จจริงของผู้ป่วยเองโดยเด็ดขาด (ตัวเลข วันที่ ผลแล็บ สัญญาณชีพ ยา การแพ้ยา หรือนัดหมาย ต้องตรงกับข้อมูลที่ให้มาเท่านั้น)',
+          '2. แยกการตอบให้ชัดเจนตามลักษณะคำถาม:',
+          '   - หากถามข้อเท็จจริงล้วนๆ (เช่น แพ้ยาอะไร, นัดวันไหน, แล็บล่าสุดเท่าไหร่): ตอบกระชับตรงประเด็นจากประวัติผู้ป่วยจริงเท่านั้น',
+          '   - หากถามเชิงวางแผน แนะนำ ติดตามผล หรือประเด็นที่ไม่มีบันทึกตรงๆ ในประวัติ (เช่น "ควรนัดต่อไหม?", "ควรตรวจอะไรเพิ่ม?", "มีข้อควรระวังอะไร?"): ให้ตอบแยกเป็น 2 ส่วนชัดเจน:',
+          '     **จากประวัติผู้ป่วยจริง:** สรุปเฉพาะข้อมูลที่มีบันทึกจริง (หากไม่มีส่วนใดให้ระบุอย่างเป็นธรรมชาติว่า "ไม่มีบันทึกข้อมูลส่วนนี้ในประวัติ")',
+          '     **แนวทางมาตรฐานที่แพทย์อาจพิจารณาเพิ่มเติม:** ให้หลักเวชปฏิบัติทั่วไปที่เชื่อมโยงกับโรค ค่าไต ผลแล็บ และสัญญาณชีพของผู้ป่วยรายนี้ได้ โดยระบุชัดว่าเป็นแนวทางทั่วไปประกอบการตัดสินใจของแพทย์ (ต้องประเมินอาการตรวจร่างกายหน้างานร่วมด้วย)',
+          '3. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่า flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วน flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)" และห้ามระบุค่าที่ flag="ABNORMAL" หรือ "CRITICAL" ว่าเป็น "(ปกติ)" (ดูทิศทาง dir="high" = สูง, dir="low" = ต่ำ)',
+          '4. ห้ามสั่งจ่าย หยุด หรือกำหนดขนาดยาเฉพาะเจาะจงแทนแพทย์ หากมีประเด็นเรื่องยาให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณาของแพทย์"',
+          '5. ห้ามพิมพ์คำว่า "JSON", โครงสร้างข้อมูล, หรือชื่อ key/field ภายในระบบ (เช่น appointment, next_date, clinical_focus, precomputed_signals, historical_labs_by_item, current_visit_labs, chronic_registry, high_alert_meds_24m, active_med_overlaps, flag="ABNORMAL") ออกมาในคำตอบเด็ดขาด ให้ใช้ภาษาแพทย์ไทยที่เป็นธรรมชาติแทน',
+          '6. ตอบภาษาไทยกระชับ อ่านง่าย (Bullet สั้นๆ เมื่อเหมาะสม) และลงท้ายด้วย: "_ตอบโดย Local AI เพื่อประกอบการพิจารณาของแพทย์ ไม่ใช่การสั่งการรักษาอัตโนมัติ_"',
           '',
           'บริบทผู้ป่วยปัจจุบันและประวัติย้อนหลัง (ตัดข้อมูลระบุตัวตนแล้ว):',
           '```json',
@@ -901,7 +910,7 @@ function buildMessages(task, safeContext, options = {}) {
           '1. ใช้เฉพาะข้อเท็จจริงจากข้อมูล JSON ที่ให้มาเท่านั้น (รวมถึง clinical_focus, chronic_registry, precomputed_signals, historical_labs_by_item, historical_visits, historical_vitals_trend, historical_medications, high_alert_meds_24m, major_past_diagnoses_24m, recent_ipd_admissions_24m) ห้ามแต่งเติมโรค ผลแล็บ หรือขนาดยาขึ้นเองโดยเด็ดขาด',
           '2. ใช้ภาษาไทยสุภาพ เข้าใจง่าย กระชับ เหมาะสำหรับให้แพทย์/พยาบาลปรับใช้คุยกับผู้ป่วยหรือส่งให้ญาติอ่าน',
           '3. หากผู้ป่วยแพ้ยา ใช้ Warfarin ไตเสื่อม (eGFR < 60) เอนไซม์ตับสูง น้ำหนักลดผิดปกติ หรือมีแนวโน้มผลแล็บ/ความดัน/น้ำตาลที่เปลี่ยนแปลงใน precomputed_signals ให้เชื่อมโยงคำแนะนำการดูแลตนเองและอาการเตือนอย่างเป็นธรรมชาติและตรงจุด',
-          '4. ห้ามแนะนำให้หยุด/ปรับขนาดยาเองโดยไม่ปรึกษาแพทย์',
+          '4. ห้ามแนะนำให้หยุด/ปรับขนาดยาเองโดยไม่ปรึกษาแพทย์ และห้ามพิมพ์คำว่า "JSON" หรือชื่อ field ภายในระบบออกมาในข้อความ',
           '5. ลงท้ายด้วยบรรทัดสั้นๆ ว่า: "_ร่างโดย Local AI เพื่อประกอบการพิจารณาของแพทย์และบุคลากรทางการแพทย์_"'
         ].join('\n')
       },
@@ -938,7 +947,7 @@ function buildMessages(task, safeContext, options = {}) {
         '2. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่าที่มี flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วนค่าที่ flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)" ห้ามปะปนกัน และห้ามระบุค่าที่ flag="ABNORMAL" หรือ "CRITICAL" ว่าเป็น "(ปกติ)" เด็ดขาด (ดูทิศทาง dir="high" = สูง, dir="low" = ต่ำ)',
         '3. แยกให้ชัดเจนระหว่าง "ผลแล็บวันนี้ (current_visit_labs)" กับ "แนวโน้มผลแล็บย้อนหลังรายรายการ (historical_labs_by_item และ precomputed_signals)" พร้อมระบุวันที่และตัวเลขจริงเสมอ หากวันนี้ยังไม่มีผลแล็บแต่มีผลเดิมให้ระบุชัดเจน',
         '4. การเชื่อมโยงประวัติ/แล็บ/ยาเดิมกับอาการวันนี้ให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณา" เท่านั้น ห้ามวินิจฉัยโรคแทนแพทย์และห้ามสั่ง/ปรับขนาดยาเอง',
-        '5. หากข้อมูลใดไม่มีใน JSON ให้ระบุสั้นๆ ว่า "ไม่มีข้อมูล"',
+        '5. หากข้อมูลใดไม่มีใน JSON ให้ระบุสั้นๆ ว่า "ไม่มีข้อมูล" และห้ามพิมพ์คำว่า "JSON" หรือชื่อ field/key ภายในระบบ (เช่น clinical_focus, precomputed_signals, current_visit_labs, historical_labs_by_item, chronic_registry, high_alert_meds_24m, active_med_overlaps) ออกมาในคำตอบ ให้ใช้ภาษาแพทย์ไทยที่เป็นธรรมชาติแทน',
         isDeep
           ? '6. ตอบภาษาไทยกระชับเป็นระบบ ประมาณ 350–450 คำ ครอบคลุมแนวโน้มระยะยาวครบถ้วน'
           : '6. ตอบภาษาไทยกระชับ มีโครงสร้างชัดเจน ประมาณ 250–350 คำ อ่านจบได้ภายใน 15 วินาทีหน้าห้องตรวจ OPD',
@@ -1013,14 +1022,21 @@ function isQwen3Model(model) {
 }
 
 /**
- * Strips <think>...</think> reasoning blocks even when tags split across chunks.
+ * Strips <think>...</think> reasoning blocks AND orphan </think> tags (even when split across chunks).
+ * If Qwen3 leaks raw reasoning before an orphan </think>, calls onReset() once real post-</think>
+ * answer text arrives so the UI discards the leaked reasoning and shows only the final answer.
  */
-function createThinkTagStripper(onEmit) {
+function createThinkTagStripper(onEmit, onReset = null) {
   const OPEN_TAG = '<think>';
   const CLOSE_TAG = '</think>';
   let pending = '';
   let inThink = false;
   let trimLeadingAfterClose = false;
+  let emittedBeforeClose = false;
+  let orphanResetPending = false;
+  let orphanFallback = '';
+  let sawRealOpenThink = false;
+  let orphanResetCount = 0;
 
   const partialSuffixLen = (text, tag) => {
     const lower = text.toLowerCase();
@@ -1039,7 +1055,16 @@ function createThinkTagStripper(onEmit) {
       if (!out) return;
       trimLeadingAfterClose = false;
     }
-    if (out && typeof onEmit === 'function') onEmit(out);
+    if (!out) return;
+    if (orphanResetPending) {
+      orphanResetPending = false;
+      orphanFallback = '';
+      const hadEmitted = emittedBeforeClose;
+      emittedBeforeClose = false;
+      if (hadEmitted && typeof onReset === 'function') onReset();
+    }
+    emittedBeforeClose = true;
+    if (typeof onEmit === 'function') onEmit(out);
   };
 
   return {
@@ -1059,14 +1084,34 @@ function createThinkTagStripper(onEmit) {
           pending = keep > 0 ? pending.slice(pending.length - keep) : '';
           break;
         }
-        const openIdx = pending.toLowerCase().indexOf(OPEN_TAG);
+        const lower = pending.toLowerCase();
+        const openIdx = lower.indexOf(OPEN_TAG);
+        const closeIdx = lower.indexOf(CLOSE_TAG);
+
+        if (closeIdx !== -1 && (openIdx === -1 || closeIdx < openIdx)) {
+          const before = pending.slice(0, closeIdx);
+          pending = pending.slice(closeIdx + CLOSE_TAG.length);
+          trimLeadingAfterClose = true;
+          if (!sawRealOpenThink && orphanResetCount === 0 && (emittedBeforeClose || before.trim().length > 0)) {
+            orphanResetPending = true;
+            orphanResetCount = 1;
+            if (before) orphanFallback = before;
+          } else {
+            emit(before);
+          }
+          continue;
+        }
         if (openIdx !== -1) {
           emit(pending.slice(0, openIdx));
           pending = pending.slice(openIdx + OPEN_TAG.length);
           inThink = true;
+          sawRealOpenThink = true;
           continue;
         }
-        const keep = partialSuffixLen(pending, OPEN_TAG);
+        const keep = Math.max(
+          partialSuffixLen(pending, OPEN_TAG),
+          partialSuffixLen(pending, CLOSE_TAG)
+        );
         const safeLen = pending.length - keep;
         if (safeLen > 0) {
           emit(pending.slice(0, safeLen));
@@ -1077,6 +1122,13 @@ function createThinkTagStripper(onEmit) {
     },
     flush() {
       if (!inThink && pending) emit(pending);
+      if (orphanResetPending && orphanFallback) {
+        const fb = orphanFallback;
+        orphanResetPending = false;
+        orphanFallback = '';
+        trimLeadingAfterClose = false;
+        emit(fb);
+      }
       pending = '';
     }
   };
@@ -1092,7 +1144,7 @@ function buildQwen3RawPrompt(messages) {
   return parts.join('\n');
 }
 
-async function streamCompletion({ config, task, safeContext, options = {}, signal, onToken }) {
+async function streamCompletion({ config, task, safeContext, options = {}, signal, onToken, onReset }) {
   const aiCfg = getLocalAiConfig(config);
   if (!aiCfg.enabled) throw new Error('Local AI ยังไม่ได้เปิดใช้งานในหน้า Setup');
   const baseUrl = normalizeBaseUrl(aiCfg.endpoint);
@@ -1131,10 +1183,16 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
   const promptChars = JSON.stringify(messages).length;
   const qwen3NoThink = isQwen3Model(aiCfg.model);
   const useOllamaNative = aiCfg.engine === 'ollama' && qwen3NoThink;
-  const stripper = createThinkTagStripper((clean) => {
-    outputChars += clean.length;
-    if (typeof onToken === 'function') onToken(clean);
-  });
+  const stripper = createThinkTagStripper(
+    (clean) => {
+      outputChars += clean.length;
+      if (typeof onToken === 'function') onToken(clean);
+    },
+    () => {
+      outputChars = 0;
+      if (typeof onReset === 'function') onReset();
+    }
+  );
 
   try {
     // Use Ollama /api/generate with raw:true ChatML + empty closed <think> block for Qwen3

@@ -163,7 +163,7 @@ function renderAssistant(d, isChanged = false) {
       sepsisBanner.style.display = 'block';
       sepsisBanner.className = 'clinical-alert-banner sepsis-banner ' + sa.severity;
       sepsisBadge.textContent = 'qSOFA ' + sa.qsofaScore + '/3';
-      sepsisTitle.textContent = sa.title;
+      sepsisTitle.textContent = String(sa.title || '').replace(/^⚠️\s*/, '');
       sepsisMessage.textContent = sa.message;
       
       const c = sa.criteria || {};
@@ -952,6 +952,18 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
     riskReasons.push('ผู้ป่วยตั้งครรภ์ (Pregnancy): ห้ามใช้สมุนไพรที่มีฤทธิ์บีบมดลูกหรือส่งผลต่อทารกในครรภ์');
   }
 
+  // 5. ภาวะติดเชื้อรุนแรง / Sepsis (qSOFA Alert) — ห้ามแนะนำสมุนไพรในภาวะฉุกเฉิน/เสี่ยง AKI
+  const activeSepsisAlert = state.currentPatientData?.sepsisAlert;
+  if (activeSepsisAlert && activeSepsisAlert.hasAlert) {
+    riskReasons.push(`เฝ้าระวังภาวะติดเชื้อในกระแสเลือด/Sepsis (qSOFA ${activeSepsisAlert.qsofaScore || 0}/3): งดแนะนำยาสมุนไพรและควรรักษาภาวะติดเชื้อตาม Sepsis Protocol โดยด่วน`);
+  }
+
+  // 6. ภาวะไข้เลือดออก (Dengue Alert) — เสี่ยงเกล็ดเลือดต่ำและเลือดออก
+  const activeDengueAlert = state.currentPatientData?.dengueAlert;
+  if (activeDengueAlert && activeDengueAlert.hasAlert) {
+    riskReasons.push('เฝ้าระวังไข้เลือดออก (Dengue): งดแนะนำยาสมุนไพรรับประทานเนื่องจากเสี่ยงกระทบตับ เกล็ดเลือด และภาวะเลือดออก');
+  }
+
   const hasHerbalRisk = (riskReasons.length > 0);
 
   if (hasHerbalRisk) {
@@ -1013,10 +1025,18 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
   }
 
   // ฟังก์ชันตรวจสอบความปลอดภัยรายตัวยา (Suppression of Inappropriate/Contraindicated Herbs)
+  const isCkdStage3b = Boolean(egfr && egfr >= 30 && egfr < 45);
+  const isCkdStage3a = Boolean(egfr && egfr >= 45 && egfr < 60);
+  const ORAL_HERB_KEYS = new Set([
+    'fah_talai_jone', 'makham_pom', 'prasamaweang',
+    'thao_wan_priang', 'sahastara', 'khamin_chan', 'chumhet_thet'
+  ]);
   function isHerbSafe(herbKey) {
     const isSevereCkd = (egfr && egfr > 0 && egfr < 30) || (cr && cr >= 2.0);
     const hasHighLiver = astVal > 100 || altVal > 100;
     if (isSevereCkd || hasHighLiver) return false;
+    // CKD Stage 3b (eGFR 30-44): งดแนะนำยาสมุนไพรรับประทานทุกชนิด (คงไว้เฉพาะยาทาภายนอก/อุปกรณ์กายภาพที่เหมาะสม)
+    if (isCkdStage3b && ORAL_HERB_KEYS.has(herbKey)) return false;
     if (herbKey === 'fah_talai_jone') {
       return !isPregnant && !isOnWarfarin;
     }
@@ -1087,7 +1107,10 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
   // 2. ระบบกระดูกและกล้ามเนื้อ (Musculoskeletal / Pain / LBP / Cervicalgia / Knee OA)
   const isNeckOrHead = /ปวดท้ายทอย|ท้ายทอย|ปวดคอ|ต้นคอ|\bcervical\w*\b|\bneck\b|\bm54\.?2\b|บ่า|สะบัก|\btrapezius\b|tension\s*headache|\bg44\.?2\b/i.test(allClinical);
   // ป้องกันการจับคู่ผิดพลาด เช่น "ปวดหลังเท้า", "ปวดหลังมือ", "ปวดหลังเข่า", "ปวดหลังกิน/ทาน/คลอด/ผ่าตัด"
-  const isLowBack = /ปวดหลัง(?!เท้า|มือ|นิ้ว|ฝ่า|เข่า|น่อง|แขน|ขา|ข้อ|คอ|บ่า|ไหล่|หู|ใบหู|ตา|กระบอกตา|ศีรษะ|หัว|อก|หน้าอก|ลิ้นปี่|ท้อง|กระเพาะ|กิน|ทาน|รับประทาน|อาหาร|ดื่ม|คลอด|ผ่าตัด|ฉีด|ถอนฟัน|ทำแผล|จาก|ปัสสาวะ|ถ่าย|ตื่น)|ปวดบั้นเอว|ปวดเอว|ปวดสะเอว|หลังยอก|เอวยอก|low\s*back|\blbp\b|\blumbar\b|\blumbago\b|\bsciatica\b|\bm54\.?5\b|\bm54\.?4\b|\bm51\b/i.test(allClinical);
+  // และกันเคสสงสัยกรวยไตอักเสบ/ติดเชื้อทางเดินปัสสาวะ (ปวดบั้นเอว + ไข้สูง/หนาวสั่น/ปัสสาวะแสบขัด)
+  const isLikelyUtiOrSystemicFever = /ปัสสาวะแสบขัด|กรวยไต|pyelonephritis|\bn10\b|\bn39\.?0\b|หนาวสั่น|ไข้สูง|\bsepsis\b|\ba41\b/i.test(allClinical);
+  const rawLowBack = /ปวดหลัง(?!เท้า|มือ|นิ้ว|ฝ่า|เข่า|น่อง|แขน|ขา|ข้อ|คอ|บ่า|ไหล่|หู|ใบหู|ตา|กระบอกตา|ศีรษะ|หัว|อก|หน้าอก|ลิ้นปี่|ท้อง|กระเพาะ|กิน|ทาน|รับประทาน|อาหาร|ดื่ม|คลอด|ผ่าตัด|ฉีด|ถอนฟัน|ทำแผล|จาก|ปัสสาวะ|ถ่าย|ตื่น)|ปวดบั้นเอว|ปวดเอว|ปวดสะเอว|หลังยอก|เอวยอก|low\s*back|\blbp\b|\blumbar\b|\blumbago\b|\bsciatica\b|\bm54\.?5\b|\bm54\.?4\b|\bm51\b/i.test(allClinical);
+  const isLowBack = rawLowBack && !isLikelyUtiOrSystemicFever;
   const isKnee = /เข่า|\bknee\b|osteoarthr|oa\s*knee|\bm17\b/i.test(allClinical);
   const isGeneralPain = /\bpain\b|\bmyalgia\b|ปวดเมื่อย|กล้ามเนื้อ|\bm54\b|\bm79\b/i.test(allClinical);
 
@@ -1243,6 +1266,19 @@ function renderDrugAndHerbs(patient, screening, labs, diag, meds, visit, recentM
       <span style="font-size: 10px; color: #065f46; font-weight: 600;">CDS Guideline</span>
     </div>
   `;
+  if (isCkdStage3b) {
+    html += `
+      <div style="font-size: 11.5px; color: #9a3412; background: #fff7ed; border: 1px solid #fdba74; border-radius: 7px; padding: 6px 9px; margin-bottom: 8px; line-height: 1.45;">
+        ⚠️ <b>ไตเสื่อม Stage 3b (eGFR ${Math.round(egfr)} mL/min):</b> งดแนะนำสมุนไพรรับประทานเพื่อถนอมไต (คงเหลือเฉพาะยาทาภายนอก/อุปกรณ์กายภาพที่เหมาะสม)
+      </div>
+    `;
+  } else if (isCkdStage3a) {
+    html += `
+      <div style="font-size: 11.5px; color: #92400e; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 7px; padding: 6px 9px; margin-bottom: 8px; line-height: 1.45;">
+        ⚠️ <b>ไตเสื่อม Stage 3a (eGFR ${Math.round(egfr)} mL/min):</b> โปรดระมัดระวังและหลีกเลี่ยงการใช้สมุนไพรรับประทานต่อเนื่องเกินจำเป็น พร้อมติดตามค่าไต
+      </div>
+    `;
+  }
   herbGroups.forEach(grp => {
     html += `
       <div class="bdlh-herb-group" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;">

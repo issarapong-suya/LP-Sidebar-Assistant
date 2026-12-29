@@ -20,6 +20,7 @@ const { createSetupRouter } = require('./routes/setup');
 const { createInstallRouter } = require('./routes/install');
 const assistantApi = require('./routes/assistant');
 const aiApi = require('./routes/ai');
+const demoApi = require('./routes/demo');
 
 const app = express();
 const ROOT = __dirname;
@@ -115,6 +116,9 @@ app.use(createInstallRouter({
 app.use('/setup', localSetupOnly, express.static(path.join(PUBLIC, 'setup')));
 app.get('/setup', localSetupOnly, (req, res) => res.sendFile(path.join(PUBLIC, 'setup', 'index.html')));
 app.use('/install', installNetworkOnly, express.static(path.join(PUBLIC, 'install')));
+
+// PDPA-Safe Executive Demo Mode API (mounted before /api session gate; enforces allowed LAN subnet inside router, never touches HOSxP DB)
+app.use('/api/demo', demoApi);
 
 // Protected Clinical Assistant API
 app.use('/api', apiAccessGate);

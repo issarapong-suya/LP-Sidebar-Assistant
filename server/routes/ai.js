@@ -239,6 +239,9 @@ router.post('/analyze', express.json({ limit: '32kb' }), async (req, res) => {
       signal: abortController.signal,
       onToken: (token) => {
         if (!res.writableEnded) sendSse(res, 'token', { text: token });
+      },
+      onReset: () => {
+        if (!res.writableEnded) sendSse(res, 'reset', {});
       }
     });
 

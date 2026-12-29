@@ -157,6 +157,9 @@ async function fetchAndRenderHistory(type, limit) {
     tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 24px; color: #64748b;">กำลังโหลดข้อมูลย้อนหลัง ${limit} ครั้งล่าสุด...</td></tr>`;
   }
 
+  const vitalsHistBase = state.demoMode ? '/api/demo/vitals-history' : '/api/assistant/patient-vitals-history';
+  const labHistBase = state.demoMode ? '/api/demo/lab-history' : '/api/assistant/patient-lab-history';
+
   try {
     if (type === 'bp') {
       // ตารางความดัน & ชีพจร (4 คอลัมน์ กระชับ ไม่รวม นน./สส. และ แผนก)
@@ -169,7 +172,7 @@ async function fetchAndRenderHistory(type, limit) {
         </tr>
       `;
 
-      const res = await fetch(`/api/assistant/patient-vitals-history/${encodeURIComponent(state.currentHn)}?type=bp&limit=${limit}`);
+      const res = await fetch(`${vitalsHistBase}/${encodeURIComponent(state.currentHn)}?type=bp&limit=${limit}`);
       const json = await res.json();
       const list = json.data || [];
 
@@ -272,7 +275,7 @@ async function fetchAndRenderHistory(type, limit) {
         </tr>
       `;
 
-      const res = await fetch(`/api/assistant/patient-vitals-history/${encodeURIComponent(state.currentHn)}?type=bw&limit=${limit}`);
+      const res = await fetch(`${vitalsHistBase}/${encodeURIComponent(state.currentHn)}?type=bw&limit=${limit}`);
       const json = await res.json();
       const list = json.data || [];
 
@@ -353,7 +356,7 @@ async function fetchAndRenderHistory(type, limit) {
         </tr>
       `;
 
-      const res = await fetch(`/api/assistant/patient-lab-history/${encodeURIComponent(state.currentHn)}?type=cr&limit=${limit * 3}`);
+      const res = await fetch(`${labHistBase}/${encodeURIComponent(state.currentHn)}?type=cr&limit=${limit * 3}`);
       const json = await res.json();
       const list = json.data || [];
 
@@ -580,8 +583,8 @@ async function fetchAndRenderHistory(type, limit) {
       `;
 
       const [resHba1c, resFbs] = await Promise.all([
-        fetch(`/api/assistant/patient-lab-history/${encodeURIComponent(state.currentHn)}?type=hba1c&limit=${limit}`).then(r => r.json()).catch(() => ({ data: [] })),
-        fetch(`/api/assistant/patient-lab-history/${encodeURIComponent(state.currentHn)}?type=fbs&limit=${limit}`).then(r => r.json()).catch(() => ({ data: [] }))
+        fetch(`${labHistBase}/${encodeURIComponent(state.currentHn)}?type=hba1c&limit=${limit}`).then(r => r.json()).catch(() => ({ data: [] })),
+        fetch(`${labHistBase}/${encodeURIComponent(state.currentHn)}?type=fbs&limit=${limit}`).then(r => r.json()).catch(() => ({ data: [] }))
       ]);
 
       const combined = [...(resHba1c.data || []), ...(resFbs.data || [])];
@@ -658,7 +661,7 @@ async function fetchAndRenderHistory(type, limit) {
         </tr>
       `;
 
-      const res = await fetch(`/api/assistant/patient-lab-history/${encodeURIComponent(state.currentHn)}?type=${encodeURIComponent(queryLab)}&limit=${limit}`);
+      const res = await fetch(`${labHistBase}/${encodeURIComponent(state.currentHn)}?type=${encodeURIComponent(queryLab)}&limit=${limit}`);
       const json = await res.json();
       const list = json.data || [];
 

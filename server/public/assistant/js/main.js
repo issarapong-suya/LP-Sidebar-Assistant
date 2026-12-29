@@ -14,6 +14,9 @@ import {
 } from './ui-utils.js';
 import { setupLocalAiPanel, refreshLocalAiStatus, resetAiPanel } from './ai-panel.js';
 import { setupDisplaySettings } from './display-settings.js';
+import {
+  isDemoModeRequested, initDemoMode, reloadCurrentDemoCase, setupSecretDemoGesture
+} from './demo-mode.js';
 
 // Bind global handlers used by inline HTML attributes
 window.toggleLabOrder = toggleLabOrder;
@@ -112,49 +115,64 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   setupAudioAlerts();
   setupFeedbackModal();
-  setupLocalAiPanel();
-  const urlParams = new URLSearchParams(window.location.search);
-  const qVn = urlParams.get('vn');
-  const qHn = urlParams.get('hn');
 
-  if (qVn) {
-    loadPatientData(qVn, qHn);
-  } else {
-    // ตรวจหาคนไข้ปัจจุบันจาก HOSxP ทันทีที่เปิดหน้าต่าง
-    checkActiveSessionOnce();
+  const demoRequested = isDemoModeRequested();
+  if (demoRequested) {
+    state.demoMode = true;
   }
+  setupLocalAiPanel();
 
-  // เริ่ม Real-Time SSE + Backup Polling เช็คคนไข้ปัจจุบันจาก HOSxP
-  startActiveSessionPolling();
+  if (demoRequested) {
+    // Demo Mode: bypass HOSxP login, Companion polling, SSE sync & real search
+    initDemoMode({ setAssistantSessionActive });
+    document.getElementById('btnRefresh')?.addEventListener('click', () => {
+      reloadCurrentDemoCase();
+    });
+  } else {
+    setupSecretDemoGesture();
+    const urlParams = new URLSearchParams(window.location.search);
+    const qVn = urlParams.get('vn');
+    const qHn = urlParams.get('hn');
 
-  // เมื่อหน้าต่างได้รับ Focus หรือกลับมาแสดงผล ให้เช็คซิงค์ทันที
-  window.addEventListener('focus', checkActiveSessionOnce);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
+    if (qVn) {
+      loadPatientData(qVn, qHn);
+    } else {
+      // ตรวจหาคนไข้ปัจจุบันจาก HOSxP ทันทีที่เปิดหน้าต่าง
       checkActiveSessionOnce();
     }
-  });
-  window.addEventListener('beforeunload', () => {
-    if (state.syncEventSource) {
-      try { state.syncEventSource.close(); } catch (_) {}
-      state.syncEventSource = null;
-    }
-  });
 
-  // ปุ่ม Refresh: รีเซ็ตโหมดค้นหาเอง และดึงคนไข้ปัจจุบันจาก HOSxP ทันที
-  document.getElementById('btnRefresh')?.addEventListener('click', () => {
-    state.isManualSearchActive = false;
-    checkActiveSessionOnce();
-    if (state.lastHosxpVn) {
-      loadPatientData(state.lastHosxpVn);
-    } else if (state.currentVn) {
-      loadPatientData(state.currentVn, state.currentHn);
-    }
-  });
+    // เริ่ม Real-Time SSE + Backup Polling เช็คคนไข้ปัจจุบันจาก HOSxP
+    startActiveSessionPolling();
 
-  // ตั้งค่าแถบค้นหาผู้ป่วยอัจฉริยะ (HN, ชื่อ-สกุล, VN)
-  setupPatientSearch();
-  setupVisitPicker();
+    // เมื่อหน้าต่างได้รับ Focus หรือกลับมาแสดงผล ให้เช็คซิงค์ทันที
+    window.addEventListener('focus', checkActiveSessionOnce);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        checkActiveSessionOnce();
+      }
+    });
+    window.addEventListener('beforeunload', () => {
+      if (state.syncEventSource) {
+        try { state.syncEventSource.close(); } catch (_) {}
+        state.syncEventSource = null;
+      }
+    });
+
+    // ปุ่ม Refresh: รีเซ็ตโหมดค้นหาเอง และดึงคนไข้ปัจจุบันจาก HOSxP ทันที
+    document.getElementById('btnRefresh')?.addEventListener('click', () => {
+      state.isManualSearchActive = false;
+      checkActiveSessionOnce();
+      if (state.lastHosxpVn) {
+        loadPatientData(state.lastHosxpVn);
+      } else if (state.currentVn) {
+        loadPatientData(state.currentVn, state.currentHn);
+      }
+    });
+
+    // ตั้งค่าแถบค้นหาผู้ป่วยอัจฉริยะ (HN, ชื่อ-สกุล, VN)
+    setupPatientSearch();
+    setupVisitPicker();
+  }
 
   // ตั้งค่าปุ่มปิด Modal ยาสมุนไพร
   document.getElementById('btnCloseHerbModal')?.addEventListener('click', closeHerbModal);

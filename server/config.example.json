@@ -44,5 +44,8 @@
     "defaultWindowWidth": 480,
     "defaultWindowHeight": 900,
     "fitScreenHeight": true
+  },
+  "demoMode": {
+    "enabled": false
   }
 }

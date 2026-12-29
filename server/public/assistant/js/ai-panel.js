@@ -217,31 +217,38 @@ function renderQuickChips(questions, focusLabel = '') {
 }
 
 export async function refreshAiSuggestions(vn = '') {
-  const targetVn = String(vn || state.currentVn || '').trim();
-  if (!aiEnabled || !targetVn || targetVn === '-') {
+  const isDemo = Boolean(state.demoMode);
+  const targetId = String(isDemo ? (state.currentDemoCaseId || vn) : (vn || state.currentVn || '')).trim();
+  if (!aiEnabled || !targetId || targetId === '-') {
     clearQuickChips();
     return;
   }
-  if (lastSuggestedVn === targetVn) return;
+  if (lastSuggestedVn === targetId) return;
   if (suggestionsController) {
     try { suggestionsController.abort(); } catch (_) {}
   }
   const controller = new AbortController();
   suggestionsController = controller;
-  lastSuggestedVn = targetVn;
+  lastSuggestedVn = targetId;
+
+  const url = isDemo
+    ? `/api/demo/ai/suggestions/${encodeURIComponent(targetId)}`
+    : `/api/assistant/ai/suggestions/${encodeURIComponent(targetId)}`;
 
   try {
-    const res = await fetch(`/api/assistant/ai/suggestions/${encodeURIComponent(targetVn)}`, {
+    const res = await fetch(url, {
       cache: 'no-store',
       signal: controller.signal
     });
-    if (suggestionsController !== controller || state.currentVn !== targetVn) return;
+    const activeId = isDemo ? state.currentDemoCaseId : state.currentVn;
+    if (suggestionsController !== controller || activeId !== targetId) return;
     if (!res.ok) {
       clearQuickChips();
       return;
     }
     const data = await res.json();
-    if (suggestionsController !== controller || state.currentVn !== targetVn) return;
+    const activeIdAfter = isDemo ? state.currentDemoCaseId : state.currentVn;
+    if (suggestionsController !== controller || activeIdAfter !== targetId) return;
     const focusLabel = String(data?.focus?.summaryLabel || '').trim();
     renderQuickChips(data?.quickQuestions || [], focusLabel);
   } catch (err) {
@@ -293,14 +300,15 @@ export function resetAiPanel() {
 
 async function runPeSuggestion() {
   if (!aiEnabled) return;
-  if (!state.currentVn) {
+  const isDemo = Boolean(state.demoMode);
+  const requestId = isDemo ? state.currentDemoCaseId : state.currentVn;
+  if (!requestId) {
     showAppNotice('กรุณาเลือกหรือรอโหลดข้อมูลผู้ป่วยก่อนร่าง PE', 'warning');
     return;
   }
   if (peController) {
     try { peController.abort(); } catch (_) {}
   }
-  const requestVn = state.currentVn;
   const controller = new AbortController();
   peController = controller;
 
@@ -325,14 +333,14 @@ async function runPeSuggestion() {
 
   let text = '';
   try {
-    const res = await fetch('/api/assistant/ai/analyze', {
+    const endpoint = isDemo ? '/api/demo/ai/analyze' : '/api/assistant/ai/analyze';
+    const payloadBody = isDemo
+      ? { id: requestId, task: 'pe_suggestion', liveDiag: state.currentLiveDiag || '' }
+      : { vn: requestId, task: 'pe_suggestion', liveDiag: state.currentLiveDiag || '' };
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        vn: requestVn,
-        task: 'pe_suggestion',
-        liveDiag: state.currentLiveDiag || ''
-      }),
+      body: JSON.stringify(payloadBody),
       signal: controller.signal
     });
     if (!res.ok || !res.body) {
@@ -345,7 +353,8 @@ async function runPeSuggestion() {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      if (state.currentVn !== requestVn || peController !== controller) {
+      const activeId = isDemo ? state.currentDemoCaseId : state.currentVn;
+      if (activeId !== requestId || peController !== controller) {
         try { controller.abort(); } catch (_) {}
         return;
       }
@@ -366,6 +375,9 @@ async function runPeSuggestion() {
           aiModel = String(payload.model);
           const badge = document.getElementById('localAiModelBadge');
           if (badge) { badge.textContent = aiModel.split('/').pop().slice(0, 24); badge.title = `Local AI Model: ${aiModel}`; }
+        } else if (ev === 'reset') {
+          text = '';
+          if (peTextarea) peTextarea.value = '';
         } else if (ev === 'token' && typeof payload.text === 'string') {
           text += payload.text;
           if (peTextarea) peTextarea.value = text.trimStart();
@@ -396,7 +408,9 @@ async function runPeSuggestion() {
 
 async function runAiTask(task, questionText = '', opts = {}) {
   if (!aiEnabled) return;
-  if (!state.currentVn) {
+  const isDemo = Boolean(state.demoMode);
+  const requestId = isDemo ? state.currentDemoCaseId : state.currentVn;
+  if (!requestId) {
     showAppNotice('กรุณาเลือกหรือรอโหลดข้อมูลผู้ป่วยก่อนเรียกใช้ Local AI', 'warning');
     return;
   }
@@ -414,7 +428,6 @@ async function runAiTask(task, questionText = '', opts = {}) {
     try { activeController.abort(); } catch (_) {}
   }
 
-  const requestVn = state.currentVn;
   const controller = new AbortController();
   activeController = controller;
   currentTask = task;
@@ -448,11 +461,9 @@ async function runAiTask(task, questionText = '', opts = {}) {
   setUiGenerating(true, label);
 
   try {
-    const bodyPayload = {
-      vn: requestVn,
-      task,
-      liveDiag: state.currentLiveDiag || ''
-    };
+    const bodyPayload = isDemo
+      ? { id: requestId, task, liveDiag: state.currentLiveDiag || '' }
+      : { vn: requestId, task, liveDiag: state.currentLiveDiag || '' };
     if (isDeep) {
       bodyPayload.deep = true;
       bodyPayload.deepMonths = deepMonths;
@@ -462,7 +473,8 @@ async function runAiTask(task, questionText = '', opts = {}) {
       bodyPayload.history = historySnapshot;
     }
 
-    const res = await fetch('/api/assistant/ai/analyze', {
+    const endpoint = isDemo ? '/api/demo/ai/analyze' : '/api/assistant/ai/analyze';
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(bodyPayload),
@@ -484,7 +496,8 @@ async function runAiTask(task, questionText = '', opts = {}) {
       const { value, done } = await reader.read();
       if (done) break;
       // Guard against stale responses after patient switched
-      if (state.currentVn !== requestVn || activeController !== controller) {
+      const activeId = isDemo ? state.currentDemoCaseId : state.currentVn;
+      if (activeId !== requestId || activeController !== controller) {
         try { controller.abort(); } catch (_) {}
         return;
       }
@@ -516,6 +529,13 @@ async function runAiTask(task, questionText = '', opts = {}) {
           const shortModel = String(payload.model || aiModel || '').split('/').pop();
           setUiGenerating(true, `${label} (${shortModel})`);
           if (payload.historyCounts) setHistoryMetaLabel(payload.historyCounts);
+        } else if (currentEvent === 'reset') {
+          lastPlainText = '';
+          if (outputEl) {
+            outputEl.innerHTML = isChat
+              ? renderChatThread(historySnapshot, cleanQuestion, '', true)
+              : renderSafeMarkdown('', true);
+          }
         } else if (currentEvent === 'token' && typeof payload.text === 'string') {
           lastPlainText += payload.text;
           if (outputEl) {
@@ -603,22 +623,19 @@ async function runAiTask(task, questionText = '', opts = {}) {
 export async function refreshLocalAiStatus() {
   const card = document.getElementById('localAiCard');
   if (!card) return;
-  try {
-    const res = await fetch('/api/assistant/ai/status', { cache: 'no-store' });
-    if (!res.ok) {
-      aiEnabled = false;
-      card.hidden = true;
-      clearQuickChips();
-      return;
-    }
-    const data = await res.json();
-    aiEnabled = Boolean(data?.enabled);
-    aiModel = String(data?.model || '');
+  const applyStatus = (enabled, model = '') => {
+    aiEnabled = Boolean(enabled);
+    aiModel = String(model || '');
     card.hidden = !aiEnabled;
     const badge = document.getElementById('localAiModelBadge');
-    if (badge && aiModel) {
-      badge.textContent = aiModel.split('/').pop().slice(0, 24);
-      badge.title = `Local AI Model: ${aiModel}`;
+    if (badge) {
+      if (aiModel) {
+        badge.textContent = aiModel.split('/').pop().slice(0, 24);
+        badge.title = `Local AI Model: ${aiModel}`;
+      } else {
+        badge.textContent = 'LAN Only';
+        badge.title = 'Local AI (On-Premise)';
+      }
     }
     const btnAiPe = document.getElementById('btnAiSuggestPe');
     if (btnAiPe) btnAiPe.hidden = !aiEnabled;
@@ -629,17 +646,29 @@ export async function refreshLocalAiStatus() {
       if (aiEnabled && state.currentVn) peBox.style.display = 'block';
       else if (!aiEnabled && !hasContent) peBox.style.display = 'none';
     }
-    if (aiEnabled && state.currentVn) {
-      refreshAiSuggestions(state.currentVn);
-    } else if (!aiEnabled) {
+    if (aiEnabled) {
+      const target = state.demoMode ? state.currentDemoCaseId : state.currentVn;
+      if (target) refreshAiSuggestions(target);
+    } else {
       clearQuickChips();
     }
+  };
+
+  if (state.demoMode) {
+    applyStatus(Boolean(state.demoLocalAiEnabled), String(state.demoLocalAiModel || ''));
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/assistant/ai/status', { cache: 'no-store' });
+    if (!res.ok) {
+      applyStatus(false, '');
+      return;
+    }
+    const data = await res.json();
+    applyStatus(Boolean(data?.enabled), String(data?.model || ''));
   } catch (_) {
-    aiEnabled = false;
-    card.hidden = true;
-    const btnAiPe = document.getElementById('btnAiSuggestPe');
-    if (btnAiPe) btnAiPe.hidden = true;
-    clearQuickChips();
+    applyStatus(false, '');
   }
 }
 
@@ -651,6 +680,7 @@ function observePatientVnChanges() {
     try { patientVnObserver.disconnect(); } catch (_) {}
   }
   patientVnObserver = new MutationObserver(() => {
+    if (state.demoMode) return; // Demo mode refreshes AI status & suggestions explicitly per case ID
     const txt = String(vnEl.textContent || '').trim();
     if (!txt || txt === '-') return;
     if (txt === state.currentVn) {
@@ -716,5 +746,5 @@ export function setupLocalAiPanel() {
     }
   });
   observePatientVnChanges();
-  refreshLocalAiStatus();
+  if (!state.demoMode) refreshLocalAiStatus();
 }
