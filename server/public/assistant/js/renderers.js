@@ -405,9 +405,12 @@ function renderRenalAndVitals(patient, screening, labs) {
   const ckdEl = document.getElementById('valCkdStage');
   let ckdStageText = 'ไม่มีผล Cr';
 
-  // ค่าเริ่มต้นบน Dashboard แสดง Stage 1-5 แบบคุ้นเคย (และมี Toggle สลับ KDIGO ได้ในป๊อปอัป)
+  // ค่าเริ่มต้นบน Dashboard ใช้ค่า eGFR ล่าสุดจากแล็บ HOSxP (ตรงกับหน้าประวัติ) และคำนวณ CKD-EPI 2021 เมื่อไม่มีผลแล็บ
   if (egfr && egfr > 0) {
-    egfrEl.textContent = Math.round(egfr);
+    const rounded = Math.round(egfr);
+    const stageFromVal = (v) => (v >= 90 ? 1 : v >= 60 ? 2 : v >= 45 ? 3.1 : v >= 30 ? 3.2 : v >= 15 ? 4 : 5);
+    const crossesCutoff = stageFromVal(rounded) !== stageFromVal(egfr);
+    egfrEl.textContent = crossesCutoff ? egfr.toFixed(1) : String(rounded);
     if (egfr >= 90) {
       ckdStageText = '🟢 Stage 1';
       egfrBox.className = 'metric-box clickable-metric stage-good';
@@ -428,14 +431,23 @@ function renderRenalAndVitals(patient, screening, labs) {
       egfrBox.className = 'metric-box clickable-metric stage-danger';
     }
     ckdEl.textContent = ckdStageText;
-    egfrBox.title = 'สูตร CKD-EPI (คลิกดูประวัติ หรือสลับเกณฑ์สากล KDIGO ในป๊อปอัป)';
+    const alt2021 = parseFloat(screening.egfr_ckd_epi_2021);
+    const dateSuffix = screening.egfr_date_thai ? ` (${screening.egfr_date_thai})` : '';
+    if (screening.egfr_source === 'hosxp_lab') {
+      const diffNote = (!Number.isNaN(alt2021) && alt2021 > 0 && Math.abs(alt2021 - egfr) >= 0.2)
+        ? ` · เทียบสูตร CKD-EPI 2021 = ${alt2021.toFixed(1)}`
+        : '';
+      egfrBox.title = `ค่า eGFR จากแล็บ HOSxP ล่าสุด: ${egfr.toFixed(1)}${dateSuffix}${diffNote} (คลิกดูประวัติ หรือสลับเกณฑ์ KDIGO ในป๊อปอัป)`;
+    } else {
+      egfrBox.title = `คำนวณด้วยสูตร CKD-EPI 2021 จาก Cr ล่าสุด${dateSuffix} (คลิกดูประวัติ หรือสลับเกณฑ์ KDIGO ในป๊อปอัป)`;
+    }
   } else {
     egfrEl.textContent = '-';
     egfrBox.className = 'metric-box clickable-metric';
     ckdEl.textContent = 'ไม่มีผล Cr';
   }
 
-  // 4. CrCl (Cockcroft-Gault) ค่าเริ่มต้นคำนวณจากน้ำหนักจริง Actual BW ที่คุ้นเคย
+  // 4. CrCl (Cockcroft-Gault) — ใช้ค่าจากแล็บ HOSxP ล่าสุดก่อน เพื่อให้ตรงกับ Modal ประวัติ
   let crcl = null;
   if (screening.crcl && !isNaN(parseFloat(screening.crcl)) && parseFloat(screening.crcl) > 0) {
     crcl = parseFloat(screening.crcl);
@@ -445,10 +457,22 @@ function renderRenalAndVitals(patient, screening, labs) {
   }
 
   const crclEl = document.getElementById('valCrcl');
+  const crclBox = document.getElementById('boxCrcl');
   const scrEl = document.getElementById('valScr');
   if (crcl && crcl > 0) {
     crclEl.textContent = Math.round(crcl);
     scrEl.textContent = cr ? `Cr: ${cr} mg/dL` : 'Cr: -';
+    if (crclBox) {
+      const altCrcl = parseFloat(screening.crcl_calculated);
+      if (screening.crcl_source === 'hosxp_lab') {
+        const diffNote = (!Number.isNaN(altCrcl) && altCrcl > 0 && Math.abs(altCrcl - crcl) >= 0.3)
+          ? ` · เทียบ Cockcroft-Gault จากนน.วันนี้ = ${altCrcl.toFixed(1)}`
+          : '';
+        crclBox.title = `ค่า CrCl จากแล็บ HOSxP ล่าสุด: ${crcl.toFixed(1)}${diffNote} (คลิกดูประวัติและปรับขนาดยา)`;
+      } else {
+        crclBox.title = 'คำนวณด้วยสูตร Cockcroft-Gault จากน้ำหนักจริง (คลิกดูประวัติและปรับขนาดยา)';
+      }
+    }
   } else {
     crclEl.textContent = '-';
     scrEl.textContent = cr ? `Cr: ${cr} mg/dL` : 'Cr: -';

@@ -699,13 +699,48 @@ async function buildVisitPayload(db, vn, config) {
   const screening = screens[0] || {};
   const age = Number(stats[0]?.age_y ?? patient.age ?? 0);
 
-  const [creatinineRows] = await db.execute(`SELECT lo.lab_order_result FROM lab_head lh
-    JOIN lab_order lo ON lo.lab_order_number=lh.lab_order_number
-    WHERE lh.hn=? AND lo.lab_items_code=? AND lo.lab_order_result REGEXP '^[0-9]+(\\.[0-9]+)?$'
-    ORDER BY lh.order_date DESC,lh.order_time DESC LIMIT 1`, [visit.hn, String(config?.schema?.creatinineLabCode || '155')]);
+  const [[creatinineRows], [egfrRows], [crclRows]] = await Promise.all([
+    db.execute(`SELECT lo.lab_order_result, DATE_FORMAT(lh.order_date, '%Y-%m-%d') AS order_date
+      FROM lab_head lh
+      JOIN lab_order lo ON lo.lab_order_number=lh.lab_order_number
+      WHERE lh.hn=? AND lo.lab_items_code=? AND lo.lab_order_result REGEXP '^[0-9]+(\\.[0-9]+)?$'
+      ORDER BY lh.order_date DESC,lh.order_time DESC LIMIT 1`, [visit.hn, String(config?.schema?.creatinineLabCode || '155')]),
+    db.execute(`SELECT lo.lab_order_result, DATE_FORMAT(lh.order_date, '%Y-%m-%d') AS order_date
+      FROM lab_head lh
+      JOIN lab_order lo ON lo.lab_order_number=lh.lab_order_number
+      JOIN lab_items li ON li.lab_items_code=lo.lab_items_code
+      WHERE lh.hn=? AND li.lab_items_name LIKE '%egfr%' AND lo.lab_order_result REGEXP '^[0-9]+(\\.[0-9]+)?$'
+      ORDER BY lh.order_date DESC,lh.order_time DESC LIMIT 1`, [visit.hn]).catch(() => [[]]),
+    db.execute(`SELECT lo.lab_order_result, DATE_FORMAT(lh.order_date, '%Y-%m-%d') AS order_date
+      FROM lab_head lh
+      JOIN lab_order lo ON lo.lab_order_number=lh.lab_order_number
+      JOIN lab_items li ON li.lab_items_code=lo.lab_items_code
+      WHERE lh.hn=? AND (li.lab_items_name LIKE '%clcr%' OR li.lab_items_name LIKE '%crcl%') AND lo.lab_order_result REGEXP '^[0-9]+(\\.[0-9]+)?$'
+      ORDER BY lh.order_date DESC,lh.order_time DESC LIMIT 1`, [visit.hn]).catch(() => [[]])
+  ]);
   const creatinine = Number(creatinineRows[0]?.lab_order_result) || null;
-  const egfr = egfr2021(creatinine, age, patient.sex);
-  const crcl = crclCockcroftGault(creatinine, age, screening.bw, patient.sex);
+  const crOrderDate = creatinineRows[0]?.order_date || null;
+
+  const egfrCalculated = egfr2021(creatinine, age, patient.sex);
+  const egfrLabNum = (egfrRows[0] && (!crOrderDate || egfrRows[0].order_date >= crOrderDate))
+    ? (Number(egfrRows[0].lab_order_result) || null)
+    : null;
+  const egfr = (egfrLabNum !== null && egfrLabNum > 0) ? egfrLabNum : egfrCalculated;
+  const egfrSource = (egfrLabNum !== null && egfrLabNum > 0)
+    ? 'hosxp_lab'
+    : (egfrCalculated ? 'ckd_epi_2021' : '');
+  const egfrDateThai = (egfrSource === 'hosxp_lab' && egfrRows[0]?.order_date)
+    ? thaiDate(egfrRows[0].order_date)
+    : (crOrderDate ? thaiDate(crOrderDate) : '');
+
+  const crclCalculated = crclCockcroftGault(creatinine, age, screening.bw, patient.sex);
+  const crclLabNum = (crclRows[0] && (!crOrderDate || crclRows[0].order_date >= crOrderDate))
+    ? (Number(crclRows[0].lab_order_result) || null)
+    : null;
+  const crcl = (crclLabNum !== null && crclLabNum > 0) ? crclLabNum : crclCalculated;
+  const crclSource = (crclLabNum !== null && crclLabNum > 0)
+    ? 'hosxp_lab'
+    : (crclCalculated ? 'cockcroft_gault' : '');
 
   const diagnosesOut = diagnoses.map(row => ({ ...row, type_name: row.diagtype === '1' ? 'PDx' : row.diagtype === '2' ? 'SDx' : 'Other' }));
   const medications = medRows.filter(row => row.name).map(row => ({
@@ -825,7 +860,12 @@ async function buildVisitPayload(db, vn, config) {
         ...screening,
         cr: creatinine ? creatinine.toFixed(2) : '0',
         egfr: egfr ? egfr.toFixed(1) : '0',
+        egfr_source: egfrSource,
+        egfr_ckd_epi_2021: egfrCalculated ? egfrCalculated.toFixed(1) : '',
+        egfr_date_thai: egfrDateThai,
         crcl: crcl ? crcl.toFixed(1) : '',
+        crcl_source: crclSource,
+        crcl_calculated: crclCalculated ? crclCalculated.toFixed(1) : '',
         stage: kdigoStage(egfr)
       },
       diagnoses: diagnosesOut,
