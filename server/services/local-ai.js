@@ -10,6 +10,7 @@
  */
 
 const { detectClinicalFocus } = require('./clinical-engine');
+const { buildDrugReferenceForContext } = require('./drug-reference');
 
 const VALID_TASKS = new Set(['summary360', 'patient_counseling', 'chat', 'pe_suggestion']);
 
@@ -804,6 +805,8 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
   };
 
   context.precomputed_signals = computeClinicalSignals(context);
+  const drugRefs = buildDrugReferenceForContext(context);
+  if (drugRefs.length > 0) context.renal_dose_reference = drugRefs;
   return context;
 }
 
@@ -882,8 +885,8 @@ function buildMessages(task, safeContext, options = {}) {
           '     **จากประวัติผู้ป่วยจริง:** สรุปเฉพาะข้อมูลที่มีบันทึกจริง (หากไม่มีส่วนใดให้ระบุอย่างเป็นธรรมชาติว่า "ไม่มีบันทึกข้อมูลส่วนนี้ในประวัติ")',
           '     **แนวทางมาตรฐานที่แพทย์อาจพิจารณาเพิ่มเติม:** ให้หลักเวชปฏิบัติทั่วไปที่เชื่อมโยงกับโรค ค่าไต ผลแล็บ และสัญญาณชีพของผู้ป่วยรายนี้ได้ โดยระบุชัดว่าเป็นแนวทางทั่วไปประกอบการตัดสินใจของแพทย์ (ต้องประเมินอาการตรวจร่างกายหน้างานร่วมด้วย)',
           '3. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่า flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วน flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)" และห้ามระบุค่าที่ flag="ABNORMAL" หรือ "CRITICAL" ว่าเป็น "(ปกติ)" (ดูทิศทาง dir="high" = สูง, dir="low" = ต่ำ)',
-          '4. ห้ามสั่งจ่าย หยุด หรือกำหนดขนาดยาเฉพาะเจาะจงแทนแพทย์ หากมีประเด็นเรื่องยาให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณาของแพทย์"',
-          '5. ห้ามพิมพ์คำว่า "JSON", โครงสร้างข้อมูล, หรือชื่อ key/field ภายในระบบ (เช่น appointment, next_date, clinical_focus, precomputed_signals, historical_labs_by_item, current_visit_labs, chronic_registry, high_alert_meds_24m, active_med_overlaps, flag="ABNORMAL") ออกมาในคำตอบเด็ดขาด ให้ใช้ภาษาแพทย์ไทยที่เป็นธรรมชาติแทน',
+          '4. ห้ามสั่งจ่าย หยุด หรือกำหนดขนาดยาเฉพาะเจาะจงแทนแพทย์ หากมีประเด็นเรื่องยาให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณาของแพทย์" และหากมีข้อมูลอ้างอิงกลุ่มยา/ขนาดยาตามค่าไตในบริบท ให้ใช้กลุ่มยาและเกณฑ์นั้นอย่างเคร่งครัด ห้ามแต่งกลุ่มยาหรือกลไกผิดเอง (เช่น ห้ามเรียก Losartan/ARB หรือ Enalapril/ACEI ว่าเป็นยาต้านการอักเสบ)',
+          '5. ห้ามพิมพ์คำว่า "JSON", โครงสร้างข้อมูล, หรือชื่อ key/field ภายในระบบ (เช่น appointment, next_date, clinical_focus, precomputed_signals, historical_labs_by_item, current_visit_labs, chronic_registry, high_alert_meds_24m, active_med_overlaps, renal_dose_reference, flag="ABNORMAL") ออกมาในคำตอบเด็ดขาด ให้ใช้ภาษาแพทย์ไทยที่เป็นธรรมชาติแทน',
           '6. ตอบภาษาไทยกระชับ อ่านง่าย (Bullet สั้นๆ เมื่อเหมาะสม) และลงท้ายด้วย: "_ตอบโดย Local AI เพื่อประกอบการพิจารณาของแพทย์ ไม่ใช่การสั่งการรักษาอัตโนมัติ_"',
           '',
           'บริบทผู้ป่วยปัจจุบันและประวัติย้อนหลัง (ตัดข้อมูลระบุตัวตนแล้ว):',
@@ -946,8 +949,8 @@ function buildMessages(task, safeContext, options = {}) {
         '1. อ้างอิงเฉพาะตัวเลข วันที่ ผลแล็บ ยา สัญญาณชีพ และประวัติที่มีใน JSON (รวมถึง clinical_focus, chronic_registry, precomputed_signals, historical_labs_by_item, historical_visits, high_alert_meds_24m, major_past_diagnoses_24m, recent_ipd_admissions_24m) เท่านั้น ห้ามคาดเดาหรือสร้างข้อมูลใหม่',
         '2. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่าที่มี flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วนค่าที่ flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)" ห้ามปะปนกัน และห้ามระบุค่าที่ flag="ABNORMAL" หรือ "CRITICAL" ว่าเป็น "(ปกติ)" เด็ดขาด (ดูทิศทาง dir="high" = สูง, dir="low" = ต่ำ)',
         '3. แยกให้ชัดเจนระหว่าง "ผลแล็บวันนี้ (current_visit_labs)" กับ "แนวโน้มผลแล็บย้อนหลังรายรายการ (historical_labs_by_item และ precomputed_signals)" พร้อมระบุวันที่และตัวเลขจริงเสมอ หากวันนี้ยังไม่มีผลแล็บแต่มีผลเดิมให้ระบุชัดเจน',
-        '4. การเชื่อมโยงประวัติ/แล็บ/ยาเดิมกับอาการวันนี้ให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณา" เท่านั้น ห้ามวินิจฉัยโรคแทนแพทย์และห้ามสั่ง/ปรับขนาดยาเอง',
-        '5. หากข้อมูลใดไม่มีใน JSON ให้ระบุสั้นๆ ว่า "ไม่มีข้อมูล" และห้ามพิมพ์คำว่า "JSON" หรือชื่อ field/key ภายในระบบ (เช่น clinical_focus, precomputed_signals, current_visit_labs, historical_labs_by_item, chronic_registry, high_alert_meds_24m, active_med_overlaps) ออกมาในคำตอบ ให้ใช้ภาษาแพทย์ไทยที่เป็นธรรมชาติแทน',
+        '4. การเชื่อมโยงประวัติ/แล็บ/ยาเดิมกับอาการวันนี้ให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณา" เท่านั้น ห้ามวินิจฉัยโรคแทนแพทย์และห้ามสั่ง/ปรับขนาดยาเอง (หากมีข้อมูลอ้างอิงกลุ่มยา/ขนาดยาตามค่าไต ให้ยึดตามนั้นอย่างเคร่งครัด)',
+        '5. หากข้อมูลใดไม่มีใน JSON ให้ระบุสั้นๆ ว่า "ไม่มีข้อมูล" และห้ามพิมพ์คำว่า "JSON" หรือชื่อ field/key ภายในระบบ (เช่น clinical_focus, precomputed_signals, current_visit_labs, historical_labs_by_item, chronic_registry, high_alert_meds_24m, active_med_overlaps, renal_dose_reference) ออกมาในคำตอบ ให้ใช้ภาษาแพทย์ไทยที่เป็นธรรมชาติแทน',
         isDeep
           ? '6. ตอบภาษาไทยกระชับเป็นระบบ ประมาณ 350–450 คำ ครอบคลุมแนวโน้มระยะยาวครบถ้วน'
           : '6. ตอบภาษาไทยกระชับ มีโครงสร้างชัดเจน ประมาณ 250–350 คำ อ่านจบได้ภายใน 15 วินาทีหน้าห้องตรวจ OPD',
@@ -1017,8 +1020,13 @@ async function testAiConnection(settings = {}) {
   }
 }
 
+function isQwen4OrNewerModel(model) {
+  return /qwen(?:3\.[5-9]|[4-9])/i.test(String(model || ''));
+}
+
 function isQwen3Model(model) {
-  return /qwen3/i.test(String(model || ''));
+  const name = String(model || '');
+  return /qwen3/i.test(name) && !isQwen4OrNewerModel(name);
 }
 
 /**
@@ -1182,7 +1190,10 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
   let finishReason = '';
   const promptChars = JSON.stringify(messages).length;
   const qwen3NoThink = isQwen3Model(aiCfg.model);
-  const useOllamaNative = aiCfg.engine === 'ollama' && qwen3NoThink;
+  const qwen4NoThink = isQwen4OrNewerModel(aiCfg.model);
+  const useOllamaChatNoThink = aiCfg.engine === 'ollama' && qwen4NoThink;
+  const useOllamaRawQwen3 = aiCfg.engine === 'ollama' && qwen3NoThink;
+  const useOllamaNative = useOllamaChatNoThink || useOllamaRawQwen3;
   const stripper = createThinkTagStripper(
     (clean) => {
       outputChars += clean.length;
@@ -1195,31 +1206,46 @@ async function streamCompletion({ config, task, safeContext, options = {}, signa
   );
 
   try {
-    // Use Ollama /api/generate with raw:true ChatML + empty closed <think> block for Qwen3
-    // (bypasses llama-server chatml template quirks, achieves full ~84 tok/s MoE speed, zero reasoning leak).
-    const reqUrl = useOllamaNative ? `${baseUrl}/api/generate` : `${baseUrl}/v1/chat/completions`;
-    const reqBody = useOllamaNative
+    // - Ollama + Qwen4 / Qwen3.5+: use native /api/chat with think:false (keeps native template,
+    //   Ollama separates message.thinking from message.content cleanly — zero </think> leak).
+    // - Ollama + Qwen3 (30b-a3b / 32b): keep proven /api/generate raw:true ChatML + empty closed <think> block.
+    // - vLLM + Qwen3/Qwen4: pass chat_template_kwargs.enable_thinking:false.
+    const reqUrl = useOllamaChatNoThink
+      ? `${baseUrl}/api/chat`
+      : (useOllamaRawQwen3 ? `${baseUrl}/api/generate` : `${baseUrl}/v1/chat/completions`);
+    const reqBody = useOllamaChatNoThink
       ? {
           model: aiCfg.model,
-          prompt: buildQwen3RawPrompt(messages),
-          raw: true,
+          messages,
+          think: false,
           stream: true,
           options: {
             temperature: aiCfg.temperature,
-            num_predict: aiCfg.maxTokens,
-            stop: ['<|im_end|>', '<|endoftext|>']
+            num_predict: aiCfg.maxTokens
           }
         }
-      : {
-          model: aiCfg.model,
-          messages,
-          temperature: aiCfg.temperature,
-          max_tokens: aiCfg.maxTokens,
-          stream: true,
-          ...(aiCfg.engine === 'vllm' && qwen3NoThink
-            ? { chat_template_kwargs: { enable_thinking: false } }
-            : {})
-        };
+      : (useOllamaRawQwen3
+          ? {
+              model: aiCfg.model,
+              prompt: buildQwen3RawPrompt(messages),
+              raw: true,
+              stream: true,
+              options: {
+                temperature: aiCfg.temperature,
+                num_predict: aiCfg.maxTokens,
+                stop: ['<|im_end|>', '<|endoftext|>']
+              }
+            }
+          : {
+              model: aiCfg.model,
+              messages,
+              temperature: aiCfg.temperature,
+              max_tokens: aiCfg.maxTokens,
+              stream: true,
+              ...(aiCfg.engine === 'vllm' && (qwen3NoThink || qwen4NoThink)
+                ? { chat_template_kwargs: { enable_thinking: false } }
+                : {})
+            });
 
     const response = await fetch(reqUrl, {
       method: 'POST',
@@ -1343,6 +1369,7 @@ module.exports = {
   normalizeBaseUrl,
   getLocalAiConfig,
   isQwen3Model,
+  isQwen4OrNewerModel,
   createThinkTagStripper,
   buildQwen3RawPrompt,
   redactFreeText,

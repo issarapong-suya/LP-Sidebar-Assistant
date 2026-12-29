@@ -65,9 +65,9 @@ const RENAL_DOSE_GUIDELINES = [
       if (crcl < 30) {
         return {
           status: 'reduce',
-          badgeText: '⚠️ ปรับลดขนาดยา',
-          recommendation: 'เริ่มต้นที่ขนาดต่ำสุด 2.5 mg วันละ 1 ครั้ง ก่อนอาหารเช้า',
-          caution: 'ติดตามอาการเหงื่อออก ใจสั่น หน้ามืด จากน้ำตาลตกใกล้ชิด'
+          badgeText: '⚠️ เริ่มขนาดต่ำ / ระวังน้ำตาลต่ำ',
+          recommendation: 'ขับทางตับเป็นหลัก แต่ควรเริ่มต้นที่ขนาดต่ำสุด 2.5 mg วันละ 1 ครั้ง ก่อนอาหารเช้า',
+          caution: 'เสี่ยงน้ำตาลต่ำเพราะไตลดการกำจัดอินซูลินและลด renal gluconeogenesis ติดตามอาการเหงื่อออก ใจสั่น หน้ามืดใกล้ชิด'
         };
       } else if (crcl < 50) {
         return {
@@ -132,16 +132,16 @@ const RENAL_DOSE_GUIDELINES = [
       } else if (crcl < 20) {
         return {
           status: 'reduce',
-          badgeText: '⚠️ ปรับลดขนาดยา',
-          recommendation: 'ขนาดยาสูงสุดไม่เกิน 100 mg/วัน',
-          caution: 'เริ่มจาก 50-100 mg/วัน เฝ้าระวังผื่นคันและตุ่มน้ำ'
+          badgeText: '⚠️ เริ่มขนาดต่ำ / ไตเตรตช้าๆ',
+          recommendation: 'เริ่มต้นขนาดต่ำ ≤ 50–100 mg/วัน แล้วค่อยๆ ปรับเพิ่มช้าๆ ตามเป้าหมาย Uric acid (< 6 mg/dL)',
+          caution: 'เสี่ยง Allopurinol Hypersensitivity Syndrome (AHS) / SJS-TEN ในผู้ป่วยไตเสื่อม เฝ้าระวังผื่นคันและตุ่มน้ำ'
         };
       } else if (crcl < 50) {
         return {
           status: 'reduce',
-          badgeText: '⚠️ ปรับลดขนาดยา',
-          recommendation: 'ขนาดยาสูงสุด 100 - 200 mg/วัน',
-          caution: 'ติดตาม Serum Uric Acid และการทำงานของตับไต'
+          badgeText: '⚠️ เริ่มขนาดต่ำ (CKD ≥ 3)',
+          recommendation: 'เริ่มต้นขนาดต่ำ ≤ 50–100 mg/วัน และค่อยๆ ไตเตรตเพิ่มช้าๆ ตามเป้าหมาย Uric acid (เดิมมักจำกัด 100–200 mg/วัน)',
+          caution: 'ติดตาม Serum Uric Acid ค่าไต และเฝ้าระวังผื่นแพ้ยา AHS / SJS-TEN'
         };
       }
       return {
@@ -170,8 +170,8 @@ const RENAL_DOSE_GUIDELINES = [
         return {
           status: 'reduce',
           badgeText: '⚠️ ปรับลดขนาดยามาก',
-          recommendation: 'ขนาด 0.6 mg (1 เม็ด) วันเว้นวัน หรือ ไม่เกิน 0.3 mg/วัน',
-          caution: 'ห้ามให้ยาซ้ำในรอบ 2 สัปดาห์กรณี Acute Gout Attack'
+          recommendation: 'ป้องกัน: 0.6 mg วันเว้นวัน หรือ 0.3 mg/วัน (Acute gout: ห้ามให้ซ้ำในรอบ 2 สัปดาห์)',
+          caution: 'ห้ามใช้ร่วมกับ strong CYP3A4/P-gp inhibitors (เช่น clarithromycin) และระวังท้องเสีย/ปวดกล้ามเนื้อ'
         };
       } else if (crcl < 50) {
         return {
@@ -199,9 +199,9 @@ const RENAL_DOSE_GUIDELINES = [
       if (crcl < 30) {
         return {
           status: 'reduce',
-          badgeText: '⚠️ ปรับลดขนาด 50%',
-          recommendation: 'เริ่มต้นที่ขนาดต่ำสุด 2.5 mg วันละ 1 ครั้ง และปรับเพิ่มอย่างระมัดระวัง',
-          caution: 'ต้องตรวจติดตามค่า Serum Potassium (K+) และ Creatinine ภายใน 1-2 สัปดาห์ (เสี่ยง Hyperkalemia)'
+          badgeText: '⚠️ เริ่มขนาดต่ำ / ติดตาม K+ & Cr',
+          recommendation: 'ยาลดความดันและชะลอไตเสื่อม (ACEI/ARB): Enalapril เริ่ม 2.5 mg/วัน · Losartan เริ่ม 25–50 mg/วัน ปรับตามความดันโลหิต (ไม่ใช่ข้อบังคับลดขนาดตายตัวเหมือน Metformin)',
+          caution: 'ต้องตรวจติดตาม Serum Potassium (K+) และ Creatinine ภายใน 2–4 สัปดาห์ (หรือ 1–2 สัปดาห์หากเสี่ยงสูง); ลด/หยุดเมื่อ K+ สูงคุมไม่ได้ หรือ Cr เพิ่ม > 30%'
         };
       }
       return {
