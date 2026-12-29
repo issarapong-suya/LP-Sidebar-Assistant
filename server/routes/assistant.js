@@ -705,7 +705,7 @@ router.post('/feedback', express.json({ limit: '64kb' }), async (req, res) => {
     message: message.slice(0, 2000),
     contact: String(body.contact || '').trim().slice(0, 100),
     user: req.assistantSession?.user || body.user || 'Guest',
-    version: `${req.app?.get('productVersion') || 'v1'} · Build ${req.app?.get('productBuild') || '20261229.01'}`,
+    version: `${req.app?.get('productVersion') || 'v1'} · Build ${req.app?.get('productBuild') || '20261229.02'}`,
     currentTab: String(body.currentTab || '').slice(0, 80),
     clientIp: ip
   };
