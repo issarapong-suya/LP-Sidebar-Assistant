@@ -180,11 +180,132 @@ function parseNumericValue(raw) {
 function parseUpperNormalLimit(normalStr) {
   const s = String(normalStr || '').replace(/,/g, '').trim();
   if (!s) return null;
-  const rangeMatch = s.match(/(\d+(?:\.\d+)?)\s*[-–~]\s*(\d+(?:\.\d+)?)/);
+  const rangeMatch = s.match(/(\d+(?:\.\d+)?)\s*[-–—~]\s*(\d+(?:\.\d+)?)/);
   if (rangeMatch) return Number(rangeMatch[2]);
-  const ltMatch = s.match(/(?:<=?|น้อยกว่า)\s*(\d+(?:\.\d+)?)/);
+  const ltMatch = s.match(/(?:<=?|≤|น้อยกว่า)\s*(\d+(?:\.\d+)?)/);
   if (ltMatch) return Number(ltMatch[1]);
   return null;
+}
+
+/**
+ * Evaluates lab flag (CRITICAL / ABNORMAL / normal) and direction (high / low)
+ * consistently with the sidebar UI (clinical-data.js evaluateLabResult), even when
+ * HOSxP's abnormal_result / critical_result flags are blank or 'N'.
+ */
+function evaluateLabFlagForAi({ name = '', result = '', normalValue = '', abnormal = false, critical = false } = {}) {
+  const resultStr = String(result ?? '').trim();
+  const val = parseNumericValue(resultStr);
+  const hasNum = val !== null;
+  const lowerName = String(name || '').toLowerCase();
+  const normStr = String(normalValue || '').trim();
+  const cleanNorm = normStr.replace(/,/g, '');
+
+  let isAbnormal = Boolean(abnormal || critical);
+  let isCritical = Boolean(critical);
+  let direction = isCritical ? 'critical' : '';
+
+  // 1. Compare numeric result against HOSxP reference range string
+  if (cleanNorm && hasNum) {
+    const rangeMatch = cleanNorm.match(/(\d+(?:\.\d+)?)\s*[-–—~]\s*(\d+(?:\.\d+)?)/);
+    if (rangeMatch) {
+      const min = Number(rangeMatch[1]);
+      const max = Number(rangeMatch[2]);
+      if (Number.isFinite(min) && val < min) {
+        isAbnormal = true;
+        direction = 'low';
+      } else if (Number.isFinite(max) && val > max) {
+        isAbnormal = true;
+        direction = 'high';
+      }
+    } else {
+      const lessMatch = cleanNorm.match(/(?:<=?|≤|น้อยกว่า)\s*(\d+(?:\.\d+)?)/);
+      if (lessMatch) {
+        const max = Number(lessMatch[1]);
+        if (Number.isFinite(max) && val > max) {
+          isAbnormal = true;
+          direction = 'high';
+        }
+      }
+      const greaterMatch = cleanNorm.match(/(?:>=?|≥|มากกว่า)\s*(\d+(?:\.\d+)?)/);
+      if (greaterMatch) {
+        const min = Number(greaterMatch[1]);
+        if (Number.isFinite(min) && val < min) {
+          isAbnormal = true;
+          direction = 'low';
+        }
+      }
+    }
+  }
+
+  // 2. Qualitative / text results
+  if (!hasNum && /positive|reactive|detected|พบเชื้อ|[1-4]\+/i.test(resultStr)) {
+    isAbnormal = true;
+    if (!direction) direction = 'abnormal';
+  }
+
+  // 3. Standard hospital clinical knowledge fallback (mirrors frontend evaluateLabResult + eGFR)
+  if (hasNum) {
+    if (!/gap/i.test(lowerName) && (/potassium/i.test(lowerName) || /^\s*k(\+)?\s*$/i.test(lowerName) || /^\s*k\s*\(/i.test(lowerName))) {
+      if (val < 3.5) { isAbnormal = true; direction = 'low'; if (val < 2.8) isCritical = true; }
+      else if (val > 5.1) { isAbnormal = true; direction = 'high'; if (val > 6.0) isCritical = true; }
+    } else if (/gap with k|anion gap/i.test(lowerName)) {
+      if (val >= 28) { isAbnormal = true; direction = 'high'; isCritical = true; }
+    } else if (!/gap/i.test(lowerName) && (/sodium/i.test(lowerName) || /^\s*na(\+)?\s*$/i.test(lowerName) || /^\s*na\s*\(/i.test(lowerName))) {
+      if (val < 135) { isAbnormal = true; direction = 'low'; if (val < 125) isCritical = true; }
+      else if (val > 145) { isAbnormal = true; direction = 'high'; if (val > 155) isCritical = true; }
+    } else if (/egfr/i.test(lowerName)) {
+      if (val > 0 && val < 60) { isAbnormal = true; direction = 'low'; if (val < 15) isCritical = true; }
+    } else if (/creatinine|\bcr\b/i.test(lowerName) && !/crp|clearance|ratio|albumin|uacr|urine/i.test(lowerName)) {
+      if (val > 1.2) { isAbnormal = true; direction = 'high'; if (val >= 2.5) isCritical = true; }
+    } else if (/\bbun\b/i.test(lowerName)) {
+      if (val > 20) { isAbnormal = true; direction = 'high'; }
+    } else if (/fbs|glucose|\bfpg\b/i.test(lowerName) && !/urine|ua/i.test(lowerName)) {
+      if (val < 70) { isAbnormal = true; direction = 'low'; if (val < 50) isCritical = true; }
+      else if (val >= 126) { isAbnormal = true; direction = 'high'; if (val >= 300) isCritical = true; }
+    } else if (/hba1c|\ba1c\b/i.test(lowerName)) {
+      if (val > 7.0) { isAbnormal = true; direction = 'high'; }
+    } else if (/uric/i.test(lowerName) && !/urine|ua/i.test(lowerName)) {
+      if (val > 7.0) { isAbnormal = true; direction = 'high'; }
+    } else if (/sgot|\bast\b/i.test(lowerName)) {
+      if (val > 40) { isAbnormal = true; direction = 'high'; if (val > 200) isCritical = true; }
+    } else if (/sgpt|\balt\b/i.test(lowerName)) {
+      if (val > 40) { isAbnormal = true; direction = 'high'; if (val > 200) isCritical = true; }
+    } else if (/\bwbc\b/i.test(lowerName) && !/ua|urine/i.test(lowerName)) {
+      const isScaled = val < 100;
+      const minWbc = isScaled ? 4.0 : 4000;
+      const maxWbc = isScaled ? 11.0 : 11000;
+      if (val < minWbc) { isAbnormal = true; direction = 'low'; }
+      else if (val > maxWbc) { isAbnormal = true; direction = 'high'; }
+    } else if (/platelet/i.test(lowerName) && !/smear|crit|mpv/i.test(lowerName)) {
+      const isScaledPlt = val < 1000 && /(?:140|150)\s*[-–—~]\s*(?:400|450)/.test(cleanNorm);
+      const minPlt = isScaledPlt ? 140 : 140000;
+      const critPlt = isScaledPlt ? 50 : 50000;
+      const maxPlt = isScaledPlt ? 450 : 450000;
+      if (val < minPlt) { isAbnormal = true; direction = 'low'; if (val < critPlt) isCritical = true; }
+      else if (val > maxPlt) { isAbnormal = true; direction = 'high'; }
+    } else if ((/\bhb\b|hemoglobin/i.test(lowerName)) && !/a1c|mch|mchc/i.test(lowerName)) {
+      if (val < 12.0) { isAbnormal = true; direction = 'low'; if (val < 8.0) isCritical = true; }
+      else if (val > 17.5) { isAbnormal = true; direction = 'high'; }
+    } else if (/\bhct\b|hematocrit/i.test(lowerName) && !/gas/i.test(lowerName)) {
+      if (val < 36.0) { isAbnormal = true; direction = 'low'; if (val < 25.0) isCritical = true; }
+      else if (val > 52.0) { isAbnormal = true; direction = 'high'; }
+    } else if (/cholesterol|\bchol\b/i.test(lowerName) && !/hdl|ldl/i.test(lowerName)) {
+      if (val > 200) { isAbnormal = true; direction = 'high'; }
+    } else if (/triglyceride|\btg\b/i.test(lowerName)) {
+      if (val > 150) { isAbnormal = true; direction = 'high'; if (val >= 500) isCritical = true; }
+    } else if (/\bldl\b/i.test(lowerName)) {
+      if (val > 130) { isAbnormal = true; direction = 'high'; }
+    } else if (/urine protein|protein\s*\(u\)|microalbumin|uacr/i.test(lowerName)) {
+      if (/positive|[1-4]\+/i.test(resultStr) || val > 30) {
+        isAbnormal = true;
+        direction = 'high';
+      }
+    }
+  }
+
+  const flag = isCritical ? 'CRITICAL' : (isAbnormal ? 'ABNORMAL' : 'normal');
+  const dir = (flag !== 'normal' && (direction === 'high' || direction === 'low')) ? direction : undefined;
+  return { flag, dir };
 }
 
 function normalizeDrugKey(name) {
@@ -439,15 +560,25 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
   const currentVisitLabs = [];
   for (const group of (visitPayload?.labResults || []).slice(0, 4)) {
     const items = (group.items || []).slice(0, 35).map(item => {
-      const isCritical = Boolean(item.critical || item.critical_result === 'Y');
-      const isAbnormal = Boolean(item.abnormal || item.abnormal_result === 'Y');
-      return {
-        name: redact(item.name || item.lab_items_name || item.code || '', 80),
-        result: redact(item.result || item.lab_order_result || '', 40),
+      const name = redact(item.name || item.lab_items_name || item.code || '', 80);
+      const result = redact(item.result || item.lab_order_result || '', 40);
+      const normalValue = redact(item.normal_value || '', 40);
+      const evaluated = evaluateLabFlagForAi({
+        name,
+        result,
+        normalValue,
+        abnormal: Boolean(item.abnormal || item.abnormal_result === 'Y'),
+        critical: Boolean(item.critical || item.critical_result === 'Y')
+      });
+      const entry = {
+        name,
+        result,
         unit: redact(item.unit || item.lab_items_unit || '', 25),
-        normal_value: redact(item.normal_value || '', 40),
-        flag: isCritical ? 'CRITICAL' : (isAbnormal ? 'ABNORMAL' : 'normal')
+        normal_value: normalValue,
+        flag: evaluated.flag
       };
+      if (evaluated.dir) entry.dir = evaluated.dir;
+      return entry;
     });
     if (items.length) {
       currentVisitLabs.push({
@@ -466,10 +597,15 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
     const value = redact(row.lab_order_result || row.result || '', 40);
     if (!name || !value) continue;
     const key = name.toLowerCase();
-    const isCritical = Boolean(row.critical || row.critical_result === 'Y');
-    const isAbnormal = Boolean(row.abnormal || row.abnormal_result === 'Y');
     const unit = redact(row.lab_items_unit || row.unit || '', 25);
     const normalValue = redact(row.normal_value || '', 40);
+    const evaluated = evaluateLabFlagForAi({
+      name,
+      result: value,
+      normalValue,
+      abnormal: Boolean(row.abnormal || row.abnormal_result === 'Y'),
+      critical: Boolean(row.critical || row.critical_result === 'Y')
+    });
     if (!itemBuckets.has(key)) {
       itemBuckets.set(key, {
         item: name,
@@ -481,12 +617,14 @@ function sanitizeClinicalContext(visitPayload, liveDiag = '', history = null) {
     const bucket = itemBuckets.get(key);
     if (!bucket.unit && unit) bucket.unit = unit;
     if (!bucket.normal_value && normalValue) bucket.normal_value = normalValue;
-    bucket.readings.push({
+    const reading = {
       sortDate: String(row.order_date || ''),
       date: String(row.order_date_thai || row.order_date || row.date || 'ไม่ระบุวันที่').trim(),
       value,
-      flag: isCritical ? 'CRITICAL' : (isAbnormal ? 'ABNORMAL' : 'normal')
-    });
+      flag: evaluated.flag
+    };
+    if (evaluated.dir) reading.dir = evaluated.dir;
+    bucket.readings.push(reading);
   }
   const historicalLabsByItem = Array.from(itemBuckets.values()).map(bucket => {
     const ordered = bucket.readings.slice().reverse();
@@ -735,7 +873,7 @@ function buildMessages(task, safeContext, options = {}) {
           'กฎเหล็กด้านความปลอดภัย:',
           '1. ตอบคำถามโดยอ้างอิงเฉพาะข้อเท็จจริง ตัวเลข วันที่ ผลแล็บ สัญญาณชีพ ยา และแนวโน้มที่มีในข้อมูล JSON (รวมถึง precomputed_signals, clinical_focus, chronic_registry, historical_labs_by_item, historical_visits, high_alert_meds_24m, major_past_diagnoses_24m, recent_ipd_admissions_24m) เท่านั้น ห้ามแต่งเติมข้อมูลเองโดยเด็ดขาด',
           '2. หากข้อมูลที่แพทย์ถามไม่มีอยู่ใน JSON ให้ตอบตรงๆ ว่า "ไม่พบข้อมูลดังกล่าวในประวัติที่ดึงมา" ห้ามคาดเดาหรือเติมตัวเลขเอง',
-          '3. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่า flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วน flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)"',
+          '3. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่า flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วน flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)" และห้ามระบุค่าที่ flag="ABNORMAL" หรือ "CRITICAL" ว่าเป็น "(ปกติ)"',
           '4. ห้ามคำนวณหรือสั่งขนาดยาแทนแพทย์ หากมีประเด็นเรื่องยาให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณาของแพทย์"',
           '5. ตอบภาษาไทยกระชับ ตรงประเด็น อ่านง่าย (Bullet สั้นๆ เมื่อเหมาะสม) และลงท้ายด้วย: "_ตอบโดย Local AI เพื่อประกอบการพิจารณาของแพทย์ ไม่ใช่การสั่งการรักษาอัตโนมัติ_"',
           '',
@@ -797,7 +935,7 @@ function buildMessages(task, safeContext, options = {}) {
         'คุณคือผู้ช่วยแพทย์วิเคราะห์และสรุปประวัติทางคลินิกแบบ 360 องศา พร้อมเชื่อมโยงแนวโน้มผลแล็บและประวัติย้อนหลังตามกลุ่มโรค (Disease-Aware Longitudinal Clinical Summary Assistant) ทำงานภายในเครือข่ายโรงพยาบาลเท่านั้น',
         'กฎเหล็กด้านความปลอดภัย:',
         '1. อ้างอิงเฉพาะตัวเลข วันที่ ผลแล็บ ยา สัญญาณชีพ และประวัติที่มีใน JSON (รวมถึง clinical_focus, chronic_registry, precomputed_signals, historical_labs_by_item, historical_visits, high_alert_meds_24m, major_past_diagnoses_24m, recent_ipd_admissions_24m) เท่านั้น ห้ามคาดเดาหรือสร้างข้อมูลใหม่',
-        '2. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่าที่มี flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วนค่าที่ flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)" ห้ามปะปนกัน',
+        '2. แยกคำให้แม่นยำเด็ดขาด: ใช้ "วิกฤต (CRITICAL)" เฉพาะค่าที่มี flag="CRITICAL" หรือ Alert ระดับ critical เท่านั้น ส่วนค่าที่ flag="ABNORMAL" ให้ใช้คำว่า "ผิดปกติ (ABNORMAL)" ห้ามปะปนกัน และห้ามระบุค่าที่ flag="ABNORMAL" หรือ "CRITICAL" ว่าเป็น "(ปกติ)" เด็ดขาด (ดูทิศทาง dir="high" = สูง, dir="low" = ต่ำ)',
         '3. แยกให้ชัดเจนระหว่าง "ผลแล็บวันนี้ (current_visit_labs)" กับ "แนวโน้มผลแล็บย้อนหลังรายรายการ (historical_labs_by_item และ precomputed_signals)" พร้อมระบุวันที่และตัวเลขจริงเสมอ หากวันนี้ยังไม่มีผลแล็บแต่มีผลเดิมให้ระบุชัดเจน',
         '4. การเชื่อมโยงประวัติ/แล็บ/ยาเดิมกับอาการวันนี้ให้ระบุในเชิง "ข้อสังเกตประกอบการพิจารณา" เท่านั้น ห้ามวินิจฉัยโรคแทนแพทย์และห้ามสั่ง/ปรับขนาดยาเอง',
         '5. หากข้อมูลใดไม่มีใน JSON ให้ระบุสั้นๆ ว่า "ไม่มีข้อมูล"',
@@ -1152,6 +1290,7 @@ module.exports = {
   redactFreeText,
   buildContextRedactor,
   computeClinicalSignals,
+  evaluateLabFlagForAi,
   sanitizeClinicalContext,
   buildMessages,
   testAiConnection,
