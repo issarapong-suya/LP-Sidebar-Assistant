@@ -442,3 +442,18 @@
   background: #fef2f2;
   border-color: #fecaca;
 }
+
+.local-ai-history-meta,
+.local-ai-output,
+.local-ai-output *,
+.ai-chat-thread,
+.ai-chat-thread *,
+.ai-msg,
+.ai-msg * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.local-ai-output {
+  cursor: text;
+}

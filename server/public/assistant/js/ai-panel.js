@@ -680,11 +680,39 @@ export function setupLocalAiPanel() {
   });
   document.getElementById('btnAiCopy')?.addEventListener('click', async () => {
     if (!lastPlainText) return;
+    const copyViaTextarea = (txt) => {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+      ta.remove();
+      return ok;
+    };
     try {
-      await navigator.clipboard.writeText(lastPlainText);
-      showAppNotice('คัดลอกข้อความจาก Local AI เรียบร้อยแล้ว', 'success');
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(lastPlainText);
+        showAppNotice('คัดลอกข้อความจาก Local AI เรียบร้อยแล้ว', 'success');
+        return;
+      }
+      if (copyViaTextarea(lastPlainText)) {
+        showAppNotice('คัดลอกข้อความจาก Local AI เรียบร้อยแล้ว', 'success');
+        return;
+      }
+      throw new Error('fallback copy failed');
     } catch (_) {
-      showAppNotice('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาลากคลุมข้อความแล้วกด Ctrl+C', 'warning');
+      if (copyViaTextarea(lastPlainText)) {
+        showAppNotice('คัดลอกข้อความจาก Local AI เรียบร้อยแล้ว', 'success');
+      } else {
+        showAppNotice('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาลากคลุมข้อความแล้วกด Ctrl+C', 'warning');
+      }
     }
   });
   observePatientVnChanges();

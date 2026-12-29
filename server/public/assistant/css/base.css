@@ -30,6 +30,11 @@ body {
   user-select: none;
 }
 
+input, textarea, .pe-textarea, .cc-val, .drug-desc-text, .allergy-detail, .local-ai-output, .local-ai-output * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 /* Balanced centering when maximized on wide Landscape monitor */
 body.viewport-landscape-max .assistant-body {
   max-width: 1120px;
