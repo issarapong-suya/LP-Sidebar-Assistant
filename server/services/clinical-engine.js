@@ -464,17 +464,57 @@ async function fetchRecentMeds30d(db, visit, vn, lookbackDays = 30) {
   }
 }
 
-function evaluateSepsisQsofa(screening, diagnoses) {
+function evaluateSepsisQsofa(screening, diagnoses, erMentalStatus = null) {
   try {
     const rrVal = Number(screening.rr) || 0;
     const bpsVal = Number(screening.bps) || 0;
     const tempVal = Number(screening.temperature) || 0;
     const pulseVal = Number(screening.pulse) || 0;
-    const amsLevel = Number(screening.consciousness_level_type_id) || 1;
 
-    const textForAms = `${screening.cc || ''} ${screening.pe || ''} ${screening.pe_ga_text || ''} ${screening.pe_neuro_text || ''}`.toLowerCase();
-    const amsKeyword = /ซึม|สับสน|ไม่ค่อยรู้ตัว|ไม่ตอบสนอง|ปลุกไม่ตื่น|drowsy|stupor|coma|confusion|altered mental/i.test(textForAms);
-    const hasAms = (amsLevel > 1) || amsKeyword;
+    // 1. Structured GCS from ER nursing detail (gcs_e 1-4, gcs_v 1-5, gcs_m 1-6)
+    const rawE = Number(erMentalStatus?.gcs_e);
+    const rawV = Number(erMentalStatus?.gcs_v);
+    const rawM = Number(erMentalStatus?.gcs_m);
+    const validE = Number.isInteger(rawE) && rawE >= 1 && rawE <= 4 ? rawE : null;
+    const validV = Number.isInteger(rawV) && rawV >= 1 && rawV <= 5 ? rawV : null;
+    const validM = Number.isInteger(rawM) && rawM >= 1 && rawM <= 6 ? rawM : null;
+    const hasFullGcs = validE !== null && validV !== null && validM !== null;
+    const hasAnyGcs = validE !== null || validV !== null || validM !== null;
+    const gcsTotal = hasFullGcs ? (validE + validV + validM) : null;
+    const gcsAbnormal = hasFullGcs
+      ? gcsTotal < 15
+      : ((validE !== null && validE < 4) || (validV !== null && validV < 5) || (validM !== null && validM < 6));
+    const gcsLabel = hasFullGcs
+      ? `GCS ${gcsTotal}/15 (E${validE}V${validV}M${validM})`
+      : (hasAnyGcs ? `GCS E${validE ?? '-'}V${validV ?? '-'}M${validM ?? '-'}` : '');
+
+    // 2. Structured AVPU from opdscreen or er_regist (1=A, 2=V, 3=P, 4=U)
+    const opdAmsRaw = Number(screening.consciousness_level_type_id);
+    const erAmsRaw = Number(erMentalStatus?.consciousness_level_type_id);
+    const amsLevel = (Number.isInteger(opdAmsRaw) && opdAmsRaw >= 1)
+      ? opdAmsRaw
+      : ((Number.isInteger(erAmsRaw) && erAmsRaw >= 1) ? erAmsRaw : null);
+    const avpuAbnormal = amsLevel !== null && amsLevel > 1;
+
+    // 3. Negation-safe Thai/English AMS keyword fallback across cc, hpi, pe, pe_ga_text, pe_neuro_text
+    const rawTextForAms = `${screening.cc || ''} ${screening.hpi || ''} ${screening.pe || ''} ${screening.pe_ga_text || ''} ${screening.pe_neuro_text || ''}`.toLowerCase();
+    const cleanedTextForAms = rawTextForAms
+      .replace(/(?:ไม่(?:มี|พบ|เคย)?(?:อาการ|ภาวะ)?)\s*(?:ซึม|ง่วงซึม|สับสน|หมดสติ|ไม่รู้สึกตัว|สลบ|กระสับกระส่าย|ปลุกไม่ตื่น|เรียกไม่ตื่น)/g, ' ')
+      .replace(/\b(?:no|not|without|denies?|neg(?:ative)?(?:\s+for)?)\s+(?:drowsy|drowsiness|stupor|coma|comatose|confusion|confused|altered\s+mental(?:\s+status)?|unresponsive|lethargy|lethargic|obtunded|disoriented|delirium|agitated)\b/g, ' ');
+    const amsKeyword = /ง่วงซึม|ซึม|สับสน|ไม่ค่อยรู้ตัว|ไม่รู้สึกตัว|ไม่ตอบสนอง|ปลุกไม่ตื่น|เรียกไม่ตื่น|หมดสติ|สลบ|กระสับกระส่าย|\bdrowsy\b|\bdrowsiness\b|\bstupor\b|\bcoma\b|\bcomatose\b|\bconfusion\b|\bconfused\b|\baltered mental\b|\bunresponsive\b|\blethargy\b|\blethargic\b|\bobtunded\b|\bdisoriented\b|\bdelirium\b|\bagitated\b|\bgcs\s*[:=]?\s*(?:[3-9]|1[0-4])\b|\be[1-3]\s*v[1-5]\s*m[1-6]\b|\be[1-4]\s*v[1-4]\s*m[1-6]\b|\be[1-4]\s*v[1-5]\s*m[1-5]\b/i.test(cleanedTextForAms);
+
+    const hasAms = gcsAbnormal || avpuAbnormal || amsKeyword;
+    const amsValText = gcsAbnormal
+      ? gcsLabel
+      : avpuAbnormal
+        ? (amsLevel === 2 ? 'สนองต่อเสียงเรียก (V)' : amsLevel === 3 ? 'ตอบสนองต่อความเจ็บปวด (P)' : 'หมดสติปลุกไม่ตื่น (U)')
+        : amsKeyword
+          ? 'พบอาการซึม/สับสน'
+          : (hasFullGcs && gcsTotal === 15)
+            ? `${gcsLabel} ปกติ`
+            : amsLevel === 1
+              ? 'ปกติ (A)'
+              : 'ไม่ระบุ (ประเมินหน้างาน)';
 
     const rrMet = rrVal >= 22;
     const bpsMet = bpsVal > 0 && bpsVal <= 100;
@@ -504,9 +544,7 @@ function evaluateSepsisQsofa(screening, diagnoses) {
         bps: { met: bpsMet, val: bpsVal ? `${bpsVal} mmHg` : '-' },
         ams: {
           met: hasAms,
-          val: amsLevel > 1
-            ? (amsLevel === 2 ? 'สนองต่อเสียงเรียก (V)' : amsLevel === 3 ? 'ตอบสนองต่อความเจ็บปวด (P)' : 'หมดสติ (U)')
-            : (amsKeyword ? 'มีภาวะซึม/สับสน' : 'ปกติ (A)')
+          val: amsValText
         }
       },
       vitals: {
@@ -715,17 +753,43 @@ async function buildVisitPayload(db, vn, config) {
     }
   } catch (_) {}
 
+  const fetchErMentalStatus = async () => {
+    const out = { gcs_e: null, gcs_v: null, gcs_m: null, consciousness_level_type_id: null };
+    try {
+      const [gcsRows] = await db.execute(
+        'SELECT gcs_e, gcs_v, gcs_m FROM er_nursing_detail WHERE vn=? LIMIT 1',
+        [vn]
+      );
+      if (gcsRows[0]) {
+        out.gcs_e = gcsRows[0].gcs_e;
+        out.gcs_v = gcsRows[0].gcs_v;
+        out.gcs_m = gcsRows[0].gcs_m;
+      }
+    } catch (_) {}
+    try {
+      const [erRegRows] = await db.execute(
+        'SELECT consciousness_level_type_id FROM er_regist WHERE vn=? LIMIT 1',
+        [vn]
+      );
+      if (erRegRows[0]) {
+        out.consciousness_level_type_id = erRegRows[0].consciousness_level_type_id;
+      }
+    } catch (_) {}
+    return out;
+  };
+
   const recentMedsDays = getRecentMedsDays(config);
-  const [allergyInfo, erRevisit48h, readmission28d, careGap, recentMeds30d, dengueAlert] = await Promise.all([
+  const [allergyInfo, erRevisit48h, readmission28d, careGap, recentMeds30d, dengueAlert, erMentalStatus] = await Promise.all([
     evaluateAllergies(db, visit.hn, patient, screening),
     checkErRevisit48h(db, visit, vn),
     checkReadmission28d(db, visit),
     checkChronicCareGap(db, visit, screening, egfr, config),
     fetchRecentMeds30d(db, visit, vn, recentMedsDays),
-    evaluateDengueAlert(db, visit, vn, screening, diagnoses, labResults)
+    evaluateDengueAlert(db, visit, vn, screening, diagnoses, labResults),
+    fetchErMentalStatus()
   ]);
 
-  const sepsisAlert = evaluateSepsisQsofa(screening, diagnoses);
+  const sepsisAlert = evaluateSepsisQsofa(screening, diagnoses, erMentalStatus);
 
   return {
     hn: visit.hn,
