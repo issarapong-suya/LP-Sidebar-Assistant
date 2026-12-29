@@ -25,6 +25,57 @@ const STORAGE_SCALE_KEY = 'da_font_scale';
 const LEGACY_SCALE_KEY = 'doc_sidebar_font_scale';
 
 let hospitalConfig = { ...DEFAULT_UI_CONFIG };
+let resizeTimer = null;
+
+/**
+ * Computes proportional UI zoom for maximized / Portrait secondary monitors
+ * using outer window dimensions so applying CSS zoom never causes a resize loop.
+ */
+export function computeAutoViewportZoom(winW, winH) {
+  const w = Number(winW) || 0;
+  const h = Number(winH) || 0;
+  if (w < 680) return { zoom: 1, mode: 'sidebar' };
+  const isPortrait = h > w * 1.1;
+  if (isPortrait) {
+    if (w >= 1000) {
+      const z = Math.min(1.5, Math.max(1.3, Number((w / 760).toFixed(2))));
+      return { zoom: z, mode: 'portrait-max' };
+    }
+    if (w >= 860) return { zoom: 1.24, mode: 'portrait-max' };
+    return { zoom: 1.12, mode: 'portrait-max' };
+  }
+  if (w >= 1200) {
+    return { zoom: 1.2, mode: 'landscape-max' };
+  }
+  if (w >= 820) {
+    return { zoom: 1.1, mode: 'wide' };
+  }
+  return { zoom: 1, mode: 'sidebar' };
+}
+
+export function applyAutoViewportScale() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return 1;
+  const w = window.outerWidth || window.innerWidth || 0;
+  const h = window.outerHeight || window.innerHeight || 0;
+  const { zoom, mode } = computeAutoViewportZoom(w, h);
+  const root = document.documentElement;
+  if (root?.style) {
+    root.style.setProperty('--auto-viewport-zoom', String(zoom));
+    root.style.zoom = zoom === 1 ? '' : String(zoom);
+  }
+  if (document.body?.classList) {
+    document.body.classList.toggle('viewport-portrait-max', mode === 'portrait-max');
+    document.body.classList.toggle('viewport-landscape-max', mode === 'landscape-max');
+    document.body.classList.toggle('viewport-auto-scaled', zoom > 1);
+  }
+  const scaleEl = document.getElementById('fontScaleText');
+  if (scaleEl) {
+    scaleEl.title = zoom > 1
+      ? `ปรับสัดส่วนอัตโนมัติ ${Math.round(zoom * 100)}% สำหรับ${mode === 'portrait-max' ? 'จอแนวตั้ง' : 'จอขยายใหญ่'} — กด A-/A+ เพื่อปรับเพิ่ม/ลดได้`
+      : 'ขนาดตัวอักษรปัจจุบัน (กด A-/A+ เพื่อปรับ)';
+  }
+  return zoom;
+}
 
 function clampInt(val, min, max, fallback) {
   const n = Math.round(Number(val));
@@ -207,6 +258,19 @@ export async function loadHospitalUiConfig() {
 export function setupDisplaySettings() {
   if (typeof window !== 'undefined') {
     window.daApplyDefaultWindowSize = applyDefaultWindowSize;
+    window.daApplyAutoViewportScale = applyAutoViewportScale;
+  }
+
+  // Apply proportional auto-scaling for Portrait / Maximized monitors immediately & on resize
+  applyAutoViewportScale();
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        resizeTimer = null;
+        applyAutoViewportScale();
+      }, 120);
+    });
   }
 
   // Apply saved per-device font or fallback default immediately
