@@ -33,6 +33,8 @@ router.activePatients = activePatients;
 const loginAttempts = new Map();
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 5;
+const recentCompanionSearchAudits = new Map();
+const COMPANION_SEARCH_AUDIT_TTL_MS = 60 * 1000;
 
 function audit(req, action, patient = {}) {
   const session = req.assistantSession || {};
@@ -535,7 +537,30 @@ router.get('/search', async (req, res) => {
           vstdate DESC
         LIMIT ?`, [qHex, qHex, qHex, qHex, qHex, firstTermHex, lastTermHex, qHex, firstTermHex, lastTermHex, limit]);
     }
-    if (!audit(req, 'ASSISTANT_SEARCH')) return res.status(503).json({ success: false, error: 'ระบบบันทึก audit ไม่พร้อม จึงระงับการค้นหาชั่วคราว', results: [] });
+    // Throttle repetitive background Companion auto-resolve lookups (every 0.7s per PC)
+    // so Audit Log stays readable and keeps real user searches / errors / AI events intact.
+    const isCompanionLookup = String(req.get('user-agent') || '').startsWith('OPDCompanion/')
+      && Boolean(req.get('x-companion-token'));
+    let shouldAuditSearch = true;
+    if (isCompanionLookup) {
+      const qHash = crypto.createHash('sha256').update(q.toLowerCase()).digest('hex').slice(0, 16);
+      const cacheKey = `${requestClientIp(req)}|${req.assistantSession?.computer || ''}|${qHash}`;
+      const nowMs = Date.now();
+      const lastMs = recentCompanionSearchAudits.get(cacheKey) || 0;
+      if (nowMs - lastMs < COMPANION_SEARCH_AUDIT_TTL_MS) {
+        shouldAuditSearch = false;
+      } else {
+        recentCompanionSearchAudits.set(cacheKey, nowMs);
+        if (recentCompanionSearchAudits.size > 500) {
+          for (const [k, ts] of recentCompanionSearchAudits) {
+            if (nowMs - ts >= COMPANION_SEARCH_AUDIT_TTL_MS) recentCompanionSearchAudits.delete(k);
+          }
+        }
+      }
+    }
+    if (shouldAuditSearch && !audit(req, 'ASSISTANT_SEARCH')) {
+      return res.status(503).json({ success: false, error: 'ระบบบันทึก audit ไม่พร้อม จึงระงับการค้นหาชั่วคราว', results: [] });
+    }
     res.json({ success: true, total: rows.length, patient: rows[0] || null, vn: rows[0]?.vn || null, results: rows.map(row => ({ ...row, vstdate_formatted: row.vstdate || '' })) });
   } catch (error) {
     auditLog.record({ requestId: req.requestId, action: 'ASSISTANT_SEARCH', actor: req.assistantSession?.user, workstation: req.assistantSession?.computer, clientIp: requestClientIp(req), outcome: 'error' });
