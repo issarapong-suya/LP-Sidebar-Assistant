@@ -1,0 +1,115 @@
+/* Lampang One Care AI — Pure CSS Brand Wordmark (zero external images/CDNs) */
+.loca-brand {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1;
+  user-select: none;
+  gap: 3px;
+}
+
+.loca-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.22em;
+  font-family: var(--app-font-family, 'Google Sans', 'Sarabun', system-ui, sans-serif);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.loca-navy {
+  color: #050a52;
+}
+
+.loca-care {
+  background: linear-gradient(135deg, #5b21b6 0%, #8b5cf6 52%, #9333ea 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.loca-ai-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  padding-right: 0.55em;
+}
+
+.loca-ai {
+  color: #050a52;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+.loca-spark {
+  position: absolute;
+  top: -0.2em;
+  right: 0;
+  width: 0.58em;
+  height: 0.58em;
+  color: #7c3aed;
+  filter: drop-shadow(0 0 3px rgba(124, 58, 237, 0.35));
+}
+
+.loca-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5b21b6 0%, #7c3aed 55%, #a21caf 100%);
+  color: #ffffff;
+  font-family: var(--app-font-family, 'Google Sans', 'Sarabun', system-ui, sans-serif);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(109, 40, 217, 0.28);
+}
+
+/* Compact variant for narrow Sidebar header-top */
+.loca-brand--compact {
+  gap: 2px;
+}
+
+.loca-brand--compact .loca-wordmark {
+  font-size: 14.5px;
+}
+
+.loca-brand--compact .loca-pill {
+  font-size: 8px;
+  padding: 1.5px 7px;
+  box-shadow: 0 1px 5px rgba(109, 40, 217, 0.24);
+}
+
+/* Centered larger variant for Login screen */
+.loca-brand--login {
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.loca-brand--login .loca-wordmark {
+  font-size: 21px;
+}
+
+.loca-brand--login .loca-pill {
+  font-size: 10.5px;
+  padding: 3px 13px;
+}
+
+@media (max-width: 680px) {
+  .loca-brand:not(.loca-brand--login):not(.loca-brand--compact) .loca-wordmark {
+    font-size: 15px;
+  }
+  .loca-brand:not(.loca-brand--login):not(.loca-brand--compact) .loca-pill {
+    font-size: 8.5px;
+    padding: 1.5px 8px;
+  }
+}

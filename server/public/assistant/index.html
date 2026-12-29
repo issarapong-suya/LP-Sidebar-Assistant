@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sidebar Doctor Assistant — ผู้ช่วยแพทย์ในหน้าจอทำงาน</title>
+  <title>Lampang One Care AI — ผู้ช่วยแพทย์ในหน้าจอทำงาน</title>
   <link rel="icon" type="image/png" href="/doctor-icon.png">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <!-- Bundled offline Google Fonts for hospital networks -->
   <link rel="stylesheet" href="/vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="/vendor/brand-wordmark.css">
   <link rel="stylesheet" href="assistant.css">
 </head>
 <body>
@@ -16,7 +17,10 @@
       <div class="session-lock-icon" aria-hidden="true">
         <img src="/doctor-icon.png" alt="Doctor Assistant" class="login-doctor-logo">
       </div>
-      <div class="login-brand-title">LP Sidebar Doctor Assistant</div>
+      <div class="loca-brand loca-brand--login" aria-label="Lampang One Care AI — Clinical AI Assistant">
+        <span class="loca-wordmark"><span class="loca-navy">Lampang One</span><span class="loca-care">Care</span><span class="loca-ai-wrap"><span class="loca-ai">AI</span><svg class="loca-spark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z"/></svg></span></span>
+        <span class="loca-pill">Clinical AI Assistant</span>
+      </div>
       <h1 id="loginTitle">เข้าสู่ระบบ</h1>
       <p id="sessionLockMessage">เข้าสู่ระบบด้วยบัญชี HOSxP</p>
       <form id="hosxpLoginForm" class="hosxp-login-form" autocomplete="on">
@@ -35,8 +39,10 @@
   <header class="assistant-header">
     <div class="header-top">
       <div class="app-tag">
-        <span class="icon-pulse">🟢</span>
-        <span class="app-name">OPD Doctor Assistant</span>
+        <div class="loca-brand loca-brand--compact" aria-label="Lampang One Care AI — Clinical AI Assistant">
+          <span class="loca-wordmark"><span class="loca-navy">Lampang One</span><span class="loca-care">Care</span><span class="loca-ai-wrap"><span class="loca-ai">AI</span><svg class="loca-spark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z"/></svg></span></span>
+          <span class="loca-pill">Clinical AI Assistant</span>
+        </div>
       </div>
       <div class="header-controls">
         <!-- ปุ่มปรับขนาด Font: A- / 100% / A+ และปุ่มเลือกแบบอักษร Aa -->
@@ -600,7 +606,7 @@
   <footer class="privacy-footer">
     <button type="button" id="openPrivacyPolicy">นโยบาย PDPA</button>
     <button type="button" id="openFeedbackFooter" class="btn-footer-feedback">💬 แจ้งปัญหา</button>
-    <span id="footerBuild">Sidebar Doctor Assistant v1</span>
+    <span id="footerBuild">Lampang One Care AI v1</span>
   </footer>
   <div class="privacy-modal" id="privacyPolicyModal" role="dialog" aria-modal="true" aria-labelledby="privacyPolicyTitle" hidden>
     <div class="privacy-modal-card">

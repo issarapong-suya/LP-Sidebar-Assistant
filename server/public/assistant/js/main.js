@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.classList.add('session-locked');
   fetch('/api/version').then(response => response.json()).then(info => {
     const node = document.getElementById('footerBuild');
-    if (node) node.textContent = `Sidebar Doctor Assistant · v${info.version} · build ${info.build}`;
+    if (node) node.textContent = `Lampang One Care AI · v${info.version} · build ${info.build}`;
   }).catch(() => {});
   document.getElementById('openPrivacyPolicy')?.addEventListener('click', () => { document.getElementById('privacyPolicyModal').hidden = false; });
   document.getElementById('closePrivacyPolicy')?.addEventListener('click', () => { document.getElementById('privacyPolicyModal').hidden = true; });

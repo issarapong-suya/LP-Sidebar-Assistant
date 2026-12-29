@@ -544,7 +544,7 @@ function setupFeedbackModal() {
 
       // สร้างข้อมูล Context อัตโนมัติ
       const activeTab = getActiveTabName();
-      const buildInfo = document.getElementById('footerBuild')?.textContent || 'Sidebar Doctor Assistant';
+      const buildInfo = document.getElementById('footerBuild')?.textContent || 'Lampang One Care AI';
       const patientInfo = currentHn ? `เคส HN: ${currentHn}` : 'ไม่มีเคสเปิดค้าง';
       if (contextBadge) {
         contextBadge.textContent = `${buildInfo} · หน้า: ${activeTab} · ${patientInfo}`;
@@ -553,7 +553,7 @@ function setupFeedbackModal() {
       messageInput.focus();
     } catch (e) {
       console.error('[Feedback] openModal error:', e);
-      if (contextBadge) contextBadge.textContent = 'Sidebar Doctor Assistant';
+      if (contextBadge) contextBadge.textContent = 'Lampang One Care AI';
     }
   }
 
